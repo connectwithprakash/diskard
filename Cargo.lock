@@ -377,7 +377,7 @@ dependencies = [
 
 [[package]]
 name = "diskard"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -395,7 +395,7 @@ dependencies = [
 
 [[package]]
 name = "diskard-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "bytesize",
  "chrono",
@@ -412,14 +412,14 @@ dependencies = [
 
 [[package]]
 name = "diskard-scope-probe"
-version = "0.0.0"
+version = "0.3.0"
 dependencies = [
  "diskard-core",
 ]
 
 [[package]]
 name = "diskard-tui"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "crossterm",
  "diskard-core",

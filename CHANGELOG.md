@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.3.0](https://github.com/connectwithprakash/diskard/compare/v0.2.0...v0.3.0) (2026-12-14)
+
+
+### Features
+
+* **core:** measure scoped storage and verify sandboxed Mac access ([2bf255c](https://github.com/connectwithprakash/diskard/commit/2bf255cd1c4d119e1e10b3446865c18ba7236603))
+
+
+### Bug Fixes
+
+* **ci:** exclude component prefix from release tags ([739b69b](https://github.com/connectwithprakash/diskard/commit/739b69bf7c719d4b190658fc77a2adcc6c555e19))
+* separate planned, trashed and deleted bytes in terminal reports ([df2fdf6](https://github.com/connectwithprakash/diskard/commit/df2fdf64cca51f763bb2bb225680e6c074031c58))
+
 ## [0.2.0](https://github.com/connectwithprakash/diskard/compare/diskard-v0.1.2...diskard-v0.2.0) (2026-02-19)
 
 
