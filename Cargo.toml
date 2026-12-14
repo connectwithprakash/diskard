@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/diskard-core", "crates/diskard-tui"]
+members = ["crates/diskard-core", "crates/diskard-tui", "probes/macos"]
 resolver = "2"
 
 [package]

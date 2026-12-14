@@ -1,0 +1,301 @@
+//! Read-only scope inventory for native scans. This reports measurements,
+//! never cleanup candidates. The OS sandbox remains the access boundary.
+
+use std::collections::HashSet;
+use std::fs::{self, Metadata};
+use std::io;
+use std::os::unix::fs::MetadataExt;
+use std::path::{Component, Path, PathBuf};
+
+#[derive(Debug)]
+pub struct Volume {
+    /// First explicitly requested path on this device.
+    pub root: PathBuf,
+    pub total_bytes: u64,
+    /// Available to the current user, excluding reserved space.
+    pub available_bytes: u64,
+}
+
+#[derive(Debug, Default)]
+pub struct Inventory {
+    /// Entries examined, including roots, duplicates and excluded links.
+    pub visited: u64,
+    /// Unique regular files by device and inode.
+    pub files: u64,
+    pub logical_bytes: u64,
+    /// Estimate from allocated 512-byte blocks. APFS clones may share
+    /// extents across inodes, so this cannot predict freed space.
+    pub allocated_bytes: Option<u64>,
+    pub links_excluded: u64,
+    pub skipped: Vec<(PathBuf, String)>,
+    pub cancelled: bool,
+    pub volumes: Vec<Volume>,
+}
+
+impl Inventory {
+    /// Coverage of the requested roots only. Excludes links and special files.
+    pub fn complete(&self) -> bool {
+        !self.cancelled && self.skipped.is_empty() && !self.volumes.is_empty()
+    }
+
+    fn visit(&mut self, progress: &mut impl FnMut(&Inventory) -> bool) -> bool {
+        self.visited += 1;
+        self.cancelled = !progress(self);
+        !self.cancelled
+    }
+
+    fn add_file(&mut self, path: &Path, metadata: &Metadata) {
+        self.files += 1;
+        if let Some(bytes) = self.logical_bytes.checked_add(metadata.len()) {
+            self.logical_bytes = bytes;
+        } else {
+            self.skipped
+                .push((path.into(), "logical size overflow".into()));
+        }
+        self.allocated_bytes = self
+            .allocated_bytes
+            .and_then(|n| n.checked_add(metadata.blocks().checked_mul(512)?));
+    }
+}
+
+// symlink_metadata alone would still follow links in intermediate components.
+// Check prefixes before traversing a requested root or a queued directory.
+fn checked_metadata(path: &Path) -> io::Result<Metadata> {
+    if !path.is_absolute() {
+        return Err(io::Error::other("expected an absolute root"));
+    }
+    let mut current = PathBuf::new();
+    let mut last = None;
+    for component in path.components() {
+        if component == Component::ParentDir {
+            return Err(io::Error::other("parent components are not allowed"));
+        }
+        current.push(component);
+        let metadata = fs::symlink_metadata(&current)?;
+        if metadata.is_symlink() {
+            return Err(io::Error::other("symbolic link in path"));
+        }
+        last = Some(metadata);
+    }
+    last.ok_or_else(|| io::Error::other("missing path"))
+}
+
+/// Measure explicit absolute roots (without symlink components) synchronously.
+/// Invoke on a worker thread. The callback runs for each attempted entry.
+/// Returning false ends the scan and retains its partial measurements.
+/// No progress or cancellation state is shared across scans.
+pub fn scan(roots: &[PathBuf], mut progress: impl FnMut(&Inventory) -> bool) -> Inventory {
+    let mut result = Inventory {
+        allocated_bytes: Some(0),
+        ..Inventory::default()
+    };
+    let mut seen = HashSet::new();
+    let mut devices = HashSet::new();
+    let mut pending = Vec::new();
+
+    for root in roots {
+        if !result.visit(&mut progress) {
+            return result;
+        }
+        pending.push((root.clone(), None));
+        while let Some((path, expected_identity)) = pending.pop() {
+            let metadata = match checked_metadata(&path) {
+                Ok(m) => m,
+                Err(e) => {
+                    result.skipped.push((path, e.to_string()));
+                    continue;
+                }
+            };
+            let dev = metadata.dev();
+            if expected_identity.is_some_and(|id| id != (dev, metadata.ino())) {
+                result
+                    .skipped
+                    .push((path, "directory changed during scan".into()));
+                continue;
+            }
+            if !seen.insert((dev, metadata.ino())) {
+                continue;
+            }
+            if devices.insert(dev) {
+                match fs2::statvfs(&path) {
+                    Ok(stats) => result.volumes.push(Volume {
+                        root: path.clone(),
+                        total_bytes: stats.total_space(),
+                        available_bytes: stats.available_space(),
+                    }),
+                    Err(e) => result.skipped.push((path.clone(), e.to_string())),
+                }
+            }
+            if metadata.is_file() {
+                result.add_file(&path, &metadata);
+                continue;
+            }
+            if !metadata.is_dir() {
+                result.skipped.push((path, "unsupported root type".into()));
+                continue;
+            }
+            let entries = match fs::read_dir(&path) {
+                Ok(entries) => entries,
+                Err(e) => {
+                    result.skipped.push((path, e.to_string()));
+                    continue;
+                }
+            };
+            for entry in entries {
+                if !result.visit(&mut progress) {
+                    return result;
+                }
+                let entry = match entry {
+                    Ok(entry) => entry,
+                    Err(e) => {
+                        result.skipped.push((path.clone(), e.to_string()));
+                        continue;
+                    }
+                };
+                match entry.metadata() {
+                    Err(e) => result.skipped.push((entry.path(), e.to_string())),
+                    Ok(m) if m.is_symlink() => result.links_excluded += 1,
+                    Ok(m) if m.dev() != dev => result
+                        .skipped
+                        .push((entry.path(), "nested volume requires its own root".into())),
+                    Ok(m) if m.is_dir() => pending.push((entry.path(), Some((dev, m.ino())))),
+                    Ok(m) if m.is_file() && seen.insert((dev, m.ino())) => {
+                        result.add_file(&entry.path(), &m);
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+    result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::symlink;
+
+    fn fixture() -> tempfile::TempDir {
+        let temp = std::env::temp_dir().canonicalize().unwrap();
+        tempfile::tempdir_in(temp).unwrap()
+    }
+
+    #[test]
+    fn a04_rejects_intermediate_symlinks_and_parent_components() {
+        let dir = fixture();
+        let scope = dir.path().join("scope");
+        let outside = dir.path().join("outside");
+        fs::create_dir(&scope).unwrap();
+        fs::create_dir(&outside).unwrap();
+        fs::write(outside.join("secret"), b"not granted").unwrap();
+        symlink(&outside, scope.join("alias")).unwrap();
+        let usage = scan(
+            &[scope.join("alias/secret"), scope.join("../outside")],
+            |_| true,
+        );
+        assert!(!usage.complete());
+        assert_eq!(usage.skipped.len(), 2);
+        assert_eq!(usage.files, 0);
+    }
+
+    #[test]
+    fn a04_swapping_the_open_directory_for_a_link_never_counts_an_outside_file() {
+        let dir = fixture();
+        let scope = dir.path().join("scope");
+        let outside = dir.path().join("outside");
+        fs::create_dir(&scope).unwrap();
+        fs::create_dir(&outside).unwrap();
+        fs::write(scope.join("file"), b"ok").unwrap();
+        fs::write(outside.join("file"), b"not granted").unwrap();
+        let usage = scan(std::slice::from_ref(&scope), |progress| {
+            if progress.visited == 2 {
+                fs::rename(&scope, dir.path().join("moved")).unwrap();
+                symlink(&outside, &scope).unwrap();
+            }
+            true
+        });
+        assert!(usage.logical_bytes <= 2, "{usage:?}");
+    }
+
+    #[test]
+    fn a03_sparse_bytes_are_not_allocated_bytes_or_free_space() {
+        let dir = fixture();
+        let path = dir.path().join("sparse");
+        let length = 32 * 1024 * 1024;
+        let sparse = fs::File::create(&path).unwrap();
+        sparse.set_len(length).unwrap();
+        let expected = sparse.metadata().unwrap().blocks() * 512;
+        let usage = scan(&[dir.path().into()], |_| true);
+        assert!(usage.complete(), "{usage:?}");
+        assert_eq!(usage.logical_bytes, length);
+        assert_eq!(usage.allocated_bytes, Some(expected));
+        assert!(expected < length, "test fixture must support sparse files");
+        assert_eq!(usage.volumes.len(), 1);
+        let volume = &usage.volumes[0];
+        assert_eq!(volume.total_bytes, fs2::total_space(dir.path()).unwrap());
+        assert!(volume.available_bytes <= volume.total_bytes);
+    }
+
+    #[test]
+    fn a04_overlapping_roots_links_and_cycles_do_not_inflate_the_inventory() {
+        let dir = fixture();
+        let scope = dir.path().join("scope");
+        let nested = scope.join("nested");
+        fs::create_dir_all(&nested).unwrap();
+        let path = nested.join("file");
+        fs::write(&path, b"hello").unwrap();
+        fs::hard_link(&path, scope.join("second-name")).unwrap();
+        fs::write(dir.path().join("outside"), b"not granted").unwrap();
+        symlink(&scope, nested.join("cycle")).unwrap();
+        symlink(dir.path(), scope.join("escape")).unwrap();
+        let usage = scan(&[nested, scope.clone(), scope], |_| true);
+        assert!(usage.complete(), "{usage:?}");
+        assert_eq!(usage.files, 1);
+        assert_eq!(usage.logical_bytes, 5);
+        assert_eq!(
+            usage.allocated_bytes,
+            Some(path.metadata().unwrap().blocks() * 512)
+        );
+        assert_eq!(usage.links_excluded, 2);
+        assert_eq!(usage.volumes.len(), 1);
+    }
+
+    #[test]
+    fn a01_failed_roots_are_not_reported_as_empty() {
+        let dir = fixture();
+        let missing = dir.path().join("missing");
+        let alias = dir.path().join("alias");
+        symlink(dir.path(), &alias).unwrap();
+        let readable = dir.path().join("readable");
+        fs::write(&readable, b"ok").unwrap();
+        let usage = scan(&[readable, missing.clone(), alias.clone()], |_| true);
+        assert!(!usage.complete());
+        assert_eq!(usage.logical_bytes, 2);
+        assert_eq!(usage.skipped.len(), 2);
+        assert!(usage.skipped.iter().any(|(p, _)| *p == missing));
+        assert!(usage.skipped.iter().any(|(p, _)| *p == alias));
+        assert!(!scan(&[], |_| true).complete());
+    }
+
+    #[test]
+    fn a05_cancel_stops_progress_and_next_scan_starts_fresh() {
+        let dir = fixture();
+        for i in 0..32 {
+            fs::write(dir.path().join(i.to_string()), b"x").unwrap();
+        }
+        let roots = [dir.path().to_owned()];
+        let mut calls = 0;
+        let cancelled = scan(&roots, |progress| {
+            calls += 1;
+            assert!(progress.visited <= 4);
+            progress.visited < 4
+        });
+        assert!(cancelled.cancelled);
+        assert!(!cancelled.complete());
+        assert!(calls > 1);
+        assert!(cancelled.files < 32);
+        let restarted = scan(&roots, |_| true);
+        assert!(restarted.complete());
+        assert_eq!(restarted.files, 32);
+    }
+}

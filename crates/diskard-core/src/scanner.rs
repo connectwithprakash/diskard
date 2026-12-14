@@ -103,11 +103,9 @@ pub fn scan(
 
     // Sort
     match options.sort {
-        SortOrder::Size => findings.sort_by(|a, b| b.size_bytes.cmp(&a.size_bytes)),
-        SortOrder::Risk => findings.sort_by(|a, b| b.risk.cmp(&a.risk)),
-        SortOrder::Category => {
-            findings.sort_by(|a, b| a.category.to_string().cmp(&b.category.to_string()))
-        }
+        SortOrder::Size => findings.sort_by_key(|a| std::cmp::Reverse(a.size_bytes)),
+        SortOrder::Risk => findings.sort_by_key(|a| std::cmp::Reverse(a.risk)),
+        SortOrder::Category => findings.sort_by_cached_key(|a| a.category.to_string()),
     }
 
     let total_reclaimable = findings.iter().map(|f| f.size_bytes).sum();
