@@ -15,7 +15,7 @@ use std::time::Duration;
 /// Run the interactive TUI with the given findings.
 pub fn run(findings: Vec<Finding>) -> io::Result<()> {
     if findings.is_empty() {
-        println!("No reclaimable space found.");
+        println!("No matching items found.");
         return Ok(());
     }
 
@@ -51,9 +51,9 @@ pub fn run(findings: Vec<Finding>) -> io::Result<()> {
             let status = if let Some(ref msg) = app.status_message {
                 msg.clone()
             } else if app.mode == AppMode::DrillDown || app.mode == AppMode::ConfirmDrillDown {
-                " ↑↓/jk: navigate | Space: toggle | a: all | d: delete | l/→/Enter: open | h/←: back | Esc/q: exit".to_string()
+                " ↑↓/jk: navigate | Space: toggle | a: all | d: Trash | l/→/Enter: open | h/←: back | Esc/q: exit".to_string()
             } else {
-                " ↑↓/jk: navigate | Space: toggle | a: all | l/→: inspect | Enter: delete | ?: help | q: quit"
+                " ↑↓/jk: navigate | Space: toggle | a: all | l/→: inspect | Enter: Trash | ?: help | q: quit"
                     .to_string()
             };
             let status_bar = ratatui::widgets::Paragraph::new(status)
@@ -181,18 +181,8 @@ pub fn run(findings: Vec<Finding>) -> io::Result<()> {
                                         }
                                     }
                                     state.remove_checked();
-                                    let msg = if err_count > 0 {
-                                        format!(
-                                            " Trashed {count} items ({}), {err_count} failed",
-                                            format_bytes(deleted),
-                                        )
-                                    } else {
-                                        format!(
-                                            " Moved {count} items to Trash, freed {}",
-                                            format_bytes(deleted),
-                                        )
-                                    };
-                                    app.status_message = Some(msg);
+                                    app.status_message =
+                                        Some(trash_status(count, deleted, err_count));
                                 }
                                 app.mode = AppMode::DrillDown;
                             }
@@ -207,11 +197,22 @@ pub fn run(findings: Vec<Finding>) -> io::Result<()> {
                                 let count = to_delete.len();
                                 match cleaner::clean(&to_delete, DeleteMode::Trash) {
                                     Ok(result) => {
+                                        // Failed findings stay visible for inspection.
+                                        for item in &mut app.findings {
+                                            if item.checked
+                                                && result.errors.iter().any(|(path, _)| {
+                                                    item.finding.path.to_string_lossy()
+                                                        == path.as_str()
+                                                })
+                                            {
+                                                item.checked = false;
+                                            }
+                                        }
                                         app.remove_checked();
-                                        app.status_message = Some(format!(
-                                            " Moved {} items to Trash, freed {}",
-                                            result.deleted_count,
-                                            format_bytes(result.freed_bytes),
+                                        app.status_message = Some(trash_status(
+                                            result.moved_count,
+                                            result.moved_bytes,
+                                            result.errors.len(),
                                         ));
                                     }
                                     Err(e) => {
@@ -237,5 +238,32 @@ pub fn run(findings: Vec<Finding>) -> io::Result<()> {
     }
 
     tui::restore()?;
+    if app.findings.is_empty() {
+        if let Some(message) = app.status_message {
+            println!("{message}");
+        }
+    }
     Ok(())
+}
+
+fn trash_status(count: usize, bytes: u64, failures: usize) -> String {
+    let mut message = format!(
+        " Moved {count} items to Trash (estimated {})",
+        format_bytes(bytes)
+    );
+    if failures > 0 {
+        message.push_str(&format!(", {failures} failed"));
+    }
+    message
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a06_trash_status_reports_moves_and_errors() {
+        let status = super::trash_status(1, 12, 2);
+        assert!(status.contains("Trash (estimated 12 B)"));
+        assert!(status.contains("2 failed"));
+        assert!(!status.contains("freed"));
+    }
 }

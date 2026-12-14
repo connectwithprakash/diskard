@@ -39,11 +39,11 @@ pub fn render(frame: &mut Frame, area: Rect) {
         ]),
         Line::from(vec![
             Span::styled(" d ", Style::default().fg(Color::Cyan)),
-            Span::raw("Delete selected (in inspect)"),
+            Span::raw("Trash selected (in inspect)"),
         ]),
         Line::from(vec![
             Span::styled(" Enter ", Style::default().fg(Color::Cyan)),
-            Span::raw("Delete selected / open dir"),
+            Span::raw("Trash selected / open dir"),
         ]),
         Line::from(vec![
             Span::styled(" ? ", Style::default().fg(Color::Cyan)),

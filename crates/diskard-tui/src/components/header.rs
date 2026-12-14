@@ -57,7 +57,7 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     let reclaimable = app.total_reclaimable();
     let selected = app.checked_size();
     let line3 = Line::from(vec![
-        Span::styled(" Reclaimable: ", Style::default().fg(Color::White)),
+        Span::styled(" Estimated size: ", Style::default().fg(Color::White)),
         Span::styled(format_bytes(reclaimable), Style::default().fg(Color::Cyan)),
         Span::raw(" | "),
         Span::styled("Selected: ", Style::default().fg(Color::White)),

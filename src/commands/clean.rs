@@ -54,7 +54,7 @@ pub fn run(
     }
 
     println!(
-        "\n{}  Total: {}",
+        "\n{}  Planned size: {}",
         style("==>").green().bold(),
         style(format_bytes(result.total_reclaimable)).cyan().bold(),
     );
@@ -70,7 +70,7 @@ pub fn run(
     if mode == DeleteMode::DryRun {
         println!(
             "\n{}",
-            style("Dry run — no files were deleted.").yellow().bold()
+            style("Dry run. No files were changed.").yellow().bold()
         );
         return Ok(());
     }
@@ -101,11 +101,22 @@ pub fn run(
     // Execute
     let clean_result = cleaner::clean(&result.findings, mode)?;
 
+    let (action, count, bytes) = match mode {
+        DeleteMode::Trash => (
+            "Moved to Trash",
+            clean_result.moved_count,
+            clean_result.moved_bytes,
+        ),
+        DeleteMode::Permanent => (
+            "Permanently deleted",
+            clean_result.deleted_count,
+            clean_result.deleted_bytes,
+        ),
+        DeleteMode::DryRun => unreachable!("dry run returned before executing"),
+    };
     println!(
-        "\n{}  Cleaned {} items, freed {}",
-        style("✓").green().bold(),
-        clean_result.deleted_count,
-        style(format_bytes(clean_result.freed_bytes)).cyan().bold(),
+        "\n{action}: {count} items (estimated size {})",
+        format_bytes(bytes)
     );
 
     if !clean_result.errors.is_empty() {

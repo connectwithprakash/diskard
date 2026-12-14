@@ -14,52 +14,61 @@ pub enum DeleteMode {
     DryRun,
 }
 
-/// Results from a clean operation.
+/// Counts and estimated logical sizes from the scan, never measured space gains.
+#[derive(Debug, Default)]
 pub struct CleanResult {
+    pub planned_count: usize,
+    pub planned_bytes: u64,
+    pub moved_count: usize,
+    pub moved_bytes: u64,
+    /// Permanent deletions only. Dry runs and Trash moves do not count.
     pub deleted_count: usize,
+    pub deleted_bytes: u64,
+    /// Compatibility field. Always zero because no free space gain is measured.
     pub freed_bytes: u64,
     pub errors: Vec<(String, String)>,
 }
 
-/// Delete the given findings using the specified mode.
+/// Plan the given findings, recording only successful operations as completed.
 pub fn clean(findings: &[Finding], mode: DeleteMode) -> Result<CleanResult> {
-    let mut deleted_count = 0;
-    let mut freed_bytes = 0;
-    let mut errors: Vec<(String, String)> = Vec::new();
+    Ok(clean_with(findings, mode, delete_path))
+}
 
+fn clean_with(
+    findings: &[Finding],
+    mode: DeleteMode,
+    mut apply: impl FnMut(&Path, DeleteMode) -> Result<()>,
+) -> CleanResult {
+    let mut report = CleanResult::default();
     for finding in findings {
+        report.planned_count += 1;
+        report.planned_bytes = report.planned_bytes.saturating_add(finding.size_bytes);
         if mode == DeleteMode::DryRun {
-            deleted_count += 1;
-            freed_bytes += finding.size_bytes;
             continue;
         }
-
-        match delete_path(&finding.path, mode) {
+        match apply(&finding.path, mode) {
+            Ok(()) if mode == DeleteMode::Trash => {
+                report.moved_count += 1;
+                report.moved_bytes = report.moved_bytes.saturating_add(finding.size_bytes);
+            }
             Ok(()) => {
-                deleted_count += 1;
-                freed_bytes += finding.size_bytes;
+                report.deleted_count += 1;
+                report.deleted_bytes = report.deleted_bytes.saturating_add(finding.size_bytes);
             }
-            Err(e) => {
-                errors.push((finding.path.display().to_string(), e.to_string()));
-            }
+            Err(e) => report
+                .errors
+                .push((finding.path.display().to_string(), e.to_string())),
         }
     }
-
-    Ok(CleanResult {
-        deleted_count,
-        freed_bytes,
-        errors,
-    })
+    report
 }
 
 /// Delete a single path using the specified mode.
 pub fn delete_path(path: &Path, mode: DeleteMode) -> Result<()> {
-    if !path.exists() {
-        return Ok(());
-    }
-
     match mode {
         DeleteMode::Trash => {
+            // A missing path cannot count as a successful move.
+            path.symlink_metadata().map_err(|e| Error::io(path, e))?;
             trash::delete(path).map_err(|e| Error::Trash(e.to_string()))?;
         }
         DeleteMode::Permanent => {
@@ -75,4 +84,36 @@ pub fn delete_path(path: &Path, mode: DeleteMode) -> Result<()> {
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::finding::{Category, RiskLevel};
+
+    #[test]
+    fn a06_partial_trash_only_counts_successes() {
+        let findings = [("ok", 4), ("failed", 8)].map(|(name, size_bytes)| Finding {
+            path: name.into(),
+            category: Category::Generic,
+            risk: RiskLevel::Safe,
+            size_bytes,
+            description: String::new(),
+            last_modified: None,
+        });
+        // Inject a backend so the test never uses the real Trash.
+        let report = clean_with(&findings, DeleteMode::Trash, |path, mode| {
+            assert_eq!(mode, DeleteMode::Trash);
+            if path == Path::new("failed") {
+                return Err(Error::Trash("permission denied".into()));
+            }
+            Ok(())
+        });
+        assert_eq!((report.planned_count, report.planned_bytes), (2, 12));
+        assert_eq!((report.moved_count, report.moved_bytes), (1, 4));
+        assert_eq!((report.deleted_count, report.deleted_bytes), (0, 0));
+        assert_eq!(report.freed_bytes, 0);
+        assert_eq!(report.errors.len(), 1);
+        assert_eq!(report.errors[0].0, "failed");
+    }
 }

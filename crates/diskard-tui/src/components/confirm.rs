@@ -31,7 +31,7 @@ fn render_dialog(frame: &mut Frame, area: Rect, count: usize, size: u64) {
     let text = vec![
         Line::from(""),
         Line::from(Span::styled(
-            format!("Delete {} items ({})?", count, format_bytes(size)),
+            format!("Move {} items ({}) to Trash?", count, format_bytes(size)),
             Style::default().fg(Color::Yellow),
         )),
         Line::from(""),
@@ -46,7 +46,7 @@ fn render_dialog(frame: &mut Frame, area: Rect, count: usize, size: u64) {
     frame.render_widget(Clear, popup_area);
     let paragraph = Paragraph::new(text).alignment(Alignment::Center).block(
         Block::default()
-            .title(" Confirm Deletion ")
+            .title(" Confirm Move to Trash ")
             .borders(Borders::ALL)
             .border_style(Style::default().fg(Color::Yellow)),
     );

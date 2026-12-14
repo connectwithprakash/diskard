@@ -71,7 +71,7 @@ fn scan_directory(path: &Path) -> Option<Vec<DrillDownEntry>> {
             }
         })
         .collect();
-    entries.sort_by(|a, b| b.size_bytes.cmp(&a.size_bytes));
+    entries.sort_by_key(|entry| std::cmp::Reverse(entry.size_bytes));
     Some(entries)
 }
 

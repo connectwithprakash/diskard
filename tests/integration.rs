@@ -105,13 +105,45 @@ fn test_recognizer_names_nonempty() {
 // Scanner tests (with fake recognizers)
 // ---------------------------------------------------------------------------
 
+// Run the real recognizers in a child process. Changing HOME in this test
+// process would race other tests and could scan the developer's machine.
+#[cfg(unix)]
 #[test]
-fn test_scanner_runs_without_panic() {
-    let recognizers = all_recognizers();
-    let config = Config::default();
-    let options = ScanOptions::default();
-    let result = scanner::scan(&recognizers, &config, &options);
-    assert!(result.scan_duration.as_nanos() > 0);
+fn a06_cli_smoke() {
+    let home = TempDir::new().unwrap();
+    let cache = home.path().join(".npm");
+    std::fs::create_dir(&cache).unwrap();
+    let fixture = cache.join("entry");
+    std::fs::write(&fixture, b"fixture").unwrap();
+    let run = |args: &[&str]| {
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_diskard"))
+            .current_dir(home.path())
+            .env("HOME", home.path())
+            .env("XDG_CONFIG_HOME", home.path().join(".config"))
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        String::from_utf8(output.stdout).unwrap()
+    };
+    let table = run(&["scan"]);
+    assert!(table.contains("Estimated item size"));
+    let json: serde_json::Value =
+        serde_json::from_str(&run(&["scan", "--format", "json"])).unwrap();
+    assert_eq!(json["findings"][0]["path"], cache.to_str().unwrap());
+    assert_eq!(json["total_reclaimable_bytes"], 7);
+    assert_eq!(json["estimated_bytes"], 7);
+    let dry_run = run(&["clean", "--dry-run", "--category", "node"]);
+    assert!(dry_run.contains("Dry run"));
+    assert!(dry_run.contains("Planned size: 7 B"));
+    assert!(!dry_run.contains("freed"));
+    assert_eq!(std::fs::read(&fixture).unwrap(), b"fixture");
+    #[cfg(feature = "tui")]
+    assert!(run(&["interactive", "--category", "xcode"]).contains("No matching items"));
 }
 
 #[test]
@@ -374,9 +406,12 @@ fn test_cleaner_dry_run() {
     }];
 
     let result = cleaner::clean(&findings, DeleteMode::DryRun).unwrap();
-    assert_eq!(result.deleted_count, 1);
-    assert_eq!(result.freed_bytes, 11);
-    assert!(file_path.exists(), "Dry run should NOT delete the file");
+    assert_eq!(result.deleted_count, 0);
+    assert_eq!(result.freed_bytes, 0);
+    assert_eq!((result.planned_count, result.planned_bytes), (1, 11));
+    assert_eq!((result.moved_count, result.moved_bytes), (0, 0));
+    assert_eq!(result.deleted_bytes, 0);
+    assert_eq!(std::fs::read(file_path).unwrap(), b"hello world");
 }
 
 #[test]
@@ -397,7 +432,7 @@ fn test_cleaner_permanent_delete_file() {
 
     let result = cleaner::clean(&findings, DeleteMode::Permanent).unwrap();
     assert_eq!(result.deleted_count, 1);
-    assert_eq!(result.freed_bytes, 7);
+    assert_eq!(result.freed_bytes, 0);
     assert!(
         !file_path.exists(),
         "Permanent delete should remove the file"
@@ -431,9 +466,10 @@ fn test_cleaner_permanent_delete_directory() {
 }
 
 #[test]
-fn test_cleaner_nonexistent_path_is_ok() {
+fn test_cleaner_nonexistent_path_is_not_a_success() {
+    let tmp = TempDir::new().unwrap();
     let findings = vec![Finding {
-        path: PathBuf::from("/nonexistent/path/that/does/not/exist"),
+        path: tmp.path().join("missing"),
         category: Category::Generic,
         risk: RiskLevel::Safe,
         size_bytes: 999,
@@ -442,8 +478,8 @@ fn test_cleaner_nonexistent_path_is_ok() {
     }];
 
     let result = cleaner::clean(&findings, DeleteMode::Permanent).unwrap();
-    assert_eq!(result.deleted_count, 1);
-    assert!(result.errors.is_empty());
+    assert_eq!(result.deleted_count, 0);
+    assert_eq!(result.errors.len(), 1);
 }
 
 #[test]
@@ -478,7 +514,9 @@ fn test_cleaner_multiple_findings() {
 
     let result = cleaner::clean(&findings, DeleteMode::Permanent).unwrap();
     assert_eq!(result.deleted_count, 3);
-    assert_eq!(result.freed_bytes, 11);
+    assert_eq!(result.deleted_bytes, 11);
+    assert_eq!(result.moved_bytes, 0);
+    assert_eq!(result.freed_bytes, 0);
     assert!(!f1.exists());
     assert!(!f2.exists());
     assert!(!f3.exists());

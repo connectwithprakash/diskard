@@ -6,7 +6,7 @@ use diskard_core::size::format_bytes;
 /// Print scan results as a formatted table.
 pub fn print_table(result: &ScanResult) {
     if result.findings.is_empty() {
-        println!("{}", style("No reclaimable space found.").dim());
+        println!("{}", style("No matching items found.").dim());
         return;
     }
 
@@ -46,7 +46,7 @@ pub fn print_table(result: &ScanResult) {
     // Summary
     println!();
     println!(
-        "{}  Total reclaimable: {}",
+        "{}  Estimated item size: {}",
         style("==>").green().bold(),
         style(format_bytes(result.total_reclaimable)).cyan().bold(),
     );
@@ -72,6 +72,8 @@ pub fn print_table(result: &ScanResult) {
 pub fn print_json(result: &ScanResult) {
     let output = serde_json::json!({
         "findings": result.findings,
+        "estimated_bytes": result.total_reclaimable,
+        // Preserve the original fields for v0.2 consumers.
         "total_reclaimable_bytes": result.total_reclaimable,
         "total_reclaimable_human": format_bytes(result.total_reclaimable),
         "scan_duration_ms": result.scan_duration.as_millis(),
