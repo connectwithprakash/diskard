@@ -51,3 +51,13 @@ The permission experiment resolved whether a temporary explicit grant could supp
 The public release was v0.2.0 while the tap still served v0.1.1. The repository relied on bot-created tag and release events, and the cross-repository token was absent. The [release flow](releases.md) now calls distribution directly and gives the tap responsibility for verifying its own updates. All four v0.2.0 archives matched their checksums. A deliberately mismatched test failed as intended.
 
 For agent-stack, trace each handoff from creator identity to trigger, permissions, artifact readiness and installed version. A passing tag job alone proves little about downstream delivery. Verify the first new release end to end before generalizing this pattern.
+
+## 2026-12-15 | v0.3.0 publication and recovery
+
+| Evidence | Outcome | What a release skill should check |
+| --- | --- | --- |
+| [Release run](https://github.com/connectwithprakash/diskard/actions/runs/49384133385) exposed a public tag before any files were present. One Mac runner timed out before starting. | Retrying failed jobs retained four builds. All five final archive hashes, executable entries and processor architectures checked out. | Separate tag visibility, artifact readiness and package availability. Distinguish runner allocation from compilation failure. |
+| GitHub received HTTP 403 on crates.io upload. Local Cargo published core, TUI and CLI from clean commit 6b48ab7. | Each registry archive matched its index digest and embedded source SHA. A fresh version-pinned installation passed. The successful retry after publication cannot establish that the original credential works. | A successful workflow may have bypassed the step under investigation. Verify which branch ran and test authentication separately from retry logic. |
+| [Tap sync](https://github.com/connectwithprakash/homebrew-tap/actions/runs/49387899923) updated the formula at 6951387. | The installed Homebrew executable matched the Apple silicon release byte for byte. The formula test passed. The GitHub, Cargo and Homebrew executables all reported 0.3.0 and passed the same seven-byte JSON and dry-run fixture. | Treat a successful install, the resolved executable and a behavioral check as separate evidence. Only Apple silicon executables were run. |
+
+The next release must demonstrate an actual authenticated CI upload. Do not republish immutable versions or create a synthetic release to test credentials.
