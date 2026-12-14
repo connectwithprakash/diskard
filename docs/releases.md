@@ -9,6 +9,6 @@
 
 A product milestone can finish before a public package release. Link its story IDs to the local validation record. Use conventional commits for release notes. A release PR merge authorizes publication of the CLI and libraries. The sandbox experiment and browser prototype are development tools.
 
-Keep the registry upload token in the Diskard repository. The Homebrew tap reads public releases independently. No cross-repository secret is needed. GitHub's [workflow trigger rules](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow) make bot-created tag events unreliable as a handoff.
+Configure crates.io Trusted Publishing separately for diskard-core, diskard-tui and diskard. Use repository `connectwithprakash/diskard`, workflow `release-please.yml`, and no environment. A manual dispatch on main tests only identity exchange. It cannot prove authorization for every crate. Confirm each mapping in the registry before relying on the next publication. The Homebrew tap reads public releases independently. No cross-repository secret is needed. GitHub's [workflow trigger rules](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow) make bot-created tag events unreliable as a handoff.
 
 After upload, run the tap job with `gh workflow run diskard.yml --repo connectwithprakash/homebrew-tap` for immediate sync. A checksum failure requires investigation. Never replace a recorded hash just to make the job pass.

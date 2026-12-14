@@ -1,6 +1,7 @@
 name: Release Please
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
@@ -11,6 +12,7 @@ permissions:
 
 jobs:
   verify:
+    if: github.event_name == 'push'
     uses: ./.github/workflows/ci.yml
     permissions:
       contents: read
@@ -36,5 +38,43 @@ jobs:
       contents: write
     with:
       tag: ${{ needs.release-please.outputs.tag }}
-    secrets:
-      CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+
+  publish:
+    name: Publish to crates.io
+    needs: [release-please, distribute]
+    if: >-
+      always() && !cancelled() && github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'workflow_dispatch') ||
+       (needs.distribute.result == 'success' && needs.release-please.outputs.created == 'true'))
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'push'
+        with:
+          ref: refs/tags/${{ needs.release-please.outputs.tag }}
+
+      - uses: dtolnay/rust-toolchain@stable
+        if: github.event_name == 'push'
+
+      - name: Exchange GitHub identity for a short-lived crates.io token
+        id: auth
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1
+      - name: Publish crates
+        if: github.event_name == 'push'
+        env:
+          TAG: ${{ needs.release-please.outputs.tag }}
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: |
+          for crate in diskard-core diskard-tui diskard; do
+            # A failed publish can be retried after earlier crates reached the index.
+            curl -fsS --retry 3 "https://index.crates.io/di/sk/$crate" -o "$RUNNER_TEMP/index"
+            if jq -es --arg v "${TAG#v}" 'any(.[]; .vers == $v and (.yanked | not))' "$RUNNER_TEMP/index" >/dev/null; then
+              echo "$crate ${TAG#v} already published"
+              continue
+            fi
+            cargo publish --locked -p "$crate"
+          done

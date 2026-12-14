@@ -6,9 +6,6 @@ on:
       tag:
         type: string
         required: true
-    secrets:
-      CARGO_REGISTRY_TOKEN:
-        required: true
 
 permissions:
   contents: read
@@ -117,30 +114,3 @@ jobs:
           files: |
             artifacts/**/*.tar.gz
             artifacts/**/*.sha256
-
-  publish:
-    name: Publish to crates.io
-    needs: release
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: refs/tags/${{ inputs.tag }}
-
-      - uses: dtolnay/rust-toolchain@stable
-
-      - name: Publish crates
-        env:
-          TAG: ${{ inputs.tag }}
-          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
-        run: |
-          for crate in diskard-core diskard-tui diskard; do
-            # A failed publish can be retried after earlier crates reached the index.
-            curl -fsS --retry 3 "https://index.crates.io/di/sk/$crate" -o "$RUNNER_TEMP/index"
-            if jq -es --arg v "${TAG#v}" 'any(.[]; .vers == $v and (.yanked | not))' "$RUNNER_TEMP/index" >/dev/null; then
-              echo "$crate ${TAG#v} already published"
-              continue
-            fi
-            cargo publish --locked -p "$crate"
-          done
