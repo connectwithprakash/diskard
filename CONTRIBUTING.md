@@ -41,3 +41,5 @@ impl Recognizer for MyRecognizer {
 - Include tests
 - Update documentation if needed
 - Use conventional commit messages: `feat:`, `fix:`, `docs:`, `test:`, `chore:`
+
+For the publication process, see [recording milestones and publishing Diskard](docs/releases.md).

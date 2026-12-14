@@ -1,18 +1,38 @@
 name: Release
 
 on:
-  push:
-    tags:
-      - "v*"
-      - "diskard-v*"
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+    secrets:
+      CARGO_REGISTRY_TOKEN:
+        required: true
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Check release tag against all published packages
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          cargo metadata --locked --no-deps --format-version 1 |
+            jq -e --arg v "${TAG#v}" '[.packages[] | select(.publish != [])] |
+              length == 3 and all(.version == $v)'
+
   build:
     name: Build (${{ matrix.target }})
     strategy:
@@ -31,10 +51,13 @@ jobs:
             os: ubuntu-latest
             use_cross: true
 
+    needs: validate
     runs-on: ${{ matrix.os }}
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -49,9 +72,9 @@ jobs:
       - name: Build
         run: |
           if [ "${{ matrix.use_cross }}" = "true" ]; then
-            cross build --release --target ${{ matrix.target }}
+            cross build --locked --release --target ${{ matrix.target }}
           else
-            cargo build --release --target ${{ matrix.target }}
+            cargo build --locked --release --target ${{ matrix.target }}
           fi
 
       - name: Package
@@ -70,12 +93,16 @@ jobs:
             diskard-${{ matrix.target }}.tar.gz.sha256
 
   release:
-    name: Create Release
+    name: Attach verified builds
+    permissions:
+      contents: write
     needs: build
     runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
 
       - name: Download artifacts
         uses: actions/download-artifact@v4
@@ -85,6 +112,8 @@ jobs:
       - name: Upload assets to Release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ inputs.tag }}
+          fail_on_unmatched_files: true
           files: |
             artifacts/**/*.tar.gz
             artifacts/**/*.sha256
@@ -96,15 +125,22 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
 
       - uses: dtolnay/rust-toolchain@stable
 
       - name: Publish crates
         env:
+          TAG: ${{ inputs.tag }}
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
         run: |
-          cargo publish -p diskard-core
-          sleep 30
-          cargo publish -p diskard-tui
-          sleep 30
-          cargo publish -p diskard
+          for crate in diskard-core diskard-tui diskard; do
+            # A failed publish can be retried after earlier crates reached the index.
+            curl -fsS --retry 3 "https://index.crates.io/di/sk/$crate" -o "$RUNNER_TEMP/index"
+            if jq -es --arg v "${TAG#v}" 'any(.[]; .vers == $v and (.yanked | not))' "$RUNNER_TEMP/index" >/dev/null; then
+              echo "$crate ${TAG#v} already published"
+              continue
+            fi
+            cargo publish --locked -p "$crate"
+          done

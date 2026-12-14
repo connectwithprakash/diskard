@@ -45,3 +45,9 @@ For each milestone, record the story, expectation, observed result, evidence lin
 | The existing smoke test could use a developer's home, while macOS temporary roots can contain symbolic aliases. | Give CLI children isolated home directories. Resolve the trusted fixture parent before constructing deliberate symlink test cases. | Document fixture scope and isolation assumptions. Never canonicalize the very link a negative test is trying to reject. |
 
 The permission experiment resolved whether a temporary explicit grant could support the basic workflow. It does not establish a particular store outcome. During B02, check whether saved grants and user revocation preserve the same boundary.
+
+## 2026-12-15 | Release automation
+
+The public release was v0.2.0 while the tap still served v0.1.1. The repository relied on bot-created tag and release events, and the cross-repository token was absent. The [release flow](releases.md) now calls distribution directly and gives the tap responsibility for verifying its own updates. All four v0.2.0 archives matched their checksums. A deliberately mismatched test failed as intended.
+
+For agent-stack, trace each handoff from creator identity to trigger, permissions, artifact readiness and installed version. A passing tag job alone proves little about downstream delivery. Verify the first new release end to end before generalizing this pattern.
