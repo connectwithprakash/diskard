@@ -1,0 +1,111 @@
+# Mac user story backlog
+
+[Release order and dependencies](roadmap.md) · [Shared interactions](interactions.md) · [Prototype examples](../prototype/STORIES.md)
+
+A01 through A06 passed the [local v0.3 checks](v0.3.md) within the documented scope. Later native stories remain planned. Read each outcome as “As a Mac user, I want to...” Each row gives a flow and a counterexample to test. IDs stay stable if priorities change. S1 through S6 refer to related browser scenarios, never proof of native completion.
+
+| Verification | Evidence to attach before closing a story |
+| --- | --- |
+| Core | Repeatable Rust test with isolated fixtures and assertions on affected and unaffected data |
+| Mac | Native integration or UI test under the intended permissions, including the failure case |
+| Review | Repeatable human check with the build, setup, result and outstanding gaps |
+| S-number | Related [browser test](../prototype/flows.test.cjs) for part of the interaction |
+
+## v0.3 | Access and measurement
+
+| ID | Outcome | Acceptance flow | Failure or boundary | Verify |
+| --- | --- | --- | --- | --- |
+| A01 | Choose what Diskard may inspect | Grant one test folder and enumerate its known children. | A denied sibling stays unread and the scan reports limited scope. | Mac |
+| A02 | Know whether removal is reversible | In a disposable test build move one granted fixture to Trash and recover its original contents. | Revoke access and repeat. Neither the target nor neighbors change. | Mac |
+| A03 | Understand storage totals | Compare volume capacity, available bytes and known file sizes against fixture values. | A sparse or shared file gets an estimate label when physical savings are unknown. | Core + Mac |
+| A04 | Avoid inflated totals | Scan nested roots and aliases. Count each physical allocation only once where determinable. | A link cycle terminates and cannot lead outside granted scope. Flag uncertain sharing. | Core |
+| A05 | Stop a long scan | Start a Rust scan from a minimal native surface, observe progress, cancel and start again. | Reject stale events from the first scan. Surface errors without freezing. | Mac |
+| A06 | Keep terminal workflows usable | Run scan, JSON, dry run and interactive smoke checks on a temporary tree. Distinguish planned and moved bytes. | Dry run changes no paths. No claimed free-space gain without measurement. Document schema changes. | Core + Review |
+
+## v0.4 | First run and Overview
+
+| ID | Outcome | Acceptance flow | Failure or boundary | Verify |
+| --- | --- | --- | --- | --- |
+| B01 | Understand access before granting it | Launch fresh, read what stays local and choose a folder. | Cancelling opens a usable scope chooser without prompting again. | Mac |
+| B02 | Manage scan locations | Add a second location, remove the first and scan only the second. | An expired grant prompts for that location alone. | Mac |
+| B03 | See scan progress | Start, stop and retry a scan. Show completion time and active scope. | Cancelled results remain partial and cannot authorize cleanup. | Mac |
+| B04 | See what Diskard missed | Scan a mixed readable and denied tree and retry after granting access. | Unknown size remains unknown. Accessible items remain inspectable. | Mac |
+| B05 | Read capacity at a glance | Display used, available and total for one volume with labeled category sizes. | An empty authorized folder never implies an empty volume. | Mac + S1 |
+| B06 | Identify a large category | Activate a ring segment or matching list row to see identical category totals. | Use keyboard and text alone to reach the same information. | Mac + S1 |
+| B07 | Refresh stale information | Change a fixture and rescan. Update the timestamp and totals together. | A failed refresh retains the last completed result with a stale label. | Mac |
+
+## v0.5 | Explorer and Documents
+
+| ID | Outcome | Acceptance flow | Failure or boundary | Verify |
+| --- | --- | --- | --- | --- |
+| C01 | Trace a category into folders | Open Documents, Downloads, Installers and a single file. Collapse and reopen. | Expanding any level never selects its descendants. | Mac + S2 |
+| C02 | Tell similar files apart | Inspect two identically named items by full location, size, type and modification time. | Missing metadata displays as unknown and disables unsafe actions. | Mac |
+| C03 | Search within a category | Match a folder or name and show its ancestors. Clear the query to restore the tree. | Zero matches offers Clear search and retains the scan. | Mac + S2 |
+| C04 | Narrow a large result | Filter by type, size and age together. Show matched count and bytes. | Clearing one filter preserves the others. Exclude unknown values from numerical matches. | Mac |
+| C05 | Order files predictably | Sort siblings by size, name or age in either direction. Break ties by full path. | Sorting leaves items in their original folders. | Mac + S2 |
+| C06 | Preview before deciding | Open Quick Look for a supported local document and dismiss back to its row. | Unsupported or remote content shows metadata without downloading it. | Mac |
+| C07 | Verify an item in Finder | Reveal the exact inspected location. | A missing file offers refresh and never opens a namesake. | Mac |
+| C08 | Resume an investigation | Filter, sort, expand, scroll, switch categories and return. Restore focus and all view settings. | If the row disappeared, focus the nearest surviving ancestor and explain why. | Mac |
+
+## v0.6 | Suggestions and review
+
+| ID | Outcome | Acceptance flow | Failure or boundary | Verify |
+| --- | --- | --- | --- | --- |
+| D01 | Understand a suggestion | Show the evidence, estimated size and consequence of rebuilding or downloading. | Personal, ambiguous and managed data never enter suggestions. No default checks. | Core + S6 |
+| D02 | Dismiss an irrelevant suggestion | Hide it, rescan and restore it from exclusions. It remains browsable. | A different item at the old path does not inherit the dismissal silently. | Mac + S6 |
+| D03 | Choose one eligible item | Toggle from details and verify the linked checkbox in every view. | Locked items have a reason and no selection action. | Mac + S3 |
+| D04 | Assemble one plan across categories | Select 2.1 GB and 2 GB, then filter one away. Tray shows both, 4.1 GB and hidden count. | A second view of the same target never doubles the estimate. | Mac + S4 |
+| D05 | Correct mistakes in review | Inspect full paths, risks and total. Remove the installer. The revised plan contains only 2 GB. | Removing the last item closes review and removes the action. | Mac + S4 |
+| D06 | Leave without changing files | Cancel review to keep the plan. Clear it to remove all selections. | Closing the app discards the plan. No operation resumes on relaunch. | Mac + S4 |
+| D07 | See if a plan is stale | Replace one selected file before review. Mark it unavailable and require fresh inspection. | A cancelled scan or mismatched identity blocks confirmation. Dry run leaves all bytes intact. | Core + Mac |
+
+## v0.7 | Execution and recovery
+
+| ID | Outcome | Acceptance flow | Failure or boundary | Verify |
+| --- | --- | --- | --- | --- |
+| E01 | Authorize exactly one reviewed plan | Confirm the visible count, estimated bytes and locations. Move only approved local targets. | Repeated activation runs once. No folder-wide or permanent fallback. | Mac + S5 |
+| E02 | Avoid moving a changed target | Recheck identity, scope, eligibility and permissions at execution. | Replace a file with a link or rename its parent mid-operation. Skip uncertain targets and preserve substitutes. | Core + Mac |
+| E03 | Understand partial completion | Allow one move and deny another. Report each outcome with a reason. | Retry requires a fresh plan for failures only. Never repeat successes. | Mac |
+| E04 | Stop pending work | Stop after the first of several moves and show completed and unstarted items. | An interruption never starts pending moves automatically on relaunch. Flag uncertain outcomes for rescan. | Mac |
+| E05 | Know how much space changed | Show bytes moved and a separately timestamped available-space reading. | Unchanged space, a missing reading or unrelated disk activity cannot produce a guaranteed savings claim. | Mac + S5 |
+| E06 | Recover an accidental move | Locate a moved fixture in Trash and verify restored path and content through supported recovery. | An occupied destination never gets overwritten by Diskard. Explain when manual recovery is required. | Mac + Review |
+| E07 | Reconcile the scan after cleanup | Rescan after a move and again after recovery. Update active results and clear completed selections. | If refresh fails, preserve the receipt and identify stale totals. | Mac |
+
+## v0.8 | System Data and developer tools
+
+| ID | Outcome | Acceptance flow | Failure or boundary | Verify |
+| --- | --- | --- | --- | --- |
+| F01 | Understand System Data | Expand accessible caches, logs, backups and protected areas. Explain classification and coverage. | Unexplained space stays unclassified. Never infer a path from a size discrepancy. | Mac + S3 |
+| F02 | Know which app owns data | Inspect the source path and evidence for an app cache. | A shared or ambiguous folder is labeled unknown and locked. | Core |
+| F03 | Review individual caches and logs | Select an eligible local cache entry or old log and explain rebuild or diagnostic costs. | Keep active, managed or unknown content locked even when adjacent files qualify. | Core + Mac |
+| F04 | Understand protected resources | Inspect backups, snapshots and system files with a reason and a supported management route where available. | No direct move option, including via search or suggestions. | Mac + S3 |
+| F05 | Find project storage | Group generated output by project and tool with a path and activity evidence. | Identical project names remain separate. Old modification time alone never establishes abandonment. | Core |
+| F06 | Keep source and local changes | Review verified Xcode build outputs and package cache entries by item. Display rebuild costs. | Mixed folders, configuration, edited dependencies and source stay outside cleanup. | Core + Mac |
+| F07 | Investigate large managed tools | Show recognized Docker and local model storage with ownership and inspection guidance. | No direct deletion of virtual disks, model stores, volumes or shared blobs. | Core + Review |
+
+## v0.9 | Growth and privacy
+
+| ID | Outcome | Acceptance flow | Failure or boundary | Verify |
+| --- | --- | --- | --- | --- |
+| G01 | Decide whether to keep history | Opt in and retain up to 90 days of local aggregate snapshots from completed manual scans. | With history off, save no new snapshots or file inventories. | Core + Mac |
+| G02 | See what grew | Compare two compatible scans over 7, 30 or 90 days. Show actual dates, signed changes and largest increase. | With one scan show a baseline message. Never fabricate intervening observations. | Mac + S1 |
+| G03 | Trust comparisons | Check volume, granted scope, completeness and classification version before computing differences. | A changed scope or partial scan explains the gap and offers a new baseline. | Core |
+| G04 | Investigate a change | Open a growing category from history and inspect present-day files. | A missing category shows no current items. Historical records cannot authorize moves. | Mac |
+| G05 | Remove personal history | Cancel deletion once, then confirm and relaunch. Graphs and stored aggregates are cleared. | Keep exclusions and live files untouched. Surface any deletion failure. | Mac |
+| G06 | Control local settings | Review locations, exclusions, appearance and history preferences offline. Verify persistence across restart. | Removing a permission invalidates affected selections and comparisons. | Mac |
+
+## v1.0 | Free public release
+
+| ID | Outcome | Acceptance flow | Failure or boundary | Verify |
+| --- | --- | --- | --- | --- |
+| H01 | Complete cleanup by keyboard | Navigate the primary flow, dismiss sheets and return focus to the invoking control. | Focus never disappears behind the tray or escapes a modal. | Mac + Review |
+| H02 | Understand results with VoiceOver | Hear item identity, eligibility, changes to totals and the final receipt. | Every chart action has a labeled alternative. Color alone conveys no decision. | Review |
+| H03 | Use small windows and large text | Check both appearances with long paths, large values and enlarged text. | Preserve access to totals, final row, cancellation and full filename. | Review |
+| H04 | Scan a large library responsively | Exercise 100,000 disposable entries on the baseline Mac. Record time and peak memory. Test scroll and cancellation. | Proposed target is visible cancellation feedback within one second. No blocked controls or resumed cancelled results. | Mac |
+| H05 | Use the app privately for free | Complete the entire core flow offline without an account. Inspect network behavior and privacy disclosures. | No file metadata leaves the device. No paywall or support prompt interrupts review. | Review |
+| H06 | Install and update confidently | Verify signed clean install, upgrade, help links and free store listing. Repeat a sample cleanup after install. | A failed migration preserves prior settings or explains recovery. Old plans never execute. | Mac + Review |
+| H07 | Offer voluntary support | If enabled, open Support in Settings, see price and complete a test tip. | Cancellation, unavailable payments and failure leave all features unchanged. Optional for launch. | Review |
+
+## Definition of done
+
+A closed story links its passing checks, failure case and build evidence. UI changes also receive a visual and keyboard pass. A failed check reopens the affected story. Record new evidence in [learnings](learnings.md) when it changes how future work should proceed.

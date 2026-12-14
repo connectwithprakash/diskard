@@ -2,6 +2,10 @@
 
 Developer-aware disk cleanup CLI. Scans your machine for reclaimable space from build caches, AI models, package managers, and IDE artifacts.
 
+## Mac app planning
+
+See the [product vision and design system](docs/README.md), [release plan through v1.0](docs/roadmap.md) and [user stories](docs/backlog.md). The [web prototype](prototype/index.html) simulates cleanup. The installation commands below install the CLI. See the [v0.3 experiment and API migration notes](docs/v0.3.md) for the local development build.
+
 ## Why
 
 Developers accumulate tens of GBs of reclaimable space — Xcode DerivedData, npm cache, Ollama models, HuggingFace cache, Docker images, Cargo target dirs, and more. diskard finds them all and lets you clean up safely.

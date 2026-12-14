@@ -1,0 +1,5 @@
+# Working on Diskard
+
+Start with the [product vision](docs/README.md), [release scope](docs/roadmap.md) and [story backlog](docs/backlog.md). Preserve story IDs and record scope changes with their trade-offs. For UI work, read the [design system](docs/design.md), [interaction conventions](docs/interactions.md) and relevant [browser examples](prototype/STORIES.md). Start with the user outcome and the failure case. Add or update the matching acceptance scenario before changing behavior. Verify the interaction and inspect the layout separately. Record intentional exceptions with their reason.
+
+For substantive work across product, engineering, testing and release, consult [project learnings](docs/learnings.md). When a decision, correction, failure or verified result changes how the next person should work, append or revise a short evidence-based entry. Include unresolved questions in handoffs. Skip routine activity and private data. Keep possible agent-stack changes as proposals until separately requested.

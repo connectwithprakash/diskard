@@ -1,0 +1,47 @@
+# Diskard project learnings
+
+Observation → evidence → decision → next check
+
+Keep this log selective. Cover product discovery, design, implementation, testing, distribution and maintenance as evidence emerges. Record what failed and what worked, including cases that contradict earlier assumptions. Use dated entries with a source, outcome, limits and next check. Link to repo artifacts, never raw sessions, real file inventories or personal paths.
+
+## 2026-12-15 | First prototype
+
+| Observation and evidence | Decision or correction | Limit and next check |
+| --- | --- | --- |
+| The [three variants](../prototype/compare.html) used the same sample scan. The chosen direction combines A's list, B's ring and C's history. | Compare one user task against constant data before choosing a layout. Preserve the alternatives for reference. | This is a design preference. Test whether people can find the largest change without coaching. |
+| The original category summary could show Documents totals without letting someone inspect one installer. [S2 and S3](../prototype/STORIES.md) now cover drill-down and locked resources. | Prototype the path from summary to the smallest actionable item before expanding feature breadth. | Mock folder names do not establish native file ownership or deletion safety. |
+| [The cleaner](../crates/diskard-core/src/cleaner.rs) adds finding sizes to freed_bytes even in Trash and dry-run modes. | Separate proposed, moved and measured bytes in the UI and future engine contract. | The engine remains unchanged. Test real volume deltas on isolated fixtures. |
+| Drill-down coding started before stories were written. Five [browser scenarios](../prototype/flows.test.cjs) subsequently passed across six stories, including deselecting 2.1 GB from a 4.1 GB plan. | Write the observable outcome and reversal path first. Test mixed categories and cancellation as well as successful cleanup. | This run was retrospective. Verify the test fails before implementing the next new behavior. |
+| Browser verification used Playwright available from a neighboring checkout. Desktop and phone widths were checked. | Treat a passing local run and reproducible setup as separate claims. | Verify a clean dependency install and independent CI run. Keyboard, assistive technology and native behavior remain unverified. |
+
+## Candidates for later agent-stack review
+
+| Candidate | Evidence still needed |
+| --- | --- |
+| Compare UI variants with one dataset and one task, then exercise the complete chosen flow. | Repeat on a second design decision and record where this added value or wasted effort. |
+| Pair each consequential action with an observable cancellation, failure or recovery scenario. | Try on a second workflow and capture a regression it catches. |
+| Explicitly report the boundary between simulated state, engine effects and verified outcomes. | Check transfer to a different application with persistent side effects. |
+
+At a milestone, review candidates for recurrence, counterexamples and relevance outside Diskard. Prefer updating an existing skill when it already owns the procedure. Keep product-specific details here. No skill changes have been made.
+
+## 2026-12-15 | Planning through v1.0
+
+| Evidence | Decision | Next check for agent-stack |
+| --- | --- | --- |
+| [Explorer navigation](../prototype/explorer.js) resets query and sort. S2 checks filtering within one view. Neither establishes that returning users resume their investigation. | Give transitions between screens their own checks. C08 specifies the return path and missing-row fallback. | Add a failing return-path test before changing navigation. Check another flow for the same gap. |
+| [S4 and S5](../prototype/flows.test.cjs) exercise one browser journey. A simulated restoration cannot demonstrate native recovery. | Keep scenario IDs separate from release stories and label the verification environment for each. | Compare the native E06 recovery result with the simulation before proposing guidance on coverage claims. |
+| Whole-volume usage and a granted folder inventory answer different questions. The prototype uses one fixed sample. | A01 and B04 test incomplete coverage. B05 separates volume totals from examined files. | Try explicit folder grants on a test Mac. Record what was observable and how a user interpreted the discrepancy. |
+| The initial feature list included background monitoring before app access was proven. | Move the access and Trash experiment to v0.3 and defer background features. | At milestone exit, record whether this prevented rework or delayed useful feedback. Treat the sequencing as a hypothesis. |
+
+For each milestone, record the story, expectation, observed result, evidence link, consequence and next check. Include cases where the process added friction or failed. Before proposing a skill edit, identify a second example or counterexample and the existing skill that would own the change. Keep any proposal separate from project requirements.
+
+## 2026-12-15 | v0.3 technical validation
+
+| Observation and evidence | What changed | Candidate for agent-stack |
+| --- | --- | --- |
+| The [signed app](../probes/macos/main.swift) read the opened fixture and failed on an otherwise identical sibling. A second launch reversed the grant and rejected the old move with error 513. | Keep authorized scope visible. Test a known forbidden neighbor beside every permitted fixture. | A positive test alone cannot detect an accidentally unsandboxed build. Pair it with a negative control, then independently inspect both fixtures. |
+| The [fixture driver](../probes/macos/fixture.py) checks file contents after the application exits. A dry run, mock backend and native Trash round trip establish different facts. | Record the environment and side effects for each gate. Keep build-only CI separate from desktop validation. | This supports the earlier proposal to distinguish simulated state from verified effects. Try it on another integration before generalizing. |
+| A first cancellation at the root proved an early stop but skipped enumeration. [The revised probe](v0.3.md) crosses the Swift boundary at 128 entries and injects an old callback after restart. | Make the test enter the state it claims to interrupt. | Require evidence of work before cancellation, then validate late events and independent restart. |
+| The existing smoke test could use a developer's home, while macOS temporary roots can contain symbolic aliases. | Give CLI children isolated home directories. Resolve the trusted fixture parent before constructing deliberate symlink test cases. | Document fixture scope and isolation assumptions. Never canonicalize the very link a negative test is trying to reject. |
+
+The permission experiment resolved whether a temporary explicit grant could support the basic workflow. It does not establish a particular store outcome. During B02, check whether saved grants and user revocation preserve the same boundary.
