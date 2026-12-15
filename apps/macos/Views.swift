@@ -74,7 +74,7 @@ struct Content: View {
             Label("Read-only scan. Stop at any time.", systemImage: "hand.raised")
             Label("Protected locations may be skipped.", systemImage: "folder")
           }.padding(22).background(.quaternary, in: RoundedRectangle(cornerRadius: 14))
-          Button("Scan my Mac…") { store.scanMac() }.buttonStyle(.borderedProminent)
+          Button("Scan my Mac…") { store.scanMac() }.scanAction()
             .controlSize(.large).keyboardShortcut(.defaultAction)
           Text(
             "Choose your startup disk or specific folders. You can manage access in Settings."
@@ -111,7 +111,7 @@ struct Content: View {
                 Button("Stop scan") { store.stop() }.keyboardShortcut(.cancelAction)
               } else {
                 Button(store.snapshot == nil ? "Start scan" : "Rescan") { store.scan() }
-                  .buttonStyle(.borderedProminent).keyboardShortcut("r").disabled(
+                  .scanAction().keyboardShortcut("r").disabled(
                     store.locations.isEmpty)
               }
             }
@@ -151,51 +151,55 @@ struct Content: View {
               Text("Users couldn’t be listed. Use Add folders to include specific locations.").font(
                 .callout)
             }
-            ScrollView {
-              if let name = store.selected, let snap = store.snapshot {
-                Breakdown(name: name, snap: snap, restored: store.restored)
-              } else {
-                VStack(alignment: .leading, spacing: 18) {
-                  if let v = store.capacityNow, v.total > 0 {
-                    HStack {
-                      Label("Startup disk", systemImage: "internaldrive").font(.headline)
-                      Spacer()
-                      Text("\(size(v.free)) available").font(.title3.bold()).monospacedDigit()
-                    }
-                    ProgressView(value: Double(v.total - v.free), total: Double(v.total))
-                      .accessibilityLabel("Used storage")
-                    Text("\(size(v.total-v.free)) used of \(size(v.total))").foregroundStyle(
-                      .secondary)
-                  } else {
-                    Text("Volume capacity unavailable")
-                  }
-                  Divider()
-                  if let snap = store.snapshot {
-                    Overview(
-                      snap: snap, refreshing: store.worker != nil, stale: store.stale,
-                      restored: store.restored,
-                      selected: $store.selected)
-                  } else {
-                    Label("Storage by category", systemImage: "chart.pie").font(.title2.bold())
-                    Text(
-                      store.worker != nil
-                        ? "Results will appear here when the scan finishes."
-                        : store.locations.isEmpty
-                          ? "Choose Scan my Mac or Add folders to see what takes up space."
-                          : "Start a scan to compare categories and inspect the largest folders."
-                    ).foregroundStyle(.secondary)
-                    if store.locations.isEmpty && store.worker == nil {
+            if let name = store.selected, let index = store.index {
+              ExplorerView(model: store.session(for: name), index: index).id(name)
+            } else {
+              ScrollView {
+                if let name = store.selected, let snap = store.snapshot {
+                  Breakdown(name: name, snap: snap, restored: store.restored)
+                } else {
+                  VStack(alignment: .leading, spacing: 18) {
+                    if let v = store.capacityNow, v.total > 0 {
                       HStack {
-                        Button("Scan my Mac…") { store.scanMac() }.buttonStyle(.borderedProminent)
-                        Button("Add folders…") { store.choose() }
+                        Label("Startup disk", systemImage: "internaldrive").font(.headline)
+                        Spacer()
+                        Text("\(size(v.free)) available").font(.title3.bold()).monospacedDigit()
                       }
+                      ProgressView(value: Double(v.total - v.free), total: Double(v.total))
+                        .accessibilityLabel("Used storage")
+                      Text("\(size(v.total-v.free)) used of \(size(v.total))").foregroundStyle(
+                        .secondary)
+                    } else {
+                      Text("Volume capacity unavailable")
                     }
-                    Label("Read-only · Protected locations may be skipped", systemImage: "lock")
-                      .font(.callout)
-                  }
-                }.padding(4).frame(maxWidth: .infinity, alignment: .leading)
-              }
-            }.id(store.selected ?? "overview")
+                    Divider()
+                    if let snap = store.snapshot {
+                      Overview(
+                        snap: snap, refreshing: store.worker != nil, stale: store.stale,
+                        restored: store.restored,
+                        selected: $store.selected)
+                    } else {
+                      Label("Storage by category", systemImage: "chart.pie").font(.title2.bold())
+                      Text(
+                        store.worker != nil
+                          ? "Results will appear here when the scan finishes."
+                          : store.locations.isEmpty
+                            ? "Choose Scan my Mac or Add folders to see what takes up space."
+                            : "Start a scan to compare categories and inspect the largest folders."
+                      ).foregroundStyle(.secondary)
+                      if store.locations.isEmpty && store.worker == nil {
+                        HStack {
+                          Button("Scan my Mac…") { store.scanMac() }.scanAction()
+                          Button("Add folders…") { store.choose() }
+                        }
+                      }
+                      Label("Read-only · Protected locations may be skipped", systemImage: "lock")
+                        .font(.callout)
+                    }
+                  }.padding(4).frame(maxWidth: .infinity, alignment: .leading)
+                }
+              }.id(store.selected ?? "overview")
+            }
           }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .sheet(isPresented: $store.reviewing) {
               if let report = store.snapshot?.report {
@@ -494,5 +498,19 @@ struct StorageSettings: View {
           destination: URL(string: "https://github.com/connectwithprakash/diskard")!)
       }
     }.formStyle(.grouped).frame(width: 510, height: 530)
+  }
+}
+
+private extension View {
+  @ViewBuilder func scanAction() -> some View {
+    #if compiler(>=6.2)
+      if #available(macOS 26.0, *) {
+        buttonStyle(.glassProminent)
+      } else {
+        buttonStyle(.borderedProminent)
+      }
+    #else
+      buttonStyle(.borderedProminent)
+    #endif
   }
 }

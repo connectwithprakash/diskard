@@ -109,3 +109,9 @@ Use a pinned baseline and candidate in alternating pair order on the same dispos
 The offscreen hosting view produced a blank native split-view sidebar. The running app showed category rows, selection, disk capacity and Settings. Check native sidebars in a real window and inspect the accessibility tree. The first Settings render displayed toggle titles, but the accessible names only exposed their descriptions. Explicit labels fixed that discrepancy.
 
 For B12, an isolated review app scanned a fixture with 42,000 nested directories. During refresh, Settings showed location controls disabled and both launch preferences enabled. Folder controls recovered on completion. Selection survived refresh, sidebar collapse and resizing. The Swift store regression covers switching during a scan and falling back when a category disappears. Keep permissions and navigation in separate disabled scopes.
+
+## 2026-12-15 | Testing a native explorer for agent-stack
+
+Treat scan accounting, page composition, native layout and external handoff as separate checks. With two demo.txt files in different directories, verify the full path and byte count after filtering. Atomically replace one file and then substitute a symlink before requesting preview. Both cases must fail closed even if another match exists. Test the surviving ancestor after refresh. An identifier check before handing off a URL cannot guarantee that the path stays unchanged while another process opens it.
+
+A SwiftUI hosting capture triggered onAppear and reloaded a populated page. Reuse a page within its scan generation and reload when the underlying index changes. Offscreen captures do not establish the appearance of system materials or prove that Finder selected the file. Record live handoff separately when desktop capture fails. See [v0.5](v0.5.md).

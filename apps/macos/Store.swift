@@ -27,6 +27,7 @@ struct Snapshot {
 }
 final class Worker: @unchecked Sendable {
   private let lock = NSLock()
+  private(set) var index: ScanIndex?
   private var stopped = false
   private var next = 0.0
   var notify: @Sendable (UInt64) -> Void = { _ in }
@@ -44,14 +45,16 @@ final class Worker: @unchecked Sendable {
   func scan(_ paths: [String]) -> Report? {
     guard let data = try? JSONEncoder().encode(paths) else { return nil }
     let input = String(decoding: data, as: UTF8.self)
+    var pointer: UnsafeMutableRawPointer?
     return withExtendedLifetime(self) {
       guard
         let raw = diskard_scan(
-          input, Unmanaged.passUnretained(self).toOpaque(),
+          input, &pointer, Unmanaged.passUnretained(self).toOpaque(),
           { ptr, count in
             Unmanaged<Worker>.fromOpaque(ptr!).takeUnretainedValue().visit(count)
           })
       else { return nil }
+      index = pointer.map(ScanIndex.init)
       defer { diskard_free(raw) }
       return try? JSONDecoder().decode(Report.self, from: Data(bytes: raw, count: strlen(raw)))
     }
@@ -66,6 +69,15 @@ struct Location: Identifiable {
 @MainActor final class Store: ObservableObject {
   @Published var locations: [Location] = []
   @Published var expired: [String] = []
+  private(set) var index: ScanIndex?
+  private var sessions: [String: Investigation] = [:]
+  func session(for category: String) -> Investigation {
+    if let current = sessions[category] { return current }
+    let current = Investigation(category)
+    if category != "Applications" { current.query.expanded = Set(snapshot?.paths ?? []) }
+    sessions[category] = current
+    return current
+  }
   @Published var snapshot: Snapshot?
   @Published var worker: Worker?
   @Published var visited: UInt64 = 0
@@ -248,6 +260,9 @@ struct Location: Identifiable {
     defaults?.set(saved, forKey: "folders")
   }
   private func invalidate() {
+    sessions.values.forEach { $0.cancel() }
+    sessions.removeAll()
+    index = nil
     defaults?.removeObject(forKey: "summary.v1")
     restored = false
     stale = false
@@ -273,7 +288,7 @@ struct Location: Identifiable {
       let result = task.scan(paths)
       DispatchQueue.main.async { [weak self] in
         guard let self, self.worker === task else { return }
-        self.finish(result, paths: paths)
+        self.finish(result, paths: paths, index: task.index)
       }
     }
   }
@@ -281,12 +296,13 @@ struct Location: Identifiable {
     worker?.stop()
     message = "Stopping…"
   }
-  func finish(_ report: Report?, paths: [String]) {
+  func finish(_ report: Report?, paths: [String], index: ScanIndex? = nil) {
     let stopped = worker?.isStopped == true
     worker = nil
     stale = snapshot != nil
     if report?.cancelled == true || stopped {
       if snapshot == nil, let report, report.cancelled, report.files > 0 {
+        self.index = index
         snapshot = Snapshot(report: report, date: Date(), paths: paths)
       }
       message =
@@ -314,6 +330,7 @@ struct Location: Identifiable {
     }
     stale = false
     restored = false
+    self.index = index
     if let selected, report.categories[selected] == nil { self.selected = nil }
     snapshot = Snapshot(report: report, date: Date(), paths: paths)
     saveSummary()

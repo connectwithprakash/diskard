@@ -119,3 +119,7 @@ A closed story links its passing checks, failure case and build evidence. UI cha
 | B10 | Opt into one local summary, reopen, refresh and stop. Retain the previous timestamp and aggregates while refreshing. | Never persist item paths or issues in the summary. Turning it off or changing scope clears it. |
 | B11 | Review thousands of skips by reason and find the folder grant action. | Do not label every denial recoverable. Count all skips even when the example list is capped. |
 | B12 | During a rescan, switch between Overview and available categories, open Settings and collapse or resize the sidebar. | Block changes to scan locations during the scan. Retain the selected category on completion if it still exists. Settings and navigation remain available. |
+
+### v0.5 native regression fixtures
+
+Run C01 to C08 against two sibling folders containing same-name documents, a nested installer, a missing row, a replacement at the same path and an unsupported file. Verify that filters and sort run across the entire scan before paging. Navigate away while a request is pending, clear a no-match search, dismiss a preview, and return after a rescan. Reject a changed file and a path with a replaced parent before either external action. Never open a remote placeholder. Check that closing the scope drops all detail state.

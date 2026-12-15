@@ -1,0 +1,366 @@
+import QuickLook
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct ItemQuery: Encodable, Equatable, Sendable {
+  let category: String
+  var search = ""
+  var `extension` = ""
+  var minimum: UInt64 = 0
+  var before: Int64?
+  var sort = "Size"
+  var ascending = false
+  var expanded = Set<String>()
+  var collapsed = Set<String>()
+  var page = 0
+  var focus: String?
+
+  var filtering: Bool { !search.isEmpty || !`extension`.isEmpty || minimum != 0 || before != nil }
+  mutating func toggle(_ row: ItemRow) {
+    if search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+      if row.expanded { expanded.remove(row.path) } else { expanded.insert(row.path) }
+    } else {
+      if row.expanded { collapsed.insert(row.path) } else { collapsed.remove(row.path) }
+    }
+    focus = row.path
+  }
+}
+
+struct ItemPage: Decodable, Sendable {
+  let page, total: Int
+  let files, bytes: UInt64
+  let focus: String?
+  let rows: [ItemRow]
+}
+
+struct ItemRow: Decodable, Identifiable, Sendable {
+  let path: String
+  let depth: Int
+  let folder, expanded: Bool
+  let files, bytes: UInt64
+  let modified: Int64?
+  let identity: String?
+  var id: String { path }
+  var url: URL { URL(fileURLWithPath: path, isDirectory: folder) }
+  var name: String { path == "/" ? "Startup disk" : url.lastPathComponent }
+  var date: String {
+    guard let modified else { return "Unknown" }
+    return Date(timeIntervalSince1970: Double(modified)).formatted(
+      date: .abbreviated, time: .shortened)
+  }
+  var kind: String {
+    if folder { return "Folder" }
+    return UTType(filenameExtension: url.pathExtension)?.localizedDescription
+      ?? (url.pathExtension.isEmpty ? "Unknown" : url.pathExtension.uppercased())
+  }
+  var previewType: Bool {
+    guard !folder else { return false }
+    if ["txt", "pdf", "rtf", "png", "jpg", "jpeg"].contains(url.pathExtension.lowercased()) {
+      return true
+    }
+    guard let type = UTType(filenameExtension: url.pathExtension) else { return false }
+    return [UTType.plainText, .image, .pdf, .rtf].contains { type.conforms(to: $0) }
+  }
+
+  // Inspect metadata only. Never probe document contents or follow a substituted link.
+  func access() -> ItemAccess {
+    guard !folder, let identity, path.hasPrefix("/"), !path.utf8.contains(0) else {
+      return .changed
+    }
+    var current = ""
+    var info = stat()
+    for component in path.split(separator: "/") {
+      current += "/" + component
+      guard lstat(current, &info) == 0, info.st_mode & S_IFMT != S_IFLNK else { return .changed }
+    }
+    let stamp = info.st_mtimespec
+    let token =
+      "\(UInt32(bitPattern: info.st_dev)):\(info.st_ino):\(info.st_size):\(stamp.tv_sec):\(stamp.tv_nsec)"
+    guard info.st_mode & S_IFMT == S_IFREG, token == identity else { return .changed }
+    guard info.st_flags & UInt32(bitPattern: SF_DATALESS) == 0,
+      let v = try? url.resourceValues(forKeys: [
+        .volumeIsLocalKey, .isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey,
+        .isReadableKey,
+      ]),
+      v.volumeIsLocal == true, v.isReadable == true,
+      v.isUbiquitousItem != true || v.ubiquitousItemDownloadingStatus == .current
+        || v.ubiquitousItemDownloadingStatus == .downloaded
+    else { return .unavailable }
+    return .local
+  }
+}
+enum ItemAccess { case local, changed, unavailable }
+
+// Shared references keep the immutable Rust allocation alive across async queries.
+final class ScanIndex: @unchecked Sendable {
+  let raw: UnsafeMutableRawPointer
+  init(_ raw: UnsafeMutableRawPointer) { self.raw = raw }
+  deinit {
+    let address = UInt(bitPattern: raw)
+    DispatchQueue.global(qos: .utility).async {
+      diskard_drop_index(UnsafeMutableRawPointer(bitPattern: address))
+    }
+  }
+  func page(_ query: ItemQuery) -> ItemPage? {
+    guard let bytes = try? JSONEncoder().encode(query),
+      let result = diskard_page(raw, String(decoding: bytes, as: UTF8.self))
+    else { return nil }
+    defer { diskard_free(result) }
+    return try? JSONDecoder().decode(
+      ItemPage.self, from: Data(bytes: result, count: strlen(result)))
+  }
+}
+
+private actor Reader {
+  static let shared = Reader()
+  func page(_ index: ScanIndex, _ q: ItemQuery) -> ItemPage? {
+    guard !Task.isCancelled else { return nil }
+    return index.page(q)
+  }
+}
+
+@MainActor final class Investigation: ObservableObject {
+  @Published var query: ItemQuery
+  @Published var result: ItemPage?
+  @Published var busy = false
+  @Published var notice = ""
+  @Published var inspected: ItemRow?
+  @Published var preview: URL?
+  @Published var anchor: String?
+  @Published var focused: String?
+  @Published var days = 0
+  @Published var access: ItemAccess = .unavailable
+  private var job: Task<Void, Never>?
+  private weak var generation: ScanIndex?
+  init(_ name: String) { query = ItemQuery(category: name) }
+  func resume(_ index: ScanIndex) { if generation !== index || result == nil { load(index) } }
+  func load(_ index: ScanIndex, delay: Bool = false) {
+    job?.cancel()
+    let changed = generation !== index
+    let previous = inspected
+    if changed {
+      generation = index
+      preview = nil
+      result = nil
+      inspected = nil
+      query.focus = focused ?? anchor
+    }
+    let request = query
+    busy = true
+    notice = ""
+    job = Task { [weak self] in
+      if delay { try? await Task.sleep(nanoseconds: 180_000_000) }
+      guard !Task.isCancelled else { return }
+      let page = await Reader.shared.page(index, request)
+      guard let self, !Task.isCancelled else { return }
+      busy = false
+      result = page
+      guard let page else {
+        notice = "Couldn’t load this category. Rescan to try again."
+        return
+      }
+      query.page = page.page
+      query.focus = nil
+      if let target = request.focus {
+        focused = page.focus
+        if changed && page.focus != target {
+          notice =
+            "The previous item is no longer visible. Returned to the nearest available location."
+        }
+        if let previous, let row = page.rows.first(where: { $0.path == previous.path }) {
+          if row.identity == previous.identity {
+            inspect(row)
+          } else {
+            notice = "The file changed. Inspect the new item before opening it."
+          }
+        }
+      }
+    }
+  }
+  func inspect(_ row: ItemRow) {
+    focused = row.path
+    inspected = row
+    access = row.access()
+  }
+  func open(_ row: ItemRow, quickLook: Bool) {
+    guard inspected?.identity == row.identity, inspected?.path == row.path else { return }
+    access = row.access()
+    guard access == .local else { return }
+    if quickLook {
+      if row.previewType { preview = row.url }
+    } else {
+      NSWorkspace.shared.activateFileViewerSelecting([row.url])
+    }
+  }
+  func cancel() {
+    job?.cancel()
+    preview = nil
+  }
+}
+
+struct ExplorerView: View {
+  @ObservedObject var model: Investigation
+  let index: ScanIndex
+  @FocusState private var focus: String?
+  func update(_ delay: Bool = false) {
+    model.query.page = 0
+    model.query.focus = nil
+    model.inspected = nil
+    model.focused = nil
+    model.anchor = nil
+    model.load(index, delay: delay)
+  }
+  func field(_ key: WritableKeyPath<ItemQuery, String>) -> Binding<String> {
+    Binding(
+      get: { model.query[keyPath: key] },
+      set: {
+        model.query[keyPath: key] = $0
+        model.query.collapsed.removeAll()
+        update(true)
+      })
+  }
+  var filters: some View {
+    HStack {
+      TextField("Search names or paths", text: field(\.search)).textFieldStyle(.roundedBorder)
+      if !model.query.search.isEmpty {
+        Button("Clear search") { field(\.search).wrappedValue = "" }
+      }
+      TextField("Extension", text: field(\.extension)).frame(width: 82).textFieldStyle(
+        .roundedBorder)
+      Menu(model.query.minimum == 0 ? "Any size" : "≥ " + size(model.query.minimum)) {
+        ForEach([UInt64(0), 1000, 1_000_000, 100_000_000, 1_000_000_000], id: \.self) { n in
+          Button(n == 0 ? "Any size" : size(n) + " or larger") {
+            model.query.minimum = n
+            update()
+          }
+        }
+      }.fixedSize()
+      Menu(model.days == 0 ? "Any age" : "> \(model.days)d") {
+        ForEach([0, 7, 30, 90, 365], id: \.self) { d in
+          Button(d == 0 ? "Any age" : "Older than \(d) days") {
+            model.days = d
+            model.query.before =
+              d == 0 ? nil : Int64(Date().timeIntervalSince1970) - Int64(d * 86400)
+            update()
+          }
+        }
+      }.fixedSize()
+      Button("Reset") {
+        model.days = 0
+        model.query.search = ""
+        model.query.extension = ""
+        model.query.before = nil
+        model.query.minimum = 0
+        model.query.collapsed.removeAll()
+        update()
+      }.disabled(!model.query.filtering)
+    }
+  }
+  func line(_ row: ItemRow) -> some View {
+    Button {
+      model.focused = row.path
+      if row.folder {
+        model.inspected = nil
+        model.query.toggle(row)
+        model.load(index)
+      } else {
+        model.inspect(row)
+      }
+    } label: {
+      HStack {
+        Image(systemName: row.folder ? (row.expanded ? "chevron.down" : "chevron.right") : "doc")
+          .frame(width: 16)
+        VStack(alignment: .leading) {
+          Text(row.name).lineLimit(1).truncationMode(.middle)
+          Text(row.path).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(
+            .middle)
+        }
+        Spacer()
+        Text(row.folder ? fileCount(row.files) : row.kind).lineLimit(1).foregroundStyle(.secondary)
+        Text(row.date).font(.caption).foregroundStyle(.secondary)
+        Text(size(row.bytes)).monospacedDigit().frame(width: 86, alignment: .trailing)
+      }.padding(.leading, CGFloat(min(row.depth, 8)) * 14).padding(7)
+        .background(
+          model.focused == row.path ? Color.accentColor.opacity(0.13) : .clear,
+          in: RoundedRectangle(cornerRadius: 7)
+        ).contentShape(Rectangle())
+    }.buttonStyle(.plain).focused($focus, equals: row.path).help(row.path)
+  }
+  @ViewBuilder var inspector: some View {
+    if let row = model.inspected {
+      Divider()
+      Text(row.path).textSelection(.enabled).lineLimit(2).truncationMode(.middle)
+      HStack {
+        if model.access == .changed {
+          Text("File changed or missing. Rescan to refresh.")
+        } else if model.access != .local || !row.previewType {
+          Text("Metadata only")
+        }
+        Spacer()
+        Button("Quick Look") { model.open(row, quickLook: true) }.disabled(
+          model.access != .local || !row.previewType)
+        Button("Reveal in Finder") { model.open(row, quickLook: false) }.disabled(
+          model.access != .local)
+      }
+    }
+  }
+  var body: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      filters
+      if !model.notice.isEmpty { Text(model.notice) }
+      if let page = model.result {
+        HStack {
+          Text(fileCount(page.files) + " · " + size(page.bytes)).fontWeight(.medium)
+          Spacer()
+          if page.total > 100 {
+            Button("Previous") { move(-1) }.disabled(page.page == 0)
+            Text("\(page.page+1) of \((page.total+99)/100)")
+            Button("Next") { move(1) }.disabled((page.page + 1) * 100 >= page.total)
+          }
+        }
+        Divider()
+        if page.rows.isEmpty {
+          ContentUnavailableView("No matching files", systemImage: "magnifyingglass")
+        }
+        ScrollView {
+          LazyVStack(spacing: 2) { ForEach(page.rows) { row in line(row) } }.scrollTargetLayout()
+        }.scrollPosition(id: $model.anchor).disabled(model.busy)
+        inspector
+      }
+      if model.busy { ProgressView().controlSize(.small) }
+      Spacer(minLength: 0)
+    }.toolbar {
+      ToolbarItemGroup(placement: .primaryAction) {
+        Menu("Sort by " + model.query.sort, systemImage: "arrow.up.arrow.down") {
+          ForEach(["Size", "Name", "Modified"], id: \.self) { key in
+            Button(key) {
+              model.query.sort = key
+              model.query.focus = model.focused
+              model.load(index)
+            }
+          }
+          Divider()
+          Button(model.query.ascending ? "Sort descending" : "Sort ascending") {
+            model.query.ascending.toggle()
+            model.query.focus = model.focused
+            model.load(index)
+          }
+        }
+      }
+    }.quickLookPreview($model.preview)
+      .onAppear {
+        model.resume(index)
+        focus = model.focused
+      }
+      .onChange(of: ObjectIdentifier(index)) { model.load(index) }
+      .onChange(of: model.busy) { if !model.busy, let target = model.focused { focus = target } }
+      .onChange(of: model.preview) { if model.preview == nil { focus = model.focused } }
+  }
+  func move(_ delta: Int) {
+    model.inspected = nil
+    model.focused = nil
+    model.anchor = nil
+    model.query.page = max(0, model.query.page + delta)
+    model.load(index)
+  }
+}

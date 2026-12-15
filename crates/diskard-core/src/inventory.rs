@@ -83,11 +83,17 @@ impl Inventory {
         !self.cancelled
     }
 
-    fn add_file(&mut self, path: &Path, metadata: &Metadata) {
+    fn add_file(
+        &mut self,
+        path: &Path,
+        metadata: &Metadata,
+        record: &mut impl FnMut(&'static str, &Path, &Metadata),
+    ) {
         self.files += 1;
         if let Some(bytes) = self.logical_bytes.checked_add(metadata.len()) {
             self.logical_bytes = bytes;
             let key = category(path);
+            record(key, path, metadata);
             let parent = path.parent().unwrap_or(path);
             let location = if key == "Applications" {
                 parent
@@ -144,7 +150,16 @@ fn checked_metadata(path: &Path) -> io::Result<Metadata> {
 /// Invoke on a worker thread. The callback runs for each attempted entry.
 /// Returning false ends the scan and retains its partial measurements.
 /// No progress or cancellation state is shared across scans.
-pub fn scan(roots: &[PathBuf], mut progress: impl FnMut(&Inventory) -> bool) -> Inventory {
+pub fn scan(roots: &[PathBuf], progress: impl FnMut(&Inventory) -> bool) -> Inventory {
+    scan_with_files(roots, progress, |_, _, _, _| {})
+}
+
+/// Observe each counted file once, on the scanner thread, without another traversal.
+pub fn scan_with_files(
+    roots: &[PathBuf],
+    mut progress: impl FnMut(&Inventory) -> bool,
+    mut file: impl FnMut(&'static str, &Path, &Path, &Metadata),
+) -> Inventory {
     let mut result = Inventory {
         allocated_bytes: Some(0),
         ..Inventory::default()
@@ -154,6 +169,7 @@ pub fn scan(roots: &[PathBuf], mut progress: impl FnMut(&Inventory) -> bool) -> 
     let mut pending = Vec::new();
 
     for root in roots {
+        let mut record = |key, path: &Path, meta: &Metadata| file(key, root, path, meta);
         if !result.visit(&mut progress) {
             return result;
         }
@@ -187,7 +203,7 @@ pub fn scan(roots: &[PathBuf], mut progress: impl FnMut(&Inventory) -> bool) -> 
                 }
             }
             if metadata.is_file() {
-                result.add_file(&path, &metadata);
+                result.add_file(&path, &metadata, &mut record);
                 continue;
             }
             if !metadata.is_dir() {
@@ -220,7 +236,7 @@ pub fn scan(roots: &[PathBuf], mut progress: impl FnMut(&Inventory) -> bool) -> 
                         .push((entry.path(), "nested volume requires its own root".into())),
                     Ok(m) if m.is_dir() => pending.push((entry.path(), Some((dev, m.ino())))),
                     Ok(m) if m.is_file() && seen.insert((dev, m.ino())) => {
-                        result.add_file(&entry.path(), &m);
+                        result.add_file(&entry.path(), &m, &mut record);
                     }
                     _ => {}
                 }

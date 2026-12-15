@@ -26,6 +26,7 @@ jobs:
           apps/macos/build.sh --preview
           # Use the same compiler options and launch driver for both revisions.
           cp apps/macos/build.sh baseline/apps/macos/build.sh
+          touch baseline/apps/macos/Explorer.swift
           baseline/apps/macos/build.sh --prepare-volume
           apps/macos/build.sh --prepare-volume
           python3 apps/macos/hosted_volume.py "$PWD/target/mac/HostedVolume.app" "$PWD/baseline/target/mac/HostedVolume.app"

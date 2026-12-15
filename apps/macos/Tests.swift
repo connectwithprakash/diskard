@@ -72,6 +72,73 @@ import SwiftUI
     precondition(store.snapshot?.report.files == 0 && store.snapshot?.report.capacity != nil)
     try capture(store, "Empty")
     print("B01 B02 B05 empty scope, expired grant and volume passed")
+    let nested = a.appendingPathComponent("Downloads/Installers")
+    try fm.createDirectory(at: nested, withIntermediateDirectories: true)
+    let demo = nested.appendingPathComponent("demo.txt")
+    let other = a.appendingPathComponent("demo.txt")
+    try Data("hello".utf8).write(to: demo)
+    try Data([1]).write(to: other)
+    try fm.setAttributes(
+      [.modificationDate: Date(timeIntervalSince1970: 1000)], ofItemAtPath: demo.path)
+    let test = Store(defaults: defaults)
+    test.add([a])
+    test.scan()
+    try await wait(test)
+    let index = test.index!
+    test.selected = "Documents"
+    let session = test.session(for: "Documents")
+    var q = session.query
+    let top = index.page(q)!
+    precondition(top.files == 2 && top.rows.count == 3)
+    q.toggle(top.rows[1])
+    q.toggle(index.page(q)!.rows[2])
+    let deep = index.page(q)!
+    precondition(deep.rows.count == 5)
+    q.toggle(deep.rows[1])
+    precondition(index.page(q)!.rows.count == 3)
+    q.search = "DEMO"
+    q.extension = "txt"
+    q.before = 2000
+    q.minimum = 2
+    let filtered = index.page(q)!
+    precondition(filtered.files == 1 && filtered.bytes == 5)
+    let item = filtered.rows.last!
+    precondition(
+      item.path == demo.path && item.previewType && item.access() == .local,
+      "\(item) \(demo.path) \(item.access())")
+    q.before = nil
+    q.minimum = 0
+    for sort in ["Size", "Modified", "Name"] {
+      q.sort = sort
+      q.ascending = true
+      let left = index.page(q)!.rows[1].path
+      q.ascending = false
+      precondition(index.page(q)!.rows[1].path != left)
+    }
+    session.query = q
+    q.focus = nil
+    session.load(index)
+    while session.busy { try await Task.sleep(nanoseconds: 10_000_000) }
+    session.inspect(item)
+    try capture(test, "Explorer")
+    test.selected = "Developer"
+    test.selected = "Documents"
+    precondition(test.session(for: "Documents").query == q)
+    try Data([2, 3]).write(to: demo, options: .atomic)
+    session.open(item, quickLook: true)
+    precondition(session.preview == nil && session.access == .changed)
+    try fm.removeItem(at: demo)
+    try fm.createSymbolicLink(at: demo, withDestinationURL: other)
+    precondition(item.access() == .changed)
+    test.scan()
+    try await wait(test)
+    session.load(test.index!)
+    while session.busy { try await Task.sleep(nanoseconds: 10_000_000) }
+    precondition(session.focused == a.path && !session.notice.isEmpty)
+    test.remove(a.path)
+    try fm.removeItem(at: nested.deletingLastPathComponent())
+    try fm.removeItem(at: other)
+    print("Explorer tree, combined filters, sorting, stale identity and ancestor recovery passed")
     for (name, count) in [
       ("archive.zip", 100000), ("notes.pdf", 45000), ("main.swift", 12000), ("image.jpg", 25000),
     ] {

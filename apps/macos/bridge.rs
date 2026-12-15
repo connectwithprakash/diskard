@@ -1,22 +1,26 @@
 #![cfg(unix)]
+mod explorer;
 use diskard_core::inventory;
+use explorer::Index;
 use serde_json::json;
 use std::ffi::{c_char, c_void, CStr, CString};
 use std::path::PathBuf;
 
 /// # Safety
 /// paths is a valid NUL-terminated JSON array. Context and callback must
-/// remain valid until return. The callback executes on the scanning thread.
+/// remain valid until return. output points to writable storage for one index. The callback executes on the scanning thread.
 #[no_mangle]
 pub unsafe extern "C" fn diskard_scan(
     paths: *const c_char,
+    output: *mut *mut Index,
     context: *mut c_void,
     progress: extern "C" fn(*mut c_void, u64) -> bool,
 ) -> *mut c_char {
     std::panic::catch_unwind(|| {
         let roots: Vec<PathBuf> =
             serde_json::from_slice(unsafe { CStr::from_ptr(paths) }.to_bytes()).ok()?;
-        let r = inventory::scan(&roots, |s| progress(context, s.visited));
+        let mut index=Index::default();
+        let r=inventory::scan_with_files(&roots, |s|progress(context,s.visited), |key,root,path,m|index.record(key,root,path,m));
         let issues: Vec<_> = r
             .skipped
             .iter()
@@ -67,7 +71,9 @@ pub unsafe extern "C" fn diskard_scan(
           "usersSkipped":r.skipped.iter().any(|(p, _)| p == std::path::Path::new("/Users")),
           "volumes":r.volumes.len()
         });
-        CString::new(report.to_string()).ok().map(CString::into_raw)
+        let summary=CString::new(report.to_string()).ok()?;
+        unsafe { *output=Box::into_raw(Box::new(index)); }
+        Some(summary.into_raw())
     })
     .ok()
     .flatten()
@@ -80,5 +86,28 @@ pub unsafe extern "C" fn diskard_scan(
 pub unsafe extern "C" fn diskard_free(report: *mut c_char) {
     if !report.is_null() {
         drop(unsafe { CString::from_raw(report) })
+    }
+}
+
+/// # Safety
+/// index is live throughout this call and query is NUL-terminated JSON.
+#[no_mangle]
+pub unsafe extern "C" fn diskard_page(index: *const Index, query: *const c_char) -> *mut c_char {
+    std::panic::catch_unwind(|| {
+        let q = serde_json::from_slice(unsafe { CStr::from_ptr(query) }.to_bytes()).ok()?;
+        let page = unsafe { &*index }.query(q)?;
+        CString::new(page.to_string()).ok().map(CString::into_raw)
+    })
+    .ok()
+    .flatten()
+    .unwrap_or(std::ptr::null_mut())
+}
+
+/// # Safety
+/// Pass an owned index once, after all queries have finished.
+#[no_mangle]
+pub unsafe extern "C" fn diskard_drop_index(index: *mut Index) {
+    if !index.is_null() {
+        drop(unsafe { Box::from_raw(index) })
     }
 }
