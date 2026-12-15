@@ -18,6 +18,7 @@ compile() {
  swiftc -target "$(uname -m)-apple-macosx$MACOSX_DEPLOYMENT_TARGET" -parse-as-library -module-cache-path "$out/swift-cache" -import-objc-header "$src/bridge.h" "$src/Store.swift" "$src/Views.swift" "$PWD/target/debug/libdiskard_mac.a" "$@"
 }
 compile "$src/App.swift" -o "$app/Contents/MacOS/Diskard"
+if [[ "${1:-}" == --preview ]]; then strip -S -x "$app/Contents/MacOS/Diskard"; fi
 codesign --force --sign - --entitlements "$src/sandbox.plist" "$app"
 codesign --verify --strict "$app"
 if [[ "${1:-}" == --test || "${1:-}" == --preview ]]; then
