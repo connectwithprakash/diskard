@@ -4,7 +4,7 @@ Developer-aware disk cleanup CLI. Scans your machine for reclaimable space from 
 
 ## Native Mac app
 
-[Build and run the v0.4 SwiftUI preview](docs/v0.4.md). It scans selected folders read-only using the Rust engine.
+[Build and test the v0.7 SwiftUI development version](docs/v0.7.md). Scans are read-only. Confirming Move to Trash changes selected files on disk.
 
 See the [product vision and design system](docs/README.md), [release plan through v1.0](docs/roadmap.md) and [user stories](docs/backlog.md). The [web prototype](prototype/index.html) simulates cleanup. The installation commands below install the CLI. See the [v0.3 experiment and API migration notes](docs/v0.3.md) for the local development build.
 
