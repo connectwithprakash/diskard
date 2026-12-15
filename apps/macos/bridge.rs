@@ -15,7 +15,7 @@ use std::ffi::{c_char, c_void, CStr, CString};
 use std::path::PathBuf;
 
 /// # Safety
-/// paths is a valid NUL-terminated JSON array. Context and callback must
+/// paths is a valid NUL-terminated JSON request object. Context and callback must
 /// remain valid until return. output points to writable storage for one index. The callback executes on the scanning thread.
 #[no_mangle]
 pub unsafe extern "C" fn diskard_scan(

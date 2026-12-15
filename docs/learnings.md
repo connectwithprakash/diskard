@@ -135,3 +135,9 @@ A bounded response can hide unbounded work. The prior explorer sent 100 rows but
 The previous refresh clock included two page queries. Copy the same measurement harness into both checkouts and stop clocks before assertions. Record wall time, process CPU by mode, peak memory, progress thresholds and main actor scheduling gaps separately. [The v0.5.1 comparisons](v0.5.1.md) showed lower peak memory in both orders, while the second build refreshed faster on each host. Changing hardware alongside order prevents attributing time differences to either variable alone. Retain slower observations and disclose unresolved outliers.
 
 A hosted runner allocation timeout can occur without a single test step. Check the job annotation before changing product code. When switching images keep each comparison on a single machine and verify the candidate source diff and public release digest.
+
+## 2026-12-16 | Read-only planning for agent-stack
+
+Use sparse fixtures with known logical sizes to test large totals without allocating gigabytes. Recheck linked names, a replacement after the review opens, and the effect of filtering on selection separately. In the sandbox, resolve the account home separately from the container home. Never hardcode fixture paths into the production allowlist.
+
+A 124-character cache filename made a poor heading even after truncation. Show the item type and size once and retain the exact path in details and review. Check actual accessibility focus when a sheet opens. The initial onAppear assignment landed on Remove. Explicit default focus and a deferred focus assignment put Cancel first. A standalone card render can validate wrapping when desktop automation expires. It cannot verify the entire window. See [v0.6 evidence](v0.6.md).

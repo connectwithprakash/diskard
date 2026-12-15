@@ -227,6 +227,12 @@ struct Content: View {
         }
       }
     }.frame(minWidth: 760, minHeight: 520)
+      .onChange(of: store.plan.items.count) {
+        let count = store.plan.items.count
+        AccessibilityNotification.Announcement(
+          count == 0 ? "Plan cleared" : "\(count) selected, \(store.plan.estimate)"
+        ).post()
+      }
   }
 }
 

@@ -56,6 +56,18 @@ import SwiftUI
     }
     precondition(store.suggestions.count == 1 && store.plan.items.isEmpty)
     let offer = store.suggestions[0]
+    let card = NSHostingView(
+      rootView: SuggestionList(store: store, excluded: false, expanded: .constant(false))
+        .padding(18).frame(width: 480).background(Color(nsColor: .windowBackgroundColor))
+        .environment(\.colorScheme, .dark))
+    card.appearance = NSAppearance(named: .darkAqua)
+    card.frame = NSRect(origin: .zero, size: card.fittingSize)
+    card.layoutSubtreeIfNeeded()
+    precondition(card.bounds.width <= 480 && card.bounds.height > 120)
+    let image = card.bitmapImageRepForCachingDisplay(in: card.bounds)!
+    card.cacheDisplay(in: card.bounds, to: image)
+    try image.representation(using: .png, properties: [:])!.write(
+      to: URL(fileURLWithPath: "target/mac/Suggestions.png"))
     precondition(offer.path == cache.path && store.candidate(find(locked, "Caches")) == nil)
     store.plan.hide(offer, true)
     store.scan()
@@ -107,8 +119,9 @@ import SwiftUI
     store.scan()
     try await wait(store)
     store.chooseItem(dmg, true)
-    try make(download, 2_100_000_000)
     store.reviewPlan()
+    try make(download, 2_100_000_000)
+    store.plan.validate()
     precondition(store.plan.invalid.contains(dmg.key))
     store.plan.clear()
     store.plan.hide(blob, true)

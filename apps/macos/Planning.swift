@@ -4,7 +4,7 @@ import SwiftUI
 extension ItemRow {
   var planName: String {
     if name.count == 124 && path.contains("/.npm/_cacache/") {
-      return "npm cache entry · " + name.prefix(10) + "…" + name.suffix(6)
+      return "npm package cache"
     }
     return name
   }
@@ -272,9 +272,11 @@ struct SuggestionList: View {
           systemImage: excluded ? "eye.slash" : "lightbulb"
         ).font(.headline)
         Spacer()
-        if !shown.isEmpty { Text(size(shown.reduce(0) { $0 + $1.bytes }) + " estimated") }
-        if !excluded {
-          Button("Exclusions (\(store.suggestions.count-shown.count))") {
+        if shown.count > 1 {
+          Text(size(shown.reduce(0) { $0 + $1.bytes }) + " estimated").foregroundStyle(.secondary)
+        }
+        if !excluded && store.suggestions.count > shown.count {
+          Button("Hidden (\(store.suggestions.count-shown.count))") {
             store.plan.showingExcluded = true
           }
         }
@@ -283,27 +285,34 @@ struct SuggestionList: View {
         Text(
           excluded
             ? "No hidden suggestions in this scan."
-            : "No eligible npm cache entries found. Inspect files in Downloads to build a plan."
+            : "No suggestions in this scan. Inspect individual downloads to start a plan."
         ).foregroundStyle(.secondary)
       } else {
-        Text(
-          "npm cache · No recorded access or modification for at least 30 days. Packages may need downloading again. Offline installs may fail."
-        ).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         ForEach(expanded || excluded ? shown : Array(shown.prefix(2))) { row in
-          VStack(alignment: .leading, spacing: 6) {
-            DisclosureGroup {
-              Text(row.path).font(.caption).textSelection(.enabled).fixedSize(
-                horizontal: false, vertical: true)
-            } label: {
-              Text(row.planName).fontWeight(.medium).lineLimit(1)
+          VStack(alignment: .leading, spacing: 9) {
+            HStack {
+              Image(systemName: "shippingbox").foregroundStyle(.secondary)
+              Text(row.planName).font(.headline)
+              Spacer()
+              Text(size(row.bytes)).font(.headline).monospacedDigit()
+            }
+            Text(
+              "No recorded access or changes in 30 days. npm may need to download this file again, which requires an internet connection."
+            )
+            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            DisclosureGroup("File details") {
+              VStack(alignment: .leading, spacing: 5) {
+                Text("Modified " + row.date).foregroundStyle(.secondary)
+                Text(row.path).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+              }.font(.caption).frame(maxWidth: .infinity, alignment: .leading)
             }
             HStack {
-              Text(size(row.bytes)).fontWeight(.medium)
               if !excluded { SelectionControl(store: store, row: row) }
               Spacer()
               Button(excluded ? "Restore suggestion" : "Hide") { store.plan.hide(row, !excluded) }
+                .buttonStyle(.link)
             }
-          }.padding(10).background(.quaternary, in: RoundedRectangle(cornerRadius: 9))
+          }.padding(12).background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
         }
         if !excluded && shown.count > 2 {
           Button(expanded ? "Show fewer" : "Show all \(shown.count) suggestions") {
