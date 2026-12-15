@@ -1,7 +1,7 @@
 //! Read-only scope inventory for native scans. This reports measurements,
 //! never cleanup candidates. The OS sandbox remains the access boundary.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::fs::{self, Metadata};
 use std::io;
 use std::os::unix::fs::MetadataExt;
@@ -16,8 +16,46 @@ pub struct Volume {
     pub available_bytes: u64,
 }
 
+#[derive(Debug, Default, serde::Serialize)]
+pub struct CategorySize {
+    pub files: u64,
+    pub bytes: u64,
+}
+
+// Display grouping only. This is never evidence that a file is removable.
+fn category(path: &Path) -> &'static str {
+    for part in path.ancestors().skip(1) {
+        match part.file_name().and_then(|s| s.to_str()) {
+            Some("node_modules" | "DerivedData" | ".cargo" | ".git" | ".gradle") => {
+                return "Developer"
+            }
+            Some("Caches") => return "Caches",
+            Some(s) if s.ends_with(".app") => return "Applications",
+            _ => {}
+        }
+    }
+    let extension = path
+        .extension()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .to_ascii_lowercase();
+    match extension.as_str() {
+        "rs" | "swift" | "js" | "ts" | "py" | "cpp" | "java" | "go" | "h" | "c" => "Developer",
+        "jpg" | "jpeg" | "png" | "heic" | "mov" | "mp4" | "gif" | "webp" | "mkv" => {
+            "Photos & video"
+        }
+        "gguf" | "safetensors" | "onnx" => "AI models",
+        "zip" | "dmg" | "pkg" | "tar" | "gz" | "7z" => "Archives & installers",
+        "pdf" | "txt" | "pages" | "doc" | "docx" | "xlsx" | "md" | "key" | "csv" | "pptx" => {
+            "Documents"
+        }
+        _ => "Other",
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct Inventory {
+    pub categories: BTreeMap<&'static str, CategorySize>,
     /// Entries examined, including roots, duplicates and excluded links.
     pub visited: u64,
     /// Unique regular files by device and inode.
@@ -48,6 +86,9 @@ impl Inventory {
         self.files += 1;
         if let Some(bytes) = self.logical_bytes.checked_add(metadata.len()) {
             self.logical_bytes = bytes;
+            let group = self.categories.entry(category(path)).or_default();
+            group.files += 1;
+            group.bytes += metadata.len();
         } else {
             self.skipped
                 .push((path.into(), "logical size overflow".into()));
@@ -297,5 +338,30 @@ mod tests {
         let restarted = scan(&roots, |_| true);
         assert!(restarted.complete());
         assert_eq!(restarted.files, 32);
+    }
+}
+
+#[cfg(test)]
+mod category_tests {
+    use super::*;
+    #[test]
+    fn b05_b06_partition_unique_files_even_in_nested_roots() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().canonicalize().unwrap();
+        let cache = root.join("node_modules");
+        fs::create_dir(&cache).unwrap();
+        fs::write(cache.join("icon.png"), b"asset").unwrap();
+        fs::write(root.join("test.PDF"), b"abc").unwrap();
+        fs::write(root.join("movie.mov"), b"film").unwrap();
+        fs::write(root.join("unknown"), b"x").unwrap();
+        let result = scan(&[root, cache], |_| true);
+        assert_eq!(result.categories["Developer"].bytes, 5);
+        assert_eq!(result.categories["Documents"].bytes, 3);
+        assert_eq!(result.categories["Photos & video"].bytes, 4);
+        assert_eq!(result.categories["Other"].bytes, 1);
+        assert_eq!(
+            result.categories.values().map(|c| c.bytes).sum::<u64>(),
+            result.logical_bytes
+        );
     }
 }

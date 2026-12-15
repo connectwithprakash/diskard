@@ -51,6 +51,10 @@ jobs:
         if: runner.os == 'macOS'
         run: probes/macos/run.sh --build-only
 
+      - name: Build and test SwiftUI with the Rust scanner
+        if: runner.os == 'macOS'
+        run: apps/macos/build.sh --test
+
   prototype:
     runs-on: ubuntu-latest
     defaults:

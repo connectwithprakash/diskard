@@ -2,7 +2,7 @@
 
 [Release order and dependencies](roadmap.md) · [Shared interactions](interactions.md) · [Prototype examples](../prototype/STORIES.md)
 
-A01 through A06 passed the [local v0.3 checks](v0.3.md) within the documented scope. Later native stories remain planned. Read each outcome as “As a Mac user, I want to...” Each row gives a flow and a counterexample to test. IDs stay stable if priorities change. S1 through S6 refer to related browser scenarios, never proof of native completion.
+A01 through A06 passed the [local v0.3 checks](v0.3.md) within the documented scope. B01 through B07 have a [native build and verification record](v0.4.md) with UI checks still open. Later native stories remain planned. Read each outcome as “As a Mac user, I want to...” Each row gives a flow and a counterexample to test. IDs stay stable if priorities change. S1 through S6 refer to related browser scenarios, never proof of native completion.
 
 | Verification | Evidence to attach before closing a story |
 | --- | --- |

@@ -67,3 +67,9 @@ The next release must demonstrate an actual authenticated CI upload. Do not repu
 The two B01 to B07 scenarios failed first at the missing chooser. After implementation the screens looked correct but Playwright caught a page error. A document-wide checkbox handler treated folder grants as cleanup selections. Restricting it to item checkboxes let all seven scenarios pass. Keep page-error checks alongside visible assertions when combining flows.
 
 The sample folder model uses one category per location. Verify mixed file types, grant expiry and partial results in the native app before closing the B stories.
+
+## 2026-12-15 | Native scan and agent-stack testing
+
+The first [Swift fixture](../apps/macos/Tests.swift) reported unknown capacity. Logging the skipped reason showed that Foundation returned a path through the /var symlink even after resolving the temporary URL. Creating fixtures under /private/tmp fixed the test while preserving Rust's link exclusion. Assert coverage before diagnosing storage arithmetic.
+
+Keep UI rendering, state tests and OS permission checks separate. The [sandbox harness](../apps/macos/Sandbox.swift) reused the two-launch probe fixture with the production store, bridge and read-only entitlements. The first launch excluded the sibling. The second measured 2,050 files after restoring the first bookmark and granting the second folder. This covers a stable local signature. Recheck after signing changes. The [verification record](v0.4.md) keeps picker and keyboard acceptance separate from rendered screenshots.
