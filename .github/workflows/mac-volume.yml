@@ -1,11 +1,15 @@
 name: Isolated Mac volume validation
 on:
   push:
-    branches: [validation/mac-memory-v05]
+    branches: [validation/mac-refresh-v051]
 permissions:
   contents: read
 jobs:
   volume:
+    strategy:
+      fail-fast: false
+      matrix:
+        order: [baseline-first, candidate-first]
     runs-on: macos-15
     timeout-minutes: 30
     steps:
@@ -20,12 +24,14 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Verify signed app and exercise startup volume
         env:
+          BENCHMARK_ORDER: ${{ matrix.order }}
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
           sw_vers
           apps/macos/build.sh --preview
           # Use the same compiler options and launch driver for both revisions.
           cp apps/macos/build.sh baseline/apps/macos/build.sh
+          cp apps/macos/HostedVolume.swift baseline/apps/macos/HostedVolume.swift
           baseline/apps/macos/build.sh --prepare-volume
           apps/macos/build.sh --prepare-volume
           python3 apps/macos/hosted_volume.py "$PWD/target/mac/HostedVolume.app" "$PWD/baseline/target/mac/HostedVolume.app"

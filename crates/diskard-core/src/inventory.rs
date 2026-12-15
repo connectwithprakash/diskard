@@ -23,17 +23,22 @@ pub struct CategorySize {
 }
 
 // Display grouping only. This is never evidence that a file is removable.
-fn category(path: &Path) -> &'static str {
-    for part in path.ancestors().skip(1) {
+// All immediate children share the same ancestor precedence and bundle.
+fn folder_category(parent: &Path) -> Option<&'static str> {
+    for part in parent.ancestors() {
         match part.file_name().and_then(|s| s.to_str()) {
             Some("node_modules" | "DerivedData" | ".cargo" | ".git" | ".gradle") => {
-                return "Developer"
+                return Some("Developer")
             }
-            Some("Caches") => return "Caches",
-            Some(s) if s.ends_with(".app") => return "Applications",
+            Some("Caches") => return Some("Caches"),
+            Some(s) if s.ends_with(".app") => return Some("Applications"),
             _ => {}
         }
     }
+    None
+}
+
+fn file_category(path: &Path) -> &'static str {
     let extension = path
         .extension()
         .unwrap_or_default()
@@ -71,6 +76,20 @@ pub struct Inventory {
     pub volumes: Vec<Volume>,
 }
 
+fn grouping(parent: &Path) -> (Option<&'static str>, &Path) {
+    let inherited = folder_category(parent);
+    let location = if inherited == Some("Applications") {
+        parent
+            .ancestors()
+            .filter(|p| p.extension().is_some_and(|e| e == "app"))
+            .last()
+            .unwrap_or(parent)
+    } else {
+        parent
+    };
+    (inherited, location)
+}
+
 impl Inventory {
     /// Coverage of the requested roots only. Excludes links and special files.
     pub fn complete(&self) -> bool {
@@ -87,23 +106,15 @@ impl Inventory {
         &mut self,
         path: &Path,
         metadata: &Metadata,
+        inherited: Option<&'static str>,
+        location: &Path,
         record: &mut impl FnMut(&'static str, &Path, &Metadata),
     ) {
         self.files += 1;
         if let Some(bytes) = self.logical_bytes.checked_add(metadata.len()) {
             self.logical_bytes = bytes;
-            let key = category(path);
+            let key = inherited.unwrap_or_else(|| file_category(path));
             record(key, path, metadata);
-            let parent = path.parent().unwrap_or(path);
-            let location = if key == "Applications" {
-                parent
-                    .ancestors()
-                    .filter(|p| p.extension().is_some_and(|e| e == "app"))
-                    .last()
-                    .unwrap_or(parent)
-            } else {
-                parent
-            };
             let groups = self.groups.entry(key).or_default();
             let detail = match groups.get_mut(location) {
                 Some(detail) => detail,
@@ -221,7 +232,8 @@ pub fn scan_with_files(
                 }
             }
             if metadata.is_file() {
-                result.add_file(&path, &metadata, &mut record);
+                let (inherited, location) = grouping(path.parent().unwrap_or(&path));
+                result.add_file(&path, &metadata, inherited, location, &mut record);
                 continue;
             }
             if !metadata.is_dir() {
@@ -235,6 +247,7 @@ pub fn scan_with_files(
                     continue;
                 }
             };
+            let (inherited, location) = grouping(&path);
             for entry in entries {
                 if !result.visit(&mut progress) {
                     return result;
@@ -254,7 +267,7 @@ pub fn scan_with_files(
                         .push((entry.path(), "nested volume requires its own root".into())),
                     Ok(m) if m.is_dir() => pending.push((entry.path(), Some((dev, m.ino())))),
                     Ok(m) if m.is_file() && seen.insert(m.ino()) => {
-                        result.add_file(&entry.path(), &m, &mut record);
+                        result.add_file(&entry.path(), &m, inherited, location, &mut record);
                     }
                     _ => {}
                 }
@@ -423,6 +436,34 @@ mod category_tests {
 mod breakdown_tests {
     use super::*;
 
+    #[test]
+    fn siblings_share_ancestors_but_keep_extension_and_nearest_override() {
+        let root = tempfile::tempdir_in(std::env::temp_dir().canonicalize().unwrap()).unwrap();
+        for name in [
+            "a.pdf",
+            "b.jpg",
+            "Editor.app/Contents/a.pdf",
+            "Editor.app/Contents/b.jpg",
+            "Editor.app/Caches/a.pdf",
+            "Editor.app/Caches/.git/b.jpg",
+        ] {
+            let path = root.path().join(name);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, b"x").unwrap();
+        }
+        let result = scan(
+            &[
+                root.path().join("Editor.app/Caches/a.pdf"),
+                root.path().into(),
+            ],
+            |_| true,
+        );
+        assert_eq!(result.files, 6);
+        assert_eq!(result.categories["Applications"].files, 2);
+        for key in ["Documents", "Photos & video", "Developer", "Caches"] {
+            assert_eq!(result.categories[key].files, 1);
+        }
+    }
     #[test]
     fn bundles_and_parent_folders_reconcile_without_merging_names() {
         let root = tempfile::tempdir_in(std::env::temp_dir().canonicalize().unwrap()).unwrap();

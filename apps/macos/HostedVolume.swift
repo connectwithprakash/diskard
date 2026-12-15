@@ -71,25 +71,46 @@ import AppKit
       while store.worker != nil { try? await Task.sleep(nanoseconds: 5_000_000) }
       log("stop_ms=\(Int((now()-stop)*1000))")
       guard store.message.contains("stopped") else { exit(1) }
-      let start = now()
-      var last = start
-      var gap = 0.0
-      store.scan()
-      while store.worker != nil {
-        try? await Task.sleep(nanoseconds: 20_000_000)
-        let tick = now()
-        gap = max(gap, tick - last)
-        last = tick
+      func usage() -> rusage {
+        var value = rusage()
+        getrusage(RUSAGE_SELF, &value)
+        return value
       }
+      func seconds(_ value: timeval) -> Double {
+        Double(value.tv_sec) + Double(value.tv_usec) / 1_000_000
+      }
+      @MainActor func measure(_ phase: String, previous: ScanIndex? = nil) async {
+        let before = usage()
+        let start = now()
+        var last = start
+        var gap = 0.0
+        var checkpoint: UInt64 = 250000
+        var milestones: [Int] = []
+        store.scan()
+        while store.worker != nil {
+          if let previous, store.index !== previous { exit(1) }
+          try? await Task.sleep(nanoseconds: 20_000_000)
+          let tick = now()
+          gap = max(gap, tick - last)
+          last = tick
+          if store.visited >= checkpoint {
+            milestones.append(Int((tick - start) * 1000))
+            checkpoint += 250000
+          }
+        }
+        let elapsed = now() - start
+        let after = usage()
+        let user = seconds(after.ru_utime) - seconds(before.ru_utime)
+        let kernel = seconds(after.ru_stime) - seconds(before.ru_stime)
+        log(
+          "phase=\(phase) wall_s=\(elapsed) user_s=\(user) kernel_s=\(kernel) peak_MiB=\(after.ru_maxrss/1_048_576) max_tick_ms=\(Int(gap*1000)) milestones_ms=\(milestones)"
+        )
+      }
+      await measure("initial")
       guard let r = store.snapshot?.report else {
         log("missing result")
         exit(1)
       }
-      var usage = rusage()
-      getrusage(RUSAGE_SELF, &usage)
-      log(
-        "elapsed_s=\(now()-start) peak_MiB=\(usage.ru_maxrss/1_048_576) max_tick_ms=\(Int(gap*1000))"
-      )
       log(
         "files=\(r.files) bytes=\(r.bytes) skipped=\(r.skipped) links=\(r.links) models=\(r.categories["AI models"]?.bytes ?? 0)"
       )
@@ -159,14 +180,23 @@ import AppKit
         exit(1)
       }
       log("explorer_categories=\(r.categories.count) matching_files=\(page.files) page=2")
-      let refresh = now()
-      store.scan()
-      while store.worker != nil { try? await Task.sleep(nanoseconds: 20_000_000) }
+      await measure("refresh", previous: index)
       guard let next = store.index, next !== index, !store.stale,
+        let updated = store.snapshot?.report, !updated.cancelled, updated.files > 100000,
+        updated.categories.values.reduce(UInt64(0), { $0 + $1.files }) == updated.files,
+        updated.categories.values.reduce(UInt64(0), { $0 + $1.bytes }) == updated.bytes,
+        updated.categories["AI models"]?.bytes == 196608,
+        updated.skipped > 0, updated.reasons.values.reduce(0, +) == updated.skipped,
         next.page(query)?.bytes == 7875, index.page(query)?.files == 125
       else { exit(1) }
-      getrusage(RUSAGE_SELF, &usage)
-      log("refresh_s=\(now()-refresh) refresh_peak_MiB=\(usage.ru_maxrss/1_048_576)")
+      for (category, total) in updated.categories {
+        guard let page = next.page(ItemQuery(category: category)),
+          page.files == total.files, page.bytes == total.bytes
+        else { exit(1) }
+      }
+      log(
+        "refresh_files=\(updated.files) refresh_categories=\(updated.categories.count) refresh_skipped=\(updated.skipped)"
+      )
       log("PASS")
       exit(0)
     }

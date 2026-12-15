@@ -35,6 +35,8 @@ final class Worker: @unchecked Sendable {
   func stop() { lock.withLock { stopped = true } }
   func visit(_ count: UInt64) -> Bool {
     if lock.withLock({ stopped }) { return false }
+    // Poll cancellation on every entry. Only sample the progress clock in batches.
+    guard count == 1 || count.isMultiple(of: 32) else { return true }
     let now = ProcessInfo.processInfo.systemUptime
     if now >= next {
       next = now + 0.1

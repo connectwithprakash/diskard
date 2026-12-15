@@ -131,3 +131,7 @@ For C06, reject dataless directories before enumeration and dataless path compon
 ### v0.5 memory regression
 
 Keep C01 through C08 working with a compact in-memory index. On the same isolated Mac compare v0.5.0 with a candidate, retaining the previous index through refresh and checking both generations. Require lower first-scan and refresh peaks, unchanged marker and category accounting, stable identity checks, paging and cancellation. Do not persist file paths or discard the old view to lower the peak.
+
+### v0.5.1 refresh timing
+
+Measure initial scan and refresh independently on paired hosted Macs in both orders. Separate wall time from user and kernel CPU time and record progress intervals without emitting paths. End timing before validation queries. Reconcile both snapshots including the old index retained during refresh and queried after replacement. Keep cancellation checks per entry, logical size accounting, category precedence, cloud and symbolic link guards intact.

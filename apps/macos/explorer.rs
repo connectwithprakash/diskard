@@ -120,23 +120,31 @@ impl Index {
         let Some(name) = path.file_name() else { return };
         let tree = self.0.entry(category).or_default();
         let parent = path.parent().unwrap_or(path);
-        let base = if category == "Applications" {
-            parent
-                .ancestors()
-                .filter(|p| p.extension().is_some_and(|e| e == "app"))
-                .last()
-                .unwrap_or(root)
+        // Siblings reuse only the directory index, never the previous file's metadata.
+        let i = if let Some(active) = tree
+            .active
+            .filter(|&i| tree.dirs[i].path.as_ref() == parent)
+        {
+            active
         } else {
-            root
-        };
-        let i = tree.directory(
-            parent,
-            if parent.starts_with(base) {
-                base
-            } else {
+            let base = if category == "Applications" {
                 parent
-            },
-        );
+                    .ancestors()
+                    .filter(|p| p.extension().is_some_and(|e| e == "app"))
+                    .last()
+                    .unwrap_or(root)
+            } else {
+                root
+            };
+            tree.directory(
+                parent,
+                if parent.starts_with(base) {
+                    base
+                } else {
+                    parent
+                },
+            )
+        };
         tree.switch_to(Some(i));
         let start = tree.names.len();
         tree.names.extend_from_slice(name.as_bytes());
