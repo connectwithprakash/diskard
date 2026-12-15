@@ -27,6 +27,7 @@ struct Tree {
 }
 
 struct Directory {
+    group: Option<Arc<Path>>,
     path: Arc<Path>,
     children: Vec<usize>,
     files: Vec<File>,
@@ -46,6 +47,7 @@ struct File {
 #[serde(default)]
 pub struct Query {
     category: String,
+    group: Option<PathBuf>,
     search: String,
     extension: String,
     minimum: u64,
@@ -101,6 +103,7 @@ impl Tree {
         let path: Arc<Path> = path.into();
         self.lookup.insert(path.clone(), i);
         self.dirs.push(Directory {
+            group: None,
             path,
             children: vec![],
             files: vec![],
@@ -158,6 +161,49 @@ impl Index {
         });
     }
 
+    // Share a group path across directories. Each regular file still belongs
+    // to exactly one inventory category and contributes to at most one lens.
+    pub fn artifacts(&mut self, home: Option<&Path>) -> Vec<Value> {
+        use std::collections::BTreeMap;
+        #[derive(Default)]
+        struct Summary {
+            kind: &'static str,
+            categories: BTreeMap<&'static str, u64>,
+            files: u64,
+            bytes: u64,
+            latest: Option<i64>,
+        }
+        let mut groups = BTreeMap::<Arc<Path>, Summary>::new();
+        for (&category, tree) in &mut self.0 {
+            for d in &mut tree.dirs {
+                if d.files.is_empty() {
+                    continue;
+                }
+                let Some((kind, root)) = diskard_core::artifacts::group(&d.path, home) else {
+                    continue;
+                };
+                if root.to_str().is_none() {
+                    continue;
+                }
+                let key = groups
+                    .get_key_value(root)
+                    .map(|(k, _)| k.clone())
+                    .unwrap_or_else(|| Arc::from(root));
+                d.group = Some(key.clone());
+                let summary = groups.entry(key).or_default();
+                summary.kind = kind;
+                let subtotal = summary.categories.entry(category).or_default();
+                for f in &d.files {
+                    *subtotal += f.bytes;
+                    summary.bytes += f.bytes;
+                    summary.files += 1;
+                    summary.latest = summary.latest.max(f.modified);
+                }
+            }
+        }
+        groups.into_iter().map(|(path,s)|json!({"path":path.as_ref(),"kind":s.kind,"categories":s.categories,"files":s.files,"bytes":s.bytes,"latest":s.latest})).collect()
+    }
+
     pub fn finish(&mut self) {
         for tree in self.0.values_mut() {
             tree.switch_to(None);
@@ -198,13 +244,15 @@ enum Entry<'a> {
 
 impl Tree {
     fn page(&self, q: &Query) -> Value {
+        let included =
+            |d: &Directory| q.group.is_none() || q.group.as_deref() == d.group.as_deref();
         let mut totals = vec![Total::default(); self.dirs.len()];
         let mut matched = Total::default();
         let mut parents = vec![false; self.dirs.len()];
         for (i, d) in self.dirs.iter().enumerate().rev() {
             parents[i] =
                 q.search.is_empty() || d.path.to_string_lossy().to_lowercase().contains(&q.search);
-            for f in &d.files {
+            for f in d.files.iter().filter(|_| included(d)) {
                 if q.matches(f, self.name(f), parents[i]) {
                     totals[i].add(Total {
                         files: 1,
@@ -295,7 +343,7 @@ impl Tree {
                     entries.extend(
                         d.files
                             .iter()
-                            .filter(|f| q.matches(f, self.name(f), parents[i]))
+                            .filter(|f| included(d) && q.matches(f, self.name(f), parents[i]))
                             .map(|f| Entry::Leaf(i, f)),
                     );
                     &d.children

@@ -103,6 +103,37 @@ import AppKit
     try await settle()
     precondition(store.cleanup.records.map(\.result) == [.skipped])
     try fm.moveItem(at: relocated, to: downloads)
+    store.scan()
+    try await settle()
+    func artifact(_ suffix: String) -> ItemRow {
+      var q = ItemQuery(category: "Developer")
+      q.search = suffix
+      return store.index!.page(q)!.rows.first { !$0.folder && $0.name.hasSuffix(suffix) }!
+    }
+    let object = artifact("main.o")
+    let log = artifact(".xcactivitylog")
+    precondition(store.candidate(artifact("Edited.swift")) == nil)
+    for item in [object, log] {
+      guard store.candidate(item) != nil else {
+        print("FAIL Xcode evidence", item.url.pathExtension)
+        exit(1)
+      }
+      store.chooseItem(item, true)
+    }
+    store.reviewPlan()
+    store.plan.validate()
+    store.confirmMove()
+    store.confirmMove()
+    try await settle()
+    precondition(store.cleanup.records.count == 2 && store.cleanup.moved.count == 2)
+    for record in store.cleanup.records {
+      guard case .moved(let destination?) = record.result else { exit(1) }
+      try fm.moveItem(at: destination, to: record.item.row.url)
+    }
+    store.scan()
+    try await settle()
+    precondition(artifact("main.o").key == object.key && artifact(".xcactivitylog").key == log.key)
+    print("F03 F06 verified Xcode object and build log recovered with unchanged identities")
     print("Cache recovery, Stop, retry scope and parent rename passed")
     print("Reviewed move, duplicate confirmation, substituted link, refresh and recovery passed")
   }

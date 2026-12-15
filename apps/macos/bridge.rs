@@ -30,6 +30,7 @@ pub unsafe extern "C" fn diskard_scan(
         let mut candidates=Suggestions::new(home.as_deref(),uid,now);
         let mut index=Index::default();
         let r=inventory::scan_with_files(&roots, |s|progress(context,s.visited), |key,root,path,m|{candidates.record(path,m);index.record(key,root,path,m)});
+        let artifacts=index.artifacts(home.as_deref());
         index.finish();
         let suggestions:Vec<_>=candidates.entries().map(|(bytes,path,identity,modified)|json!({
             "bytes":bytes,"path":path,"identity":identity,"modified":modified,"folder":false,"expanded":false,"depth":0,"files":1
@@ -77,7 +78,7 @@ pub unsafe extern "C" fn diskard_scan(
         }
         let volume = r.volumes.first();
         let report = json!({
-          "suggestions":suggestions,"breakdown":breakdown,"reasons":reasons,"files":r.files, "bytes":r.logical_bytes, "categories":r.categories,
+          "artifacts":artifacts,"suggestions":suggestions,"breakdown":breakdown,"reasons":reasons,"files":r.files, "bytes":r.logical_bytes, "categories":r.categories,
           "links":r.links_excluded,"issues":issues,"skipped":r.skipped.len(),
           "cancelled":r.cancelled,"complete":r.complete(),
           "capacity":volume.map(|v|v.total_bytes),"available":volume.map(|v|v.available_bytes),

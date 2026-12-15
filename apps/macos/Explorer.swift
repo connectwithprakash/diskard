@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 struct ItemQuery: Encodable, Equatable, Sendable {
   let category: String
+  var group: String?
   var search = ""
   var `extension` = ""
   var minimum: UInt64 = 0

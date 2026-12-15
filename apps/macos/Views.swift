@@ -155,7 +155,11 @@ struct Content: View {
                 .callout)
             }
             if let name = store.selected, let index = store.index {
-              ExplorerView(store: store, model: store.session(for: name), index: index).id(name)
+              if let page = ArtifactPage(rawValue: name) {
+                ArtifactBrowser(store: store, page: page, index: index).id(name)
+              } else {
+                ExplorerView(store: store, model: store.session(for: name), index: index).id(name)
+              }
             } else {
               ScrollView {
                 if let name = store.selected, let snap = store.snapshot {
@@ -431,6 +435,13 @@ struct StorageSidebar: View {
     VStack(spacing: 0) {
       List(selection: selection) {
         Label("Overview", systemImage: "chart.pie").tag("Overview")
+        if store.index != nil {
+          Section("Investigate") {
+            ForEach(ArtifactPage.allCases, id: \.rawValue) { page in
+              Label(page.rawValue, systemImage: page.symbol).tag(page.rawValue)
+            }
+          }
+        }
         if let slices = store.snapshot?.report.slices, !slices.isEmpty {
           Section("Storage") {
             ForEach(slices) { slice in

@@ -22,6 +22,13 @@ struct PlannedItem: Identifiable {
     if cache {
       return "npm cache · Packages may need to download again. Offline installs may fail."
     }
+    if row.url.pathExtension == "o" {
+      return "Xcode object · Listed by the linker. The next build may recompile this file."
+    }
+    if row.url.pathExtension == "xcactivitylog" {
+      return
+        "Xcode build log · Registered in the build manifest. Moving it removes diagnostic history."
+    }
     if ["dmg", "pkg", "zip"].contains(row.url.pathExtension.lowercased()) {
       return "Downloaded archive or installer · Keep a copy if you cannot download it again."
     }
@@ -57,6 +64,8 @@ struct Planning {
     guard let home, !row.folder, row.identity != nil else { return false }
     if cache {
       guard row.path.hasPrefix(home + "/.npm/_cacache/content-v2/sha512/") else { return false }
+    } else if row.path.hasPrefix(home + "/Library/Developer/Xcode/DerivedData/") {
+      guard row.access() == .local, XcodeEvidence.verified(row, home: home) else { return false }
     } else {
       guard row.url.deletingLastPathComponent().path == home + "/Downloads",
         !row.name.hasPrefix("."),
@@ -148,8 +157,16 @@ extension Store {
     if row.url.deletingLastPathComponent().path == (plan.root ?? "") + "/Downloads" {
       return "Inspection only · Requires a supported, local, unlinked file you own."
     }
-    return
-      "Inspection only · Select supported files directly in Downloads or a verified npm cache entry."
+    if let group = snapshot?.report.artifacts?.first(where: {
+      row.path.hasPrefix($0.path + "/") && $0.kind != "unknown"
+    }) {
+      if group.kind == "xcode" {
+        return
+          "Locked · Requires an old Xcode object or log with matching build records. Source, dependencies and recent builds stay locked."
+      }
+      return group.guidance
+    }
+    return "Inspection only · No verified cleanup rule for this file."
   }
   func chooseItem(_ row: ItemRow, _ value: Bool) {
     if !value {

@@ -10,6 +10,7 @@ struct LastSummary: Codable {
   let report: Report
 }
 struct Report: Codable {
+  var artifacts: [ArtifactGroup]?
   var suggestions: [ItemRow]?
   var breakdown: [String: [Contribution]]
   var reasons: [String: Int]
@@ -94,11 +95,20 @@ struct Location: Identifiable {
   @Published var plan: Planning
   private(set) var index: ScanIndex?
   private var sessions: [String: Investigation] = [:]
-  func session(for category: String) -> Investigation {
-    if let current = sessions[category] { return current }
+  func session(for category: String, group: String? = nil) -> Investigation {
+    let key = category + (group.map { "\u{0}" + $0 } ?? "")
+    if let current = sessions[key] { return current }
     let current = Investigation(category)
     if category != "Applications" { current.query.expanded = Set(snapshot?.paths ?? []) }
-    sessions[category] = current
+    if let group {
+      current.query.group = group
+      var root = URL(fileURLWithPath: group, isDirectory: true)
+      while root.path != "/" {
+        current.query.expanded.insert(root.path)
+        root.deleteLastPathComponent()
+      }
+    }
+    sessions[key] = current
     return current
   }
   @Published var snapshot: Snapshot?
@@ -177,6 +187,7 @@ struct Location: Identifiable {
       snap.paths.allSatisfy({ saved[$0] != nil })
     else { return }
     var summary = snap.report
+    summary.artifacts = nil
     summary.suggestions = nil
     summary.breakdown = [:]
     summary.issues = []
@@ -364,7 +375,9 @@ struct Location: Identifiable {
     stale = false
     restored = false
     self.index = index
-    if let selected, report.categories[selected] == nil { self.selected = nil }
+    if let selected, ArtifactPage(rawValue: selected) == nil, report.categories[selected] == nil {
+      self.selected = nil
+    }
     snapshot = Snapshot(report: report, date: Date(), paths: paths)
     defaults?.removeObject(forKey: "needsReconciliation")
     saveSummary()

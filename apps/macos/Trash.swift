@@ -66,6 +66,7 @@ extension Store {
           return nil
         }
         guard let home = plan.root else { return item.row.url.deletingLastPathComponent() }
+        if let project = XcodeEvidence.project(item.row, home: home) { return project }
         return URL(fileURLWithPath: home, isDirectory: true)
           .appendingPathComponent(
             item.cache ? ".npm/_cacache/content-v2/sha512" : "Downloads", isDirectory: true)

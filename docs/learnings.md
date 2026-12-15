@@ -159,3 +159,7 @@ The [corrected signed executor on Intel](https://github.com/connectwithprakash/d
 ## v0.7 publication | Distinguish unavailable runners from failed tests
 
 The first arm64 job never acquired a VM. Retrying only that job on the same commit [passed on macOS 26.7.3](https://github.com/connectwithprakash/diskard/actions/runs/49658958085/job/152963268179). Record the attempt, runner image, checked-out SHA and behavioral evidence before changing code for a cancelled check. For agent-stack release verification, compare the draft and published bytes independently and parse entitlements from the extracted app. On this host, `codesign -d --entitlements -` produced a human-readable dictionary. Adding `--xml` let the verifier compare the complete entitlement set.
+
+## v0.8 | Prove the artifact layout first
+
+A generated Swift package built under Xcode 27.2 produced a Mach-O object under Objects-normal, an adjacent LinkFileList naming it, and a UUID activity log registered in Logs/Build/LogStoreManifest.plist. The project folder alone also held package metadata. Use a disposable tool-generated example to choose positive evidence and pair it with lookalikes. Never infer ownership or inactivity solely from a folder name or age.

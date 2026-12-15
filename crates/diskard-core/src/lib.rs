@@ -1,3 +1,5 @@
+#[cfg(unix)]
+pub mod artifacts;
 pub mod cleaner;
 pub mod config;
 pub mod error;
