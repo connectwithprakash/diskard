@@ -84,6 +84,12 @@ struct Location: Identifiable {
 @MainActor final class Store: ObservableObject {
   @Published var locations: [Location] = []
   @Published var expired: [String] = []
+  @Published var cleanup = Cleanup()
+  func beginMutation() {
+    stale = true
+    defaults?.removeObject(forKey: "summary.v1")
+    defaults?.set(true, forKey: "needsReconciliation")
+  }
   @Published var plan: Planning
   private(set) var index: ScanIndex?
   private var sessions: [String: Investigation] = [:]
@@ -158,6 +164,10 @@ struct Location: Identifiable {
   func launch() {
     guard !launched else { return }
     launched = true
+    if defaults?.bool(forKey: "needsReconciliation") == true {
+      message = "Cleanup may have been interrupted. Check Trash and rescan. No moves will resume."
+      return
+    }
     if autoRefresh && (snapshot == nil || stale) && expired.isEmpty { scan() }
   }
   private func saveSummary() {
@@ -202,18 +212,18 @@ struct Location: Identifiable {
 
   @discardableResult
   func choose(replacing: String? = nil, startup: Bool = false) -> Bool {
-    guard worker == nil else { return false }
+    guard !cleanup.running, worker == nil else { return false }
     let volume = startup || replacing == "/"
     let panel = NSOpenPanel()
     panel.canChooseDirectories = true
     panel.canChooseFiles = false
     panel.allowsMultipleSelection = replacing == nil && !volume
     if volume { panel.directoryURL = URL(fileURLWithPath: "/") }
-    panel.prompt = "Allow read access"
+    panel.prompt = "Allow access"
     panel.message =
       volume
-      ? "Select the startup disk to inspect accessible file names and sizes. Diskard remembers this read-only grant until you remove it. Protected locations may be skipped."
-      : "Diskard reads names and sizes in the folders you choose. It cannot delete files."
+      ? "Select the startup disk to inspect accessible file names and sizes. This session allows reviewed moves to Trash. Saved access is read-only. Protected locations may be skipped."
+      : "Diskard reads names and sizes in the folders you choose. Only confirmed files can move to Trash. Saved access is read-only."
     started = true
     guard panel.runModal() == .OK else { return false }
     let accepted = accept(panel.urls, replacing: replacing, startup: volume)
@@ -242,7 +252,7 @@ struct Location: Identifiable {
     return urls.allSatisfy { url in locations.contains { $0.id == url.path } }
   }
   func add(_ urls: [URL]) {
-    guard worker == nil else { return }
+    guard !cleanup.running, worker == nil else { return }
     started = true
     for url in urls where !locations.contains(where: { $0.id == url.path }) {
       guard (try? url.resourceValues(forKeys: [.volumeIsLocalKey]).volumeIsLocal) == true,
@@ -267,7 +277,7 @@ struct Location: Identifiable {
   }
   func temporary(_ path: String) -> Bool { saved[path] == nil }
   func remove(_ path: String) {
-    guard worker == nil else { return }
+    guard !cleanup.running, worker == nil else { return }
     invalidate()
     if let loc = locations.first(where: { $0.id == path }), loc.scoped {
       loc.url.stopAccessingSecurityScopedResource()
@@ -290,7 +300,7 @@ struct Location: Identifiable {
     message = ""
   }
   func scan() {
-    guard worker == nil, !locations.isEmpty else { return }
+    guard !cleanup.running, worker == nil, !locations.isEmpty else { return }
     let task = Worker()
     plan.invalidate()
     let home = plan.root
@@ -354,6 +364,7 @@ struct Location: Identifiable {
     self.index = index
     if let selected, report.categories[selected] == nil { self.selected = nil }
     snapshot = Snapshot(report: report, date: Date(), paths: paths)
+    defaults?.removeObject(forKey: "needsReconciliation")
     saveSummary()
     message =
       report.usersSkipped

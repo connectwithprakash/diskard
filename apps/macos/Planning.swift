@@ -124,7 +124,8 @@ struct Planning {
 
 extension Store {
   var canPlan: Bool {
-    index != nil && worker == nil && !restored && !stale && snapshot?.report.cancelled == false
+    !cleanup.running && index != nil && worker == nil && !restored && !stale
+      && snapshot?.report.cancelled == false
   }
   var suggestions: [ItemRow] { snapshot?.report.suggestions ?? [] }
   var visibleSuggestions: Set<String> {
@@ -192,7 +193,7 @@ struct PlanTray: View {
         VStack(alignment: .leading, spacing: 3) {
           Text("\(store.plan.items.count) selected · \(store.plan.estimate)")
             .fontWeight(.semibold)
-          Text("\(hidden) hidden · \(store.plan.invalid.count) unavailable · Read-only").font(
+          Text("\(hidden) hidden · \(store.plan.invalid.count) unavailable · Review required").font(
             .caption
           ).foregroundStyle(.secondary)
         }.accessibilityElement(children: .combine)
@@ -211,8 +212,9 @@ struct PlanReview: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
       Text("Review cleanup plan").font(.title.bold())
-      Text("Dry run only. Files stay in place. Estimates use logical file sizes.").foregroundStyle(
-        .secondary)
+      Text("Check the files below. Only these files will move to Trash after confirmation.")
+        .foregroundStyle(
+          .secondary)
       ScrollView {
         LazyVStack(alignment: .leading, spacing: 12) {
           ForEach(store.plan.items) { item in
@@ -249,8 +251,12 @@ struct PlanReview: View {
         Spacer()
         Button("Cancel") { store.plan.reviewing = false }.keyboardShortcut(.cancelAction).focused(
           $cancel)
-        Button("Check plan") { store.plan.validate() }.disabled(
-          !store.plan.invalid.isEmpty || !store.canPlan)
+        if store.plan.checked {
+          Button("Move to Trash", role: .destructive) { store.confirmMove() }
+        } else {
+          Button("Check plan") { store.plan.validate() }.disabled(
+            !store.plan.invalid.isEmpty || !store.canPlan)
+        }
       }
     }.padding(22).frame(width: 610, height: 430).defaultFocus($cancel, true).task {
       await Task.yield()

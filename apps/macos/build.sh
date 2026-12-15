@@ -15,7 +15,7 @@ cargo build --config 'profile.dev.package.diskard-core.opt-level=2' \
 mkdir -p "$app/Contents/MacOS"
 cp "$src/Info.plist" "$app/Contents/"
 compile() {
- swiftc -target "$(uname -m)-apple-macosx$MACOSX_DEPLOYMENT_TARGET" -parse-as-library -module-cache-path "$out/swift-cache" -import-objc-header "$src/bridge.h" "$src/Store.swift" "$src/Explorer.swift" "$src/Planning.swift" "$src/Views.swift" "$PWD/target/debug/libdiskard_mac.a" "$@"
+ swiftc -target "$(uname -m)-apple-macosx$MACOSX_DEPLOYMENT_TARGET" -parse-as-library -module-cache-path "$out/swift-cache" -import-objc-header "$src/bridge.h" "$src/Store.swift" "$src/Explorer.swift" "$src/Planning.swift" "$src/Trash.swift" "$src/Views.swift" "$PWD/target/debug/libdiskard_mac.a" "$@"
 }
 compile "$src/App.swift" -o "$app/Contents/MacOS/Diskard"
 if [[ "${1:-}" == --preview ]]; then strip -S -x "$app/Contents/MacOS/Diskard"; fi
@@ -24,6 +24,16 @@ codesign --verify --strict "$app"
 if [[ "${1:-}" == --test || "${1:-}" == --preview ]]; then
  compile "$src/Tests.swift" -o "$out/Tests"
  "$out/Tests"
+fi
+if [[ "${1:-}" == --trash-test ]]; then
+ [[ "${RUNNER_ENVIRONMENT:-}" == github-hosted && "${RUNNER_OS:-}" == macOS ]] || exit 2
+ check="$out/TrashChecks.app"
+ mkdir -p "$check/Contents/MacOS"
+ sed 's/ScopeProbe/TrashChecks/g' probes/macos/Info.plist > "$check/Contents/Info.plist"
+ compile "$src/TrashChecks.swift" -o "$check/Contents/MacOS/TrashChecks"
+ codesign --force --sign - --entitlements "$src/sandbox.plist" "$check"
+ codesign --verify --strict "$check"
+ python3 "$src/trash_fixture.py" "$check"
 fi
 if [[ "${1:-}" == --sandbox-test ]]; then
  check="$out/DiskardChecks.app"

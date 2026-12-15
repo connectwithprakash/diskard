@@ -19,3 +19,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Check grants and recovery
         run: bash probes/macos/run.sh
+      - name: Exercise signed native plan and rescan
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          bash apps/macos/build.sh --trash-test
+          bash apps/macos/build.sh --sandbox-test
+          bash apps/macos/build.sh --test

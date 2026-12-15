@@ -107,6 +107,9 @@ struct Content: View {
                 }
               }
               Spacer()
+              if !store.cleanup.records.isEmpty {
+                Button("Receipt") { store.cleanup.showing = true }
+              }
               if store.worker != nil {
                 Button("Stop scan") { store.stop() }.keyboardShortcut(.cancelAction)
               } else {
@@ -197,8 +200,10 @@ struct Content: View {
                           Button("Add folders…") { store.choose() }
                         }
                       }
-                      Label("Read-only · Protected locations may be skipped", systemImage: "lock")
-                        .font(.callout)
+                      Label(
+                        "Read-only scan · Protected locations may be skipped", systemImage: "lock"
+                      )
+                      .font(.callout)
                     }
                   }.padding(4).frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -206,6 +211,7 @@ struct Content: View {
               PlanTray(store: store, visible: store.visibleSuggestions)
             }
           }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .sheet(isPresented: $store.cleanup.showing) { Receipt(store: store) }
             .sheet(isPresented: $store.plan.reviewing) { PlanReview(store: store) }
             .sheet(isPresented: $store.plan.showingExcluded) {
               VStack {
@@ -464,7 +470,7 @@ struct StorageSettings: View {
         HStack {
           if !store.hasStartup { Button("Scan my Mac…") { store.scanMac() } }
           Button("Add folders…") { store.choose() }
-        }.disabled(store.worker != nil)
+        }.disabled(store.worker != nil || store.cleanup.running)
         if store.locations.isEmpty && store.expired.isEmpty { Text("No locations selected.") }
         ForEach(store.locations) { location in
           HStack {
@@ -484,7 +490,7 @@ struct StorageSettings: View {
                 "Remove access to " + (location.id == "/" ? store.diskName : location.id)
               )
               .help("Forget access and clear the scan summary. Files stay untouched.")
-              .disabled(store.worker != nil)
+              .disabled(store.worker != nil || store.cleanup.running)
           }
         }
         ForEach(store.expired, id: \.self) { path in
@@ -494,7 +500,7 @@ struct StorageSettings: View {
             HStack {
               Button("Reconnect and scan…") { store.choose(replacing: path) }
               Button("Forget") { store.remove(path) }
-            }.disabled(store.worker != nil)
+            }.disabled(store.worker != nil || store.cleanup.running)
           }
         }
         Text(

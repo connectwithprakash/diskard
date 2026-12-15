@@ -147,3 +147,7 @@ A 124-character cache filename made a poor heading even after truncation. Show t
 [The v0.6 release comparison](v0.6.md#v060-release-investigation) reproduced the slowdown in one order and reversed it on a second VM. Keep both observations. Run the new feature enabled and disabled on identical files within one process, with warmup and reversed order. Verify that enabling it actually produces the expected ranked entries and preserves every byte. Pair this with full-volume measurements. Do not extrapolate fixture timings to arbitrary drives or attribute kernel CPU changes to a particular syscall without tracing.
 
 After a matrix job allocation failure, retry just that job. Keep the original successful job's log and identifier. Fetch each log directly when the aggregate log request fails on an unallocated job. Check the final workflow conclusion, release tag and public digest independently.
+
+## v0.7 | Testing the write boundary
+
+The [isolated Intel probe](https://github.com/connectwithprakash/diskard/actions/runs/49655459819/job/152939466387) moved a file by reference, preserved an occupied destination and restored the original bytes. A second launch received Cocoa 513 for the earlier folder. For agent-stack, separate a fresh editor grant from persisted read access and test the real plan executor separately from an API probe. Verify a sibling and the restored bytes outside the app.

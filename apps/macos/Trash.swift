@@ -1,0 +1,165 @@
+import SwiftUI
+
+enum Outcome: Equatable {
+  case pending
+  case moved(URL?)
+  case skipped, failed, uncertain
+
+  var label: String {
+    switch self {
+    case .pending: "Not started"
+    case .moved: "Moved to Trash"
+    case .skipped: "Skipped · File, access or eligibility changed"
+    case .failed: "Move failed · Check folder access"
+    case .uncertain: "Check Trash and rescan before selecting again"
+    }
+  }
+}
+
+struct MoveRecord: Identifiable {
+  let item: PlannedItem
+  var result = Outcome.pending
+  var id: String { item.id }
+  var moved: Bool {
+    if case .moved = result { return true }
+    return false
+  }
+
+  static func execute(_ item: PlannedItem, home: String?, paths: [String]) -> Outcome {
+    let row = item.row
+    let fm = FileManager.default
+    guard paths.contains(where: { $0 == "/" || row.path.hasPrefix($0 + "/") }),
+      Planning.allowed(row, home: home, cache: item.cache),
+      (try? row.url.resourceValues(forKeys: [.isUbiquitousItemKey]).isUbiquitousItem) == false,
+      let reference = (row.url as NSURL).fileReferenceURL(),
+      (reference as NSURL).filePathURL?.path == row.path,
+      Planning.allowed(row, home: home, cache: item.cache)
+    else { return .skipped }
+    var destination: NSURL?
+    do {
+      try fm.trashItem(at: reference, resultingItemURL: &destination)
+      return .moved(destination as URL?)
+    } catch {
+      return row.access() == .local ? .failed : .uncertain
+    }
+  }
+}
+
+struct Cleanup {
+  var records: [MoveRecord] = []
+  var running = false
+  var stopping = false
+  var showing = false
+  var measured: Date?
+  var available: UInt64?
+  var moved: [MoveRecord] { records.filter(\.moved) }
+  var bytes: UInt64 { moved.reduce(0) { $0 + $1.item.row.bytes } }
+  var retryable: [MoveRecord] { records.filter { $0.result == .failed || $0.result == .pending } }
+}
+
+extension Store {
+  func confirmMove() {
+    guard plan.reviewing, plan.checked, canPlan, !cleanup.running,
+      !plan.items.isEmpty, plan.invalid.isEmpty, snapshot?.paths == scanPaths
+    else { return }
+    let paths = scanPaths
+    let home = plan.root
+    let items = plan.items
+    guard items.allSatisfy({ candidate($0.row)?.cache == $0.cache }) else {
+      plan.invalidate()
+      message = "Selection changed. Rescan and review again."
+      return
+    }
+    cleanup = Cleanup(records: items.map { MoveRecord(item: $0) }, running: true, showing: true)
+    plan.clear()
+    beginMutation()
+    Task {
+      for (i, item) in items.enumerated() {
+        if cleanup.stopping || paths != scanPaths { break }
+        let result = await Task.detached(priority: .userInitiated) {
+          MoveRecord.execute(item, home: home, paths: paths)
+        }.value
+        cleanup.records[i].result = result
+        await Task.yield()
+      }
+      cleanup.available = capacityNow?.free
+      cleanup.measured = Date()
+      cleanup.running = false
+      scan()
+    }
+  }
+
+  func retryFailures() {
+    guard canPlan, plan.items.isEmpty, !cleanup.running else { return }
+    for entry in cleanup.retryable {
+      if let item = candidate(entry.item.row), item.cache == entry.item.cache {
+        plan.add(item)
+      }
+    }
+    cleanup.showing = false
+    if plan.items.isEmpty {
+      message = "No remaining files passed checks. Inspect the current scan."
+    } else {
+      reviewPlan()
+    }
+  }
+}
+
+struct Receipt: View {
+  @ObservedObject var store: Store
+  var body: some View {
+    let run = store.cleanup
+    VStack(alignment: .leading, spacing: 12) {
+      Text(run.running ? "Moving to Trash" : "Cleanup receipt").font(.title.bold())
+      Text("\(run.moved.count) of \(run.records.count) moved · \(size(run.bytes)) moved").bold()
+      if let time = run.measured {
+        Text(
+          (run.available.map { size($0) + " available" } ?? "Available space unknown") + " · "
+            + time.formatted())
+        Text(
+          "Items in Trash may still use space. Restore in Finder by dragging back to the original folder. Keep both if a name is taken, then rescan."
+        ).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+      }
+      ScrollView {
+        LazyVStack(alignment: .leading, spacing: 8) {
+          ForEach(run.records) { entry in
+            HStack {
+              Text(entry.result.label).fontWeight(.medium)
+              Spacer()
+              Text(size(entry.item.row.bytes))
+              if case .moved(let url) = entry.result, let url {
+                Button("Show in Trash") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+              }
+            }
+            Text(entry.item.row.path).textSelection(.enabled).font(.callout).fixedSize(
+              horizontal: false, vertical: true)
+            Divider()
+          }
+        }
+      }
+      if run.running {
+        ProgressView(
+          value: Double(run.records.filter { $0.result != .pending }.count),
+          total: Double(run.records.count))
+        Button(run.stopping ? "Stopping…" : "Stop after current file") {
+          store.cleanup.stopping = true
+        }.keyboardShortcut(.cancelAction).disabled(run.stopping)
+      } else {
+        HStack {
+          if store.worker != nil {
+            Text("Refreshing…")
+          } else if store.stale {
+            Text("Totals out of date").foregroundStyle(.orange)
+          }
+          Spacer()
+          if !run.retryable.isEmpty {
+            Button("Review remaining") { store.retryFailures() }.disabled(
+              !store.canPlan || !store.plan.items.isEmpty)
+          }
+          Button("Rescan") { store.scan() }.disabled(store.worker != nil || store.locations.isEmpty)
+          Button("Done") { store.cleanup.showing = false }.keyboardShortcut(.cancelAction)
+        }
+      }
+    }.padding(22).frame(width: 610, height: 450).interactiveDismissDisabled(run.running)
+  }
+}
