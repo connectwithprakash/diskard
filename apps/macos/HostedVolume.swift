@@ -139,6 +139,34 @@ import AppKit
         (r.categories["AI models"]?.bytes ?? 0) == 196608,
         r.categories.values.reduce(0, { $0 + $1.bytes }) == r.bytes
       else { exit(1) }
+      guard let index = store.index else { exit(1) }
+      for (category, total) in r.categories {
+        guard let page = index.page(ItemQuery(category: category)),
+          page.files == total.files, page.bytes == total.bytes, page.rows.count <= 100
+        else {
+          log("explorer reconciliation failed")
+          exit(1)
+        }
+      }
+      var query = ItemQuery(category: "Other")
+      query.search = path + "/"
+      query.extension = "xyz"
+      query.page = 1
+      guard let page = index.page(query), page.files == 125, page.bytes == 7875,
+        page.page == 1, !page.rows.isEmpty
+      else {
+        log("paged marker mismatch")
+        exit(1)
+      }
+      log("explorer_categories=\(r.categories.count) matching_files=\(page.files) page=2")
+      let refresh = now()
+      store.scan()
+      while store.worker != nil { try? await Task.sleep(nanoseconds: 20_000_000) }
+      guard let next = store.index, next !== index, !store.stale,
+        next.page(query)?.bytes == 7875, index.page(query)?.files == 125
+      else { exit(1) }
+      getrusage(RUSAGE_SELF, &usage)
+      log("refresh_s=\(now()-refresh) refresh_peak_MiB=\(usage.ru_maxrss/1_048_576)")
       log("PASS")
       exit(0)
     }

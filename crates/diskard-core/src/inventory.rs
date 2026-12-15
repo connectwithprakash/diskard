@@ -124,6 +124,18 @@ impl Inventory {
     }
 }
 
+#[cfg(any(target_os = "macos", test))]
+fn dataless(flags: u32) -> bool {
+    // Darwin sys/stat.h SF_DATALESS. Enumerating this folder can fetch cloud data.
+    flags & 0x4000_0000 != 0
+}
+
+#[test]
+fn cloud_flag_is_independent_of_other_flags() {
+    assert!(dataless(0x4000_0001));
+    assert!(!dataless(1));
+}
+
 // symlink_metadata alone would still follow links in intermediate components.
 // Check prefixes before traversing a requested root or a queued directory.
 fn checked_metadata(path: &Path) -> io::Result<Metadata> {
@@ -140,6 +152,10 @@ fn checked_metadata(path: &Path) -> io::Result<Metadata> {
         let metadata = fs::symlink_metadata(&current)?;
         if metadata.is_symlink() {
             return Err(io::Error::other("symbolic link in path"));
+        }
+        #[cfg(target_os = "macos")]
+        if metadata.is_dir() && dataless(std::os::macos::fs::MetadataExt::st_flags(&metadata)) {
+            return Err(io::Error::other("cloud folder unavailable offline"));
         }
         last = Some(metadata);
     }

@@ -72,6 +72,15 @@ import SwiftUI
     precondition(store.snapshot?.report.files == 0 && store.snapshot?.report.capacity != nil)
     try capture(store, "Empty")
     print("B01 B02 B05 empty scope, expired grant and volume passed")
+    precondition(!ItemRow.resident(flags: UInt32(bitPattern: SF_DATALESS) | 1, name: "file.txt"))
+    precondition(!ItemRow.resident(flags: 0, name: ".file.txt.icloud"))
+    for status: URLUbiquitousItemDownloadingStatus? in [nil, .notDownloaded] {
+      precondition(!ItemRow.canOpen(local: true, readable: true, ubiquitous: true, status: status))
+    }
+    precondition(!ItemRow.canOpen(local: false, readable: true, ubiquitous: false, status: nil))
+    precondition(!ItemRow.canOpen(local: true, readable: false, ubiquitous: false, status: nil))
+    precondition(ItemRow.canOpen(local: true, readable: true, ubiquitous: true, status: .current))
+    print("C06 simulated cloud metadata gates passed")
     let nested = a.appendingPathComponent("Downloads/Installers")
     try fm.createDirectory(at: nested, withIntermediateDirectories: true)
     let demo = nested.appendingPathComponent("demo.txt")

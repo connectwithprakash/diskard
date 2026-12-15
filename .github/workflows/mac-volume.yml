@@ -1,7 +1,7 @@
 name: Isolated Mac volume validation
 on:
   push:
-    branches: [validation/mac-volume-v04]
+    branches: [validation/mac-volume-v05]
 permissions:
   contents: read
 jobs:
@@ -14,7 +14,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v6
         with:
-          ref: bd5a165fe598accbbf572df389ff2acb6fe87cad
+          ref: 602f9ceab5e3a5bfe7868053bc3e5739db89bfac
           path: baseline
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable

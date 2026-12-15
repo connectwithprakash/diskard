@@ -62,6 +62,17 @@ struct ItemRow: Decodable, Identifiable, Sendable {
     return [UTType.plainText, .image, .pdf, .rtf].contains { type.conforms(to: $0) }
   }
 
+  static func resident(flags: UInt32, name: String) -> Bool {
+    flags & UInt32(bitPattern: SF_DATALESS) == 0 && !name.lowercased().hasSuffix(".icloud")
+  }
+  static func canOpen(
+    local: Bool?, readable: Bool?, ubiquitous: Bool?, status: URLUbiquitousItemDownloadingStatus?
+  ) -> Bool {
+    guard local == true, readable == true else { return false }
+    if ubiquitous == true { return status == .current || status == .downloaded }
+    return status == nil || status == .current || status == .downloaded
+  }
+
   // Inspect metadata only. Never probe document contents or follow a substituted link.
   func access() -> ItemAccess {
     guard !folder, let identity, path.hasPrefix("/"), !path.utf8.contains(0) else {
@@ -72,19 +83,22 @@ struct ItemRow: Decodable, Identifiable, Sendable {
     for component in path.split(separator: "/") {
       current += "/" + component
       guard lstat(current, &info) == 0, info.st_mode & S_IFMT != S_IFLNK else { return .changed }
+      guard Self.resident(flags: info.st_flags, name: String(component)) else {
+        return .unavailable
+      }
     }
     let stamp = info.st_mtimespec
     let token =
       "\(UInt32(bitPattern: info.st_dev)):\(info.st_ino):\(info.st_size):\(stamp.tv_sec):\(stamp.tv_nsec)"
     guard info.st_mode & S_IFMT == S_IFREG, token == identity else { return .changed }
-    guard info.st_flags & UInt32(bitPattern: SF_DATALESS) == 0,
+    guard
       let v = try? url.resourceValues(forKeys: [
         .volumeIsLocalKey, .isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey,
         .isReadableKey,
       ]),
-      v.volumeIsLocal == true, v.isReadable == true,
-      v.isUbiquitousItem != true || v.ubiquitousItemDownloadingStatus == .current
-        || v.ubiquitousItemDownloadingStatus == .downloaded
+      Self.canOpen(
+        local: v.volumeIsLocal, readable: v.isReadable, ubiquitous: v.isUbiquitousItem,
+        status: v.ubiquitousItemDownloadingStatus)
     else { return .unavailable }
     return .local
   }
