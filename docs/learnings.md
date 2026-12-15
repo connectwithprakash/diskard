@@ -61,3 +61,9 @@ For agent-stack, trace each handoff from creator identity to trigger, permission
 | [Tap sync](https://github.com/connectwithprakash/homebrew-tap/actions/runs/49387899923) updated the formula at 6951387. | The installed Homebrew executable matched the Apple silicon release byte for byte. The formula test passed. The GitHub, Cargo and Homebrew executables all reported 0.3.0 and passed the same seven-byte JSON and dry-run fixture. | Treat a successful install, the resolved executable and a behavioral check as separate evidence. Only Apple silicon executables were run. |
 
 The next release must demonstrate an actual authenticated CI upload. Do not republish immutable versions or create a synthetic release to test credentials.
+
+## 2026-12-15 | First scan prototype
+
+The two B01 to B07 scenarios failed first at the missing chooser. After implementation the screens looked correct but Playwright caught a page error. A document-wide checkbox handler treated folder grants as cleanup selections. Restricting it to item checkboxes let all seven scenarios pass. Keep page-error checks alongside visible assertions when combining flows.
+
+The sample folder model uses one category per location. Verify mixed file types, grant expiry and partial results in the native app before closing the B stories.

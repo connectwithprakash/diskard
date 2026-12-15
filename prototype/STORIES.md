@@ -28,3 +28,7 @@ Run `npm install`, `npx playwright install chromium`, then `npm test` in this di
 ## Native release gates
 
 The demo uses invented data and simulated Trash. Before connecting real cleanup, test permission denial, stale or changed files, symlinks, duplicate selections, partial failures, actual recovery and free-space measurements on isolated fixtures. Finder integration and Quick Look need native tests.
+
+## First scan prototype
+
+B01 to B07 use simulated permissions and file metadata. Start without grants, cancel the chooser, then allow two locations. Remove one and check that only the remaining location contributes bytes. Stop before completion and retry. Deny one requested location and verify unknown size, partial scope and a recovery route. Compare the ring and list. Fail a refresh and retain the last completed timestamp. Returning to the sample cleanup demo starts a separate session.

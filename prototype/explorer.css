@@ -321,3 +321,149 @@ summary b,
     flex-basis: 100%;
   }
 }
+#app.scan {
+  display: block;
+  max-width: 700px;
+  min-height: 0;
+  padding: clamp(20px, 5vw, 48px);
+  margin-top: 5vh;
+}
+.scan h1 {
+  margin: 0 0 12px;
+  outline: none;
+}
+.scan p {
+  font-size: 15px;
+  line-height: 1.55;
+}
+.intro {
+  text-align: center;
+  max-width: 460px;
+  margin: auto;
+  padding: 16px 0;
+}
+.art {
+  display: grid;
+  place-items: center;
+  background: var(--tint);
+  color: var(--blue);
+  width: 106px;
+  height: 106px;
+  margin: 0 auto 26px;
+  border-radius: 28px;
+}
+.facts {
+  margin: 28px auto;
+  text-align: left;
+  background: var(--soft);
+  border-radius: 16px;
+  padding: 20px;
+}
+.facts > div {
+  display: flex;
+  gap: 14px;
+}
+.facts > div + div {
+  margin-top: 18px;
+}
+.facts svg {
+  color: var(--blue);
+  flex: none;
+}
+.facts p,
+.scan .row small {
+  display: block;
+  font-size: 13px;
+  margin-top: 4px;
+}
+.intro button {
+  margin: 20px auto 12px;
+}
+.scan .primary {
+  font-size: 15px;
+  padding: 11px 22px;
+}
+.locations {
+  margin: 25px 0;
+}
+.locations label {
+  border: 0;
+  cursor: pointer;
+}
+.locations > .flex {
+  border-bottom: 1px solid var(--line);
+}
+.locations input {
+  width: 17px;
+  height: 17px;
+}
+.scan button:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+.actions,
+#summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 24px;
+}
+#summary {
+  margin: 24px 0;
+  background: var(--soft);
+  padding: 20px;
+  border-radius: 15px;
+  gap: 26px;
+}
+#summary p {
+  font-size: 13px;
+  margin-top: 6px;
+}
+#summary .wheel {
+  width: 175px;
+  flex: none;
+}
+#summary circle {
+  cursor: pointer;
+}
+#summary circle:hover {
+  opacity: 0.7;
+}
+#summary .big {
+  font-size: 22px;
+}
+.scan progress {
+  width: 90%;
+  height: 16px;
+  margin: 26px auto 10px;
+  accent-color: var(--blue);
+}
+.scan #manage,
+.locations button {
+  color: var(--blue);
+}
+.locations button {
+  flex: none;
+}
+@media (max-width: 560px) {
+  #summary {
+    flex-direction: column;
+  }
+  .locations .icon {
+    display: none;
+  }
+  .locations label,
+  .locations button {
+    font-size: 12px;
+  }
+  .scan .primary {
+    padding: 10px 14px;
+  }
+  .scan .actions {
+    flex-wrap: wrap;
+  }
+  .scan h1 {
+    font-size: 23px;
+  }
+}

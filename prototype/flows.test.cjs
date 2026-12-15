@@ -16,7 +16,10 @@ function scenario(id, run) {
       p.setDefaultTimeout(2500);
       const errors = [];
       p.on("pageerror", (e) => errors.push(e.message));
-      await p.goto(pathToFileURL(__dirname + "/index.html").href);
+      await p.goto(
+        pathToFileURL(__dirname + "/index.html").href +
+          (id.startsWith("S") ? "?demo" : ""),
+      );
       const click = (s) => p.locator(s).first().click();
       const nav = (name) => click('aside [data-page="' + name + '"]');
       const has = async (s, re) =>
@@ -110,3 +113,51 @@ scenario("S6 hide and restore suggestion", async ({ nav, click, has, p }) => {
   await has("#results", /42 GB/);
   assert.equal(await p.locator(":checked[type=checkbox]").count(), 0);
 });
+scenario(
+  "B01 B02 B03 choose, remove, stop and retry",
+  async ({ click, has, p }) => {
+    await click("#choose");
+    await click("#cancel");
+    await has("#app", /Choose folders/);
+    await click("#choose");
+    await click("#loc0");
+    await click("#loc2");
+    await click("#loc0");
+    await click("#start");
+    await click("#stop");
+    await has("#app", /Stopped/);
+    await click("#retry");
+    await p.waitForSelector("#rescan", { timeout: 7000 });
+    await has("#summary", /68 GB/);
+    assert.equal(await p.locator('[data-cat="0"]').count(), 0);
+  },
+);
+scenario(
+  "B04 B05 B06 B07 partial access, retry, inspect and stale results",
+  async ({ p, click, has }) => {
+    await click("#choose");
+    await click("#loc0");
+    await click("#loc2");
+    await click("#deny2");
+    await click("#start");
+    await p.waitForSelector("#rescan", { timeout: 7000 });
+    await has("#app", /Partial scan/);
+    await has("#app", /Unknown/);
+    await has("#summary", /124 GB/);
+    await click("#grant2");
+    await p.waitForSelector("#rescan", { timeout: 7000 });
+    await has("#summary", /192 GB/);
+    await click('button[data-cat="2"]');
+    let details = await p.locator("dialog").innerText();
+    await p.keyboard.press("Escape");
+    await p.locator('circle[data-cat="2"]').dispatchEvent("click");
+    await has("dialog", /68 GB/);
+    assert.equal(await p.locator("dialog").innerText(), details);
+    await p.keyboard.press("Escape");
+    const stamp = await p.locator("time").innerText();
+    await click("#fail");
+    await p.waitForSelector("#rescan", { timeout: 7000 });
+    await has("#app", /Refresh failed/);
+    assert.equal(await p.locator("time").innerText(), stamp);
+  },
+);
