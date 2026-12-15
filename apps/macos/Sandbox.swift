@@ -51,6 +51,12 @@ import AppKit
         print("Unexpected restored coverage", store.snapshot as Any)
         exit(1)
       }
+      if !first {
+        let savedFile = sibling.appendingPathComponent("load/0")
+        precondition(FileManager.default.isReadableFile(atPath: savedFile.path))
+        precondition(open(savedFile.path, O_WRONLY) == -1 && (errno == EPERM || errno == EACCES))
+        print("Saved read grant denied write access")
+      }
       if !first { for location in store.locations { store.remove(location.id) } }
       if !first {
         precondition(UserDefaults.standard.data(forKey: "summary.v1") == nil)

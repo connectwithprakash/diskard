@@ -132,6 +132,54 @@ import SwiftUI
     store.reviewPlan()
     store.plan.validate()
     precondition(store.plan.checked && store.plan.reviewing)
+    func render<V: View>(_ content: V, _ name: String) throws {
+      let view = NSHostingView(rootView: content.background(Color(nsColor: .windowBackgroundColor)))
+      view.frame = NSRect(origin: .zero, size: view.fittingSize)
+      view.layoutSubtreeIfNeeded()
+      let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+      view.cacheDisplay(in: view.bounds, to: rep)
+      try rep.representation(using: .png, properties: [:])!.write(
+        to: URL(fileURLWithPath: "target/mac/" + name + ".png"))
+    }
+    try render(PlanReview(store: store), "Review07")
+    precondition(store.requiredFolders.isEmpty)
+    store.locations[0].fresh = false
+    precondition(store.requiredFolders.count == 2)
+    store.locations[0].fresh = true
+    var calls = 0
+    store.runReviewed { _, _, _ in
+      calls += 1
+      store.cleanup.stopping = true
+      return .moved(nil)
+    }
+    store.runReviewed { _, _, _ in fatalError("duplicate execution") }
+    let interrupted = Store(defaults: prefs, home: home.path)
+    interrupted.launch()
+    precondition(
+      interrupted.message.contains("interrupted") && interrupted.plan.items.isEmpty
+        && interrupted.worker == nil)
+    while store.cleanup.running { await Task.yield() }
+    try await wait(store)
+    precondition(calls == 1 && store.cleanup.records.map(\.result) == [.moved(nil), .pending])
+    store.cleanup.available = nil
+    store.finish(nil, paths: store.scanPaths)
+    precondition(store.stale && store.cleanup.bytes == dmg.bytes && !store.canPlan)
+    try render(Receipt(store: store), "Receipt07")
+    store.scan()
+    try await wait(store)
+    store.retryFailures()
+    precondition(store.plan.items.map(\.id) == [blob.key] && !store.plan.checked)
+    store.plan.validate()
+    store.runReviewed { _, _, _ in .failed }
+    while store.cleanup.running { await Task.yield() }
+    try await wait(store)
+    precondition(store.cleanup.bytes == 0 && store.cleanup.retryable.count == 1)
+    store.retryFailures()
+    store.chooseItem(dmg, true)
+    store.reviewPlan()
+    store.plan.validate()
+    print(
+      "E01-E05 E07 simulated stop, retry, interruption, stale receipt and missing capacity passed")
     store.plan.remove(dmg.key)
     precondition(store.plan.bytes == 2_000_000_000 && !store.plan.checked)
     store.plan.reviewing = false

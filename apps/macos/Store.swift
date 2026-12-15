@@ -78,6 +78,7 @@ final class Worker: @unchecked Sendable {
 struct Location: Identifiable {
   let url: URL
   let scoped: Bool
+  var fresh = false
   var id: String { url.path }
 }
 
@@ -171,7 +172,8 @@ struct Location: Identifiable {
     if autoRefresh && (snapshot == nil || stale) && expired.isEmpty { scan() }
   }
   private func saveSummary() {
-    guard remember, !restored, let snap = snapshot, !snap.report.cancelled,
+    guard !stale, !cleanup.running, remember, !restored, let snap = snapshot,
+      !snap.report.cancelled,
       snap.paths.allSatisfy({ saved[$0] != nil })
     else { return }
     var summary = snap.report
@@ -264,7 +266,7 @@ struct Location: Identifiable {
       }
       invalidate()
       let access = url.startAccessingSecurityScopedResource()
-      locations.append(Location(url: url, scoped: access))
+      locations.append(Location(url: url, scoped: access, fresh: true))
       expired.removeAll { $0 == url.path }
       saved[url.path] = try? url.bookmarkData(
         options: [.withSecurityScope, .securityScopeAllowOnlyReadAccess],

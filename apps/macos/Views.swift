@@ -211,8 +211,16 @@ struct Content: View {
               PlanTray(store: store, visible: store.visibleSuggestions)
             }
           }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .sheet(isPresented: $store.cleanup.showing) { Receipt(store: store) }
-            .sheet(isPresented: $store.plan.reviewing) { PlanReview(store: store) }
+            .sheet(
+              isPresented: Binding(
+                get: { store.cleanup.showing || store.plan.reviewing },
+                set: { showing in
+                  if !showing && !store.cleanup.running {
+                    store.cleanup.showing = false
+                    store.plan.reviewing = false
+                  }
+                })
+            ) { CleanupSheet(store: store) }
             .sheet(isPresented: $store.plan.showingExcluded) {
               VStack {
                 ScrollView {

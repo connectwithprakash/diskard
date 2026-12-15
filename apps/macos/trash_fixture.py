@@ -18,6 +18,10 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="diskard-trash.") as
     for name in ["approved", "changed", "untouched"]:
         (downloads / f"{name}.txt").write_text(token)
     (root / "denied.txt").write_text(token)
+    cache = home / ".npm/_cacache/content-v2/sha512/aa/bb" / ("c" * 124)
+    cache.parent.mkdir(parents=True)
+    cache.write_text(token)
+    os.utime(cache, (1000000000, 1000000000))
     report = root / "report"
     subprocess.run(["open", "-n", "-g", "-W", "--stdout", report,
                     "--stderr", root / "errors", "-a", sys.argv[1], home],
@@ -27,5 +31,6 @@ with tempfile.TemporaryDirectory(dir="/private/tmp", prefix="diskard-trash.") as
         raise RuntimeError((root / "errors").read_text()[:1200])
     for name in ["approved", "original", "untouched"]:
         assert (downloads / f"{name}.txt").read_text() == token
+    assert cache.read_text() == token
     assert (root / "denied.txt").read_text() == token
     assert (downloads / "changed.txt").is_symlink()

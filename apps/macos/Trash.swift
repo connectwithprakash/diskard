@@ -58,7 +58,55 @@ struct Cleanup {
 }
 
 extension Store {
+  var requiredFolders: [URL] {
+    let fresh = locations.filter(\.fresh)
+    return Set(
+      plan.items.compactMap { item -> URL? in
+        if fresh.contains(where: { $0.id == "/" || item.row.path.hasPrefix($0.id + "/") }) {
+          return nil
+        }
+        guard let home = plan.root else { return item.row.url.deletingLastPathComponent() }
+        return URL(fileURLWithPath: home, isDirectory: true)
+          .appendingPathComponent(
+            item.cache ? ".npm/_cacache/content-v2/sha512" : "Downloads", isDirectory: true)
+      }
+    ).sorted { $0.path < $1.path }
+  }
+
   func confirmMove() {
+    guard plan.reviewing, plan.checked, canPlan else { return }
+    let reviewed = plan.items.map(\.id)
+    var grants: [URL] = []
+    for folder in requiredFolders {
+      let panel = NSOpenPanel()
+      panel.canChooseFiles = false
+      panel.canChooseDirectories = true
+      panel.directoryURL = folder
+      panel.prompt = "Allow reviewed moves"
+      panel.message =
+        "Saved access is read-only. Choose " + folder.path + " to move the reviewed files to Trash."
+      guard panel.runModal() == .OK, let url = panel.url, url.path == folder.path,
+        reviewed == plan.items.map(\.id)
+      else {
+        for grant in grants { grant.stopAccessingSecurityScopedResource() }
+        plan.checked = false
+        return
+      }
+      if url.startAccessingSecurityScopedResource() { grants.append(url) }
+    }
+    runReviewed(grants: grants) { item, home, paths in
+      await Task.detached(priority: .userInitiated) {
+        MoveRecord.execute(item, home: home, paths: paths)
+      }.value
+    }
+  }
+
+  func runReviewed(
+    grants: [URL] = [], move: @escaping @MainActor (PlannedItem, String?, [String]) async -> Outcome
+  ) {
+    var submitted = false
+    defer { if !submitted { for url in grants { url.stopAccessingSecurityScopedResource() } } }
+
     guard plan.reviewing, plan.checked, canPlan, !cleanup.running,
       !plan.items.isEmpty, plan.invalid.isEmpty, snapshot?.paths == scanPaths
     else { return }
@@ -72,16 +120,16 @@ extension Store {
     }
     cleanup = Cleanup(records: items.map { MoveRecord(item: $0) }, running: true, showing: true)
     plan.clear()
+    submitted = true
     beginMutation()
     Task {
       for (i, item) in items.enumerated() {
         if cleanup.stopping || paths != scanPaths { break }
-        let result = await Task.detached(priority: .userInitiated) {
-          MoveRecord.execute(item, home: home, paths: paths)
-        }.value
+        let result = await move(item, home, paths)
         cleanup.records[i].result = result
         await Task.yield()
       }
+      for url in grants { url.stopAccessingSecurityScopedResource() }
       cleanup.available = capacityNow?.free
       cleanup.measured = Date()
       cleanup.running = false
@@ -111,7 +159,7 @@ struct Receipt: View {
     let run = store.cleanup
     VStack(alignment: .leading, spacing: 12) {
       Text(run.running ? "Moving to Trash" : "Cleanup receipt").font(.title.bold())
-      Text("\(run.moved.count) of \(run.records.count) moved · \(size(run.bytes)) moved").bold()
+      Text("\(run.moved.count) of \(run.records.count) moved to Trash · \(size(run.bytes))").bold()
       if let time = run.measured {
         Text(
           (run.available.map { size($0) + " available" } ?? "Available space unknown") + " · "
@@ -161,5 +209,12 @@ struct Receipt: View {
         }
       }
     }.padding(22).frame(width: 610, height: 450).interactiveDismissDisabled(run.running)
+  }
+}
+
+struct CleanupSheet: View {
+  @ObservedObject var store: Store
+  var body: some View {
+    if store.cleanup.showing { Receipt(store: store) } else { PlanReview(store: store) }
   }
 }

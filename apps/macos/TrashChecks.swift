@@ -76,6 +76,34 @@ import AppKit
     precondition(row(first.name).bytes == first.bytes)
     let restored = try Data(contentsOf: first.url)
     precondition(expected == restored)
+    guard let cache = store.suggestions.first else { exit(1) }
+    store.chooseItem(cache, true)
+    store.chooseItem(row(first.name), true)
+    store.reviewPlan()
+    store.plan.validate()
+    store.runReviewed { item, home, paths in
+      let result = MoveRecord.execute(item, home: home, paths: paths)
+      store.cleanup.stopping = true
+      return result
+    }
+    try await settle()
+    guard case .moved(let cacheURL?) = store.cleanup.records.first?.result,
+      store.cleanup.records.last?.result == .pending
+    else { exit(1) }
+    try fm.moveItem(at: cacheURL, to: cache.url)
+    store.scan()
+    try await settle()
+    store.retryFailures()
+    precondition(store.plan.items.map(\.id) == [first.key] && !store.plan.checked)
+    store.plan.validate()
+    store.confirmMove()
+    let downloads = home.appendingPathComponent("Downloads")
+    let relocated = home.appendingPathComponent("Relocated")
+    try fm.moveItem(at: downloads, to: relocated)
+    try await settle()
+    precondition(store.cleanup.records.map(\.result) == [.skipped])
+    try fm.moveItem(at: relocated, to: downloads)
+    print("Cache recovery, Stop, retry scope and parent rename passed")
     print("Reviewed move, duplicate confirmation, substituted link, refresh and recovery passed")
   }
 }
