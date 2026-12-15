@@ -29,6 +29,11 @@ import AppKit
       log("startup grant rejected")
       exit(1)
     }
+    let isolated = Worker().scan(extras.map(\.path))
+    log(
+      "explicit files=\(isolated?.files ?? 0) models=\(isolated?.categories["AI models"]?.bytes ?? 0)"
+    )
+    guard isolated?.categories["AI models"]?.bytes == 196608 else { exit(1) }
     let check = Worker().scan([path + "/sample.gguf", path + "/denied"])
     log("control files=\(check?.files ?? 0) skipped=\(check?.skipped ?? 0)")
     guard check?.bytes == 65537, check?.skipped == 1, check?.complete == false else { exit(1) }
@@ -94,9 +99,11 @@ import AppKit
       log(
         "volume_count=\(r.volumes) sampled_issues=\(r.issues.count) protected=\(r.issues.filter { $0.contains("Permission denied") || $0.contains("Operation not permitted") }.count)"
       )
+      log("users_skipped=\(r.usersSkipped) recovery_hint=\(store.message.contains("Add folders"))")
+      guard !r.usersSkipped || store.message.contains("Add folders") else { exit(1) }
       guard !r.complete, !r.cancelled, !store.stale, r.skipped > 0, r.issues.count <= 100,
         r.files > 100000, r.volumes == 1, r.capacity != nil,
-        (r.categories["AI models"]?.bytes ?? 0) >= 196608,
+        (r.categories["AI models"]?.bytes ?? 0) == 196608,
         r.categories.values.reduce(0, { $0 + $1.bytes }) == r.bytes
       else { exit(1) }
       log("PASS")

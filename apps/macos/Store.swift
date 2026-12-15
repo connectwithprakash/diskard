@@ -3,6 +3,7 @@ import SwiftUI
 struct GroupSize: Decodable { let files, bytes: UInt64 }
 struct Report: Decodable {
   let files, bytes, links: UInt64
+  let usersSkipped: Bool
   var skipped, volumes: Int
   let categories: [String: GroupSize]
   var issues: [String]
@@ -235,7 +236,10 @@ struct Location: Identifiable {
     }
     stale = false
     snapshot = Snapshot(report: report, date: Date(), paths: paths)
-    if !report.complete {
+    if report.usersSkipped {
+      message =
+        "Partial scan. Diskard couldn’t list Users. Use Add folders for specific folders, then rescan. Skipped sizes are unknown."
+    } else if !report.complete {
       message =
         "Partial scan. Size is unknown for \(report.skipped) skipped \(report.skipped == 1 ? "location" : "locations")."
     }

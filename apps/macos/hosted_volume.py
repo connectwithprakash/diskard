@@ -11,7 +11,9 @@ fixture = Path("/private/tmp/diskard-volume-check")
 fixture.mkdir()
 marker = fixture / "sample.gguf"
 marker.write_bytes(b"x" * 65537)
-home_marker = Path.home() / "diskard-volume-home.gguf"
+home_fixture = Path.home() / "diskard-volume-home"
+home_fixture.mkdir()
+home_marker = home_fixture / "sample.gguf"
 with home_marker.open("xb") as handle:
     handle.write(b"h" * 131071)
 for label, directory in [("users", "/Users"), ("private", "/private"), ("tmp", "/private/tmp"), ("home", Path.home())]:
@@ -23,12 +25,12 @@ hidden.chmod(0)
 log = fixture / "metrics"
 try:
     subprocess.run(["open", "-n", "-g", "-W", "--stdout", log, "--stderr",
-                    fixture / "stderr", "-a", sys.argv[1], "/", Path.home(), fixture], check=True, timeout=1200)
+                    fixture / "stderr", "-a", sys.argv[1], "/", home_fixture, fixture], check=True, timeout=1200)
 finally:
     hidden.chmod(0o700)
     lines = [line for line in log.read_text().splitlines() if line.startswith("METRIC ")] if log.exists() else []
     print(*lines, sep="\n", flush=True)
 if not lines or lines[-1] != "METRIC PASS":
     sys.exit("No validated result from sandbox")
-if marker.stat().st_size != 65537 or (hidden / "hidden.txt").read_text() != "hidden":
+if home_marker.stat().st_size != 131071 or marker.stat().st_size != 65537 or (hidden / "hidden.txt").read_text() != "hidden":
     sys.exit("Fixture changed")

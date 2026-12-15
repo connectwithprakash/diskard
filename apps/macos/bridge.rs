@@ -29,6 +29,7 @@ pub unsafe extern "C" fn diskard_scan(
           "links":r.links_excluded,"issues":issues,"skipped":r.skipped.len(),
           "cancelled":r.cancelled,"complete":r.complete(),
           "capacity":volume.map(|v|v.total_bytes),"available":volume.map(|v|v.available_bytes),
+          "usersSkipped":r.skipped.iter().any(|(p, _)| p == std::path::Path::new("/Users")),
           "volumes":r.volumes.len()
         });
         CString::new(report.to_string()).ok().map(CString::into_raw)
