@@ -12,6 +12,11 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: bd5a165fe598accbbf572df389ff2acb6fe87cad
+          path: baseline
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
       - name: Verify signed app and exercise startup volume
         env:
@@ -19,4 +24,8 @@ jobs:
         run: |
           sw_vers
           apps/macos/build.sh --preview
-          apps/macos/build.sh --hosted-volume
+          # Use the same compiler options and launch driver for both revisions.
+          cp apps/macos/build.sh baseline/apps/macos/build.sh
+          baseline/apps/macos/build.sh --prepare-volume
+          apps/macos/build.sh --prepare-volume
+          python3 apps/macos/hosted_volume.py "$PWD/target/mac/HostedVolume.app" "$PWD/baseline/target/mac/HostedVolume.app"

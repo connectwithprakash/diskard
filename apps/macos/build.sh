@@ -48,7 +48,7 @@ if [[ "${1:-}" == --volume-probe ]]; then
  codesign --force --sign - --entitlements "$src/sandbox.plist" "$check"
  echo "Temporary fixture: $tmp"
 fi
-if [[ "${1:-}" == --hosted-volume ]]; then
+if [[ "${1:-}" == --hosted-volume || "${1:-}" == --prepare-volume ]]; then
  [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted && "${RUNNER_OS:-}" == macOS ]] || exit 2
  check="$out/HostedVolume.app"
  mkdir -p "$check/Contents/MacOS"
@@ -56,7 +56,7 @@ if [[ "${1:-}" == --hosted-volume ]]; then
  compile "$src/HostedVolume.swift" -o "$check/Contents/MacOS/HostedVolume"
  codesign --force --sign - --entitlements "$src/sandbox.plist" "$check"
  codesign --verify --strict "$check"
- python3 "$src/hosted_volume.py" "$check"
+ if [[ "$1" == --hosted-volume ]]; then python3 "$src/hosted_volume.py" "$check"; fi
 fi
 if [[ "${1:-}" == --preview ]]; then
  binary="$app/Contents/MacOS/Diskard"

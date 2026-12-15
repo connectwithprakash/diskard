@@ -21,16 +21,40 @@ for label, directory in [("users", "/Users"), ("private", "/private"), ("tmp", "
 hidden = fixture / "denied"
 hidden.mkdir()
 (hidden / "hidden.txt").write_text("hidden")
-hidden.chmod(0)
-log = fixture / "metrics"
-try:
-    subprocess.run(["open", "-n", "-g", "-W", "--stdout", log, "--stderr",
-                    fixture / "stderr", "-a", sys.argv[1], "/", home_fixture, fixture], check=True, timeout=1200)
-finally:
-    hidden.chmod(0o700)
-    lines = [line for line in log.read_text().splitlines() if line.startswith("METRIC ")] if log.exists() else []
-    print(*lines, sep="\n", flush=True)
-if not lines or lines[-1] != "METRIC PASS":
-    sys.exit("No validated result from sandbox")
-if home_marker.stat().st_size != 131071 or marker.stat().st_size != 65537 or (hidden / "hidden.txt").read_text() != "hidden":
-    sys.exit("Fixture changed")
+for directory in (fixture, home_fixture):
+    bundle = directory / "Duplicate.app" / "Contents"
+    bundle.mkdir(parents=True)
+    (bundle / "test").write_bytes(b"abc")
+for i in range(125):
+    directory = fixture / str(i)
+    directory.mkdir()
+    (directory / "sample.xyz").write_bytes(b"x" * (i+1))
+
+
+def measure(version, app):
+    print("METRIC version", version, flush=True)
+    log = fixture / "metrics"
+    log.write_text("")
+    hidden.chmod(0)
+    try:
+        subprocess.run(
+            ["open", "-n", "-g", "-W", "--stdout", log, "--stderr", fixture / "stderr",
+             "-a", app, "/", home_fixture, fixture], check=True, timeout=1200)
+    finally:
+        hidden.chmod(0o700)
+        lines = [s for s in log.read_text().splitlines() if s.startswith("METRIC ")]
+        print(*lines, sep="\n", flush=True)
+    if not lines or lines[-1] != "METRIC PASS":
+        sys.exit("No validated result from sandbox")
+    if (home_marker.stat().st_size != 131071 or marker.stat().st_size != 65537
+            or (hidden / "hidden.txt").read_text() != "hidden"):
+        sys.exit("Fixture changed")
+
+
+candidate = ("0.4.1", sys.argv[1])
+if len(sys.argv) == 3:
+    baseline = ("0.4.0", sys.argv[2])
+    for run in (baseline, candidate, candidate, baseline):
+        measure(*run)
+else:
+    measure(*candidate)

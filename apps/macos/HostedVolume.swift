@@ -34,6 +34,13 @@ import AppKit
       "explicit files=\(isolated?.files ?? 0) models=\(isolated?.categories["AI models"]?.bytes ?? 0)"
     )
     guard isolated?.categories["AI models"]?.bytes == 196608 else { exit(1) }
+    guard let bundles = isolated?.breakdown["Applications"], bundles.count == 2,
+      bundles.allSatisfy({ $0.path.hasSuffix("/Duplicate.app") && $0.size.bytes == 3 }),
+      bundles[0].path != bundles[1].path, isolated?.breakdown["Other"]?.count == 100
+    else {
+      log("duplicate or capped grouping failed")
+      exit(1)
+    }
     let check = Worker().scan([path + "/sample.gguf", path + "/denied"])
     log("control files=\(check?.files ?? 0) skipped=\(check?.skipped ?? 0)")
     guard check?.bytes == 65537, check?.skipped == 1, check?.complete == false else { exit(1) }
@@ -101,6 +108,32 @@ import AppKit
       )
       log("users_skipped=\(r.usersSkipped) recovery_hint=\(store.message.contains("Add folders"))")
       guard !r.usersSkipped || store.message.contains("Add folders") else { exit(1) }
+      guard r.reasons.values.reduce(0, +) == r.skipped,
+        r.categories.values.reduce(UInt64(0), { $0 + $1.files }) == r.files,
+        r.breakdown["AI models"]?.map({ $0.size.bytes }) == [131071, 65537]
+      else {
+        log("coverage mismatch")
+        exit(1)
+      }
+      var capped = 0
+      for (name, total) in r.categories {
+        guard let rows = r.breakdown[name], !rows.isEmpty, rows.count <= 100,
+          rows.map({ $0.size.bytes }) == rows.map({ $0.size.bytes }).sorted(by: >)
+        else {
+          log("ranking mismatch")
+          exit(1)
+        }
+        let files = rows.reduce(UInt64(0)) { $0 + $1.size.files }
+        let bytes = rows.reduce(UInt64(0)) { $0 + $1.size.bytes }
+        guard files <= total.files, bytes <= total.bytes,
+          rows.count == 100 || (files == total.files && bytes == total.bytes)
+        else {
+          log("breakdown mismatch")
+          exit(1)
+        }
+        if files < total.files { capped += 1 }
+      }
+      log("categories=\(r.categories.count) capped=\(capped) reasons=\(r.reasons.count)")
       guard !r.complete, !r.cancelled, !store.stale, r.skipped > 0, r.issues.count <= 100,
         r.files > 100000, r.volumes == 1, r.capacity != nil,
         (r.categories["AI models"]?.bytes ?? 0) == 196608,

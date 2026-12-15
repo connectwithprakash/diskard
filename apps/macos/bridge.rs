@@ -25,10 +25,26 @@ pub unsafe extern "C" fn diskard_scan(
             .collect();
         let mut breakdown = serde_json::Map::new();
         for (name, groups) in &r.groups {
+            // Reconcile every contributor before trimming the UI response.
+            let total = r.categories.get(name)?;
+            if groups.values().map(|g| g.bytes).sum::<u64>() != total.bytes
+                || groups.values().map(|g| g.files).sum::<u64>() != total.files
+            {
+                return None;
+            }
             let mut ranked: Vec<_> = groups.iter().collect();
-            ranked.sort_unstable_by(|(p,a),(q,b)| b.bytes.cmp(&a.bytes).then(p.cmp(q)));
-            let rows: Vec<_> = ranked.into_iter().take(100).map(|(p,g)|
-                json!({"path":p.to_string_lossy(),"size":g})).collect();
+            let compare = |a: &(&PathBuf, &inventory::CategorySize),
+                           b: &(&PathBuf, &inventory::CategorySize)| {
+                b.1.bytes.cmp(&a.1.bytes).then_with(|| a.0.cmp(b.0))
+            };
+            if ranked.len() > 100 {
+                ranked.select_nth_unstable_by(100, compare);
+                ranked.truncate(100);
+            }
+            ranked.sort_unstable_by(compare);
+            let rows: Vec<_> = ranked.into_iter()
+                .map(|(p, g)| json!({"path":p.to_string_lossy(),"size":g}))
+                .collect();
             breakdown.insert(name.to_string(), json!(rows));
         }
         let mut reasons = std::collections::BTreeMap::new();
