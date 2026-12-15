@@ -54,7 +54,7 @@ def measure(version, app):
 candidate = ("compact-index", sys.argv[1])
 if len(sys.argv) == 3:
     baseline = ("0.5.0", sys.argv[2])
-    for run in (baseline, candidate):
+    for run in (candidate, baseline):
         measure(*run)
 else:
     measure(*candidate)
