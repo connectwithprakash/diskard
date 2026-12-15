@@ -30,7 +30,7 @@ struct MoveRecord: Identifiable {
     let fm = FileManager.default
     guard paths.contains(where: { $0 == "/" || row.path.hasPrefix($0 + "/") }),
       Planning.allowed(row, home: home, cache: item.cache),
-      (try? row.url.resourceValues(forKeys: [.isUbiquitousItemKey]).isUbiquitousItem) == false,
+      !fm.isUbiquitousItem(at: row.url),
       let reference = (row.url as NSURL).fileReferenceURL(),
       (reference as NSURL).filePathURL?.path == row.path,
       Planning.allowed(row, home: home, cache: item.cache)
