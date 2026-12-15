@@ -1,0 +1,17 @@
+name: Isolated Mac Trash verification
+on:
+  push:
+    branches: [validation/mac-trash-v07]
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Check grants and recovery
+        run: bash probes/macos/run.sh

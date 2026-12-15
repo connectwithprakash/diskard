@@ -145,3 +145,7 @@ For D01 at the minimum window size, use a readable cache title, show each size o
 ### v0.6.0 release checks
 
 Compare refresh against v0.5.1 in both orders on identical hosted Mac image types. Measure suggestion matching without filesystem traversal and separately compare warm scans of identical synthetic npm content with matching enabled and disabled. Check top 100 ordering, both old and new index totals and that candidate checks do not change file contents.
+
+### E01 through E07 native acceptance fixture
+
+Use disposable signed sandbox grants on a hosted Mac. Confirm two named files once, deny or replace one, and verify the sibling and substitute survive. Stop between moves, relaunch without replay, restore the moved bytes at the original path and check collision refusal. Compare refreshed results with the receipt, including unavailable capacity and failed refresh.
