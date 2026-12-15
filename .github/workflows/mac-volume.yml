@@ -1,7 +1,7 @@
 name: Isolated Mac volume validation
 on:
   push:
-    branches: [validation/mac-volume-v05]
+    branches: [validation/mac-memory-v05]
 permissions:
   contents: read
 jobs:
@@ -14,7 +14,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v6
         with:
-          ref: 602f9ceab5e3a5bfe7868053bc3e5739db89bfac
+          ref: e60b877be19247fe1c8ef15421790383b4961873
           path: baseline
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
@@ -26,7 +26,6 @@ jobs:
           apps/macos/build.sh --preview
           # Use the same compiler options and launch driver for both revisions.
           cp apps/macos/build.sh baseline/apps/macos/build.sh
-          touch baseline/apps/macos/Explorer.swift
           baseline/apps/macos/build.sh --prepare-volume
           apps/macos/build.sh --prepare-volume
           python3 apps/macos/hosted_volume.py "$PWD/target/mac/HostedVolume.app" "$PWD/baseline/target/mac/HostedVolume.app"

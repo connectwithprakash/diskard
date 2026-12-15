@@ -51,9 +51,9 @@ def measure(version, app):
         sys.exit("Fixture changed")
 
 
-candidate = ("0.5.0", sys.argv[1])
+candidate = ("compact-index", sys.argv[1])
 if len(sys.argv) == 3:
-    baseline = ("0.4.1", sys.argv[2])
+    baseline = ("0.5.0", sys.argv[2])
     for run in (baseline, candidate):
         measure(*run)
 else:

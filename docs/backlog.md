@@ -127,3 +127,7 @@ Run C01 to C08 against two sibling folders containing same-name documents, a nes
 C08 must also retain page two and the visible row after leaving an active search field. Repeat with the sidebar focused. Dismissing Quick Look must retain the inspector actions.
 
 For C06, reject dataless directories before enumeration and dataless path components before resolving preview metadata. Exercise legacy .icloud stubs, offline and unknown download status, nonlocal volumes and nonreadable files. Check that an already local document stays eligible.
+
+### v0.5 memory regression
+
+Keep C01 through C08 working with a compact in-memory index. On the same isolated Mac compare v0.5.0 with a candidate, retaining the previous index through refresh and checking both generations. Require lower first-scan and refresh peaks, unchanged marker and category accounting, stable identity checks, paging and cancellation. Do not persist file paths or discard the old view to lower the peak.

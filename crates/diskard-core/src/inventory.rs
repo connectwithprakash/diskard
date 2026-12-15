@@ -180,8 +180,9 @@ pub fn scan_with_files(
         allocated_bytes: Some(0),
         ..Inventory::default()
     };
-    let mut seen = HashSet::new();
-    let mut devices = HashSet::new();
+    // Entries below a directory stay on the same device. Store that device
+    // once instead of repeating it in every file identity.
+    let mut devices: HashMap<u64, HashSet<u64>> = HashMap::new();
     let mut pending = Vec::new();
 
     for root in roots {
@@ -205,10 +206,11 @@ pub fn scan_with_files(
                     .push((path, "directory changed during scan".into()));
                 continue;
             }
-            if !seen.insert((dev, metadata.ino())) {
+            let seen = devices.entry(dev).or_default();
+            if !seen.insert(metadata.ino()) {
                 continue;
             }
-            if devices.insert(dev) {
+            if seen.len() == 1 {
                 match fs2::statvfs(&path) {
                     Ok(stats) => result.volumes.push(Volume {
                         root: path.clone(),
@@ -251,7 +253,7 @@ pub fn scan_with_files(
                         .skipped
                         .push((entry.path(), "nested volume requires its own root".into())),
                     Ok(m) if m.is_dir() => pending.push((entry.path(), Some((dev, m.ino())))),
-                    Ok(m) if m.is_file() && seen.insert((dev, m.ino())) => {
+                    Ok(m) if m.is_file() && seen.insert(m.ino()) => {
                         result.add_file(&entry.path(), &m, &mut record);
                     }
                     _ => {}

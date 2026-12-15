@@ -21,6 +21,7 @@ pub unsafe extern "C" fn diskard_scan(
             serde_json::from_slice(unsafe { CStr::from_ptr(paths) }.to_bytes()).ok()?;
         let mut index=Index::default();
         let r=inventory::scan_with_files(&roots, |s|progress(context,s.visited), |key,root,path,m|index.record(key,root,path,m));
+        index.finish();
         let issues: Vec<_> = r
             .skipped
             .iter()

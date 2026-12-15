@@ -4,8 +4,10 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{
     collections::{HashMap, HashSet},
-    ffi::OsString,
+    ffi::OsStr,
     fs::Metadata,
+    ops::Range,
+    os::unix::ffi::OsStrExt,
     os::unix::fs::MetadataExt,
     path::{Path, PathBuf},
     sync::Arc,
@@ -16,6 +18,9 @@ pub struct Index(HashMap<&'static str, Tree>);
 
 #[derive(Default)]
 struct Tree {
+    // Raw OS bytes, including names that cannot be represented as UTF-8.
+    names: Vec<u8>,
+    active: Option<usize>,
     dirs: Vec<Directory>,
     lookup: HashMap<Arc<Path>, usize>,
     roots: Vec<usize>,
@@ -29,7 +34,7 @@ struct Directory {
 }
 
 struct File {
-    name: OsString,
+    name: Range<usize>,
     bytes: u64,
     modified: Option<i64>,
     nanos: i64,
@@ -69,6 +74,21 @@ impl Total {
 }
 
 impl Tree {
+    fn name(&self, file: &File) -> &OsStr {
+        OsStr::from_bytes(&self.names[file.name.clone()])
+    }
+
+    // The scanner enumerates one directory at a time. Trim spare slots as
+    // we leave it, rather than retaining capacity until the end of a scan.
+    fn switch_to(&mut self, next: Option<usize>) {
+        if self.active != next {
+            if let Some(i) = self.active {
+                self.dirs[i].files.shrink_to_fit();
+            }
+            self.active = next;
+        }
+    }
+
     fn directory(&mut self, path: &Path, root: &Path) -> usize {
         if let Some(&i) = self.lookup.get(path) {
             return i;
@@ -117,14 +137,26 @@ impl Index {
                 parent
             },
         );
+        tree.switch_to(Some(i));
+        let start = tree.names.len();
+        tree.names.extend_from_slice(name.as_bytes());
         tree.dirs[i].files.push(File {
-            name: name.into(),
+            name: start..tree.names.len(),
             bytes: m.len(),
             modified: m.modified().ok().map(|_| m.mtime()),
             nanos: m.mtime_nsec(),
             device: m.dev(),
             inode: m.ino(),
         });
+    }
+
+    pub fn finish(&mut self) {
+        for tree in self.0.values_mut() {
+            tree.switch_to(None);
+            tree.lookup = HashMap::new();
+            tree.names.shrink_to_fit();
+            tree.dirs.shrink_to_fit();
+        }
     }
 
     pub fn query(&self, mut q: Query) -> Option<Value> {
@@ -136,20 +168,16 @@ impl Index {
 }
 
 impl Query {
-    fn matches(&self, f: &File, parent_match: bool) -> bool {
+    fn matches(&self, f: &File, name: &OsStr, parent_match: bool) -> bool {
         f.bytes >= self.minimum
             && self
                 .before
                 .is_none_or(|limit| f.modified.is_some_and(|t| t <= limit))
             && (self.extension.is_empty()
-                || Path::new(&f.name)
+                || Path::new(name)
                     .extension()
                     .is_some_and(|e| e.to_string_lossy().to_lowercase() == self.extension))
-            && (parent_match
-                || f.name
-                    .to_string_lossy()
-                    .to_lowercase()
-                    .contains(&self.search))
+            && (parent_match || name.to_string_lossy().to_lowercase().contains(&self.search))
     }
 }
 
@@ -169,7 +197,7 @@ impl Tree {
             parents[i] =
                 q.search.is_empty() || d.path.to_string_lossy().to_lowercase().contains(&q.search);
             for f in &d.files {
-                if q.matches(f, parents[i]) {
+                if q.matches(f, self.name(f), parents[i]) {
                     totals[i].add(Total {
                         files: 1,
                         bytes: f.bytes,
@@ -202,9 +230,19 @@ impl Tree {
         };
         let path = |e: Entry<'_>| match e {
             Entry::Folder(i) => self.dirs[i].path.to_path_buf(),
-            Entry::Leaf(i, f) => self.dirs[i].path.join(&f.name),
+            Entry::Leaf(i, f) => self.dirs[i].path.join(self.name(f)),
         };
-        let mut visible = Vec::new();
+        // Only retain the requested page (or closest visible ancestor's page)
+        // and the page under construction, even when a search expands every row.
+        let mut current = Vec::with_capacity(PAGE);
+        let mut saved = Vec::with_capacity(PAGE);
+        let mut count = 0usize;
+        let mut target = q.page;
+        let mut focus: Option<PathBuf> = None;
+        let name = |entry| match entry {
+            Entry::Folder(i) => self.dirs[i].path.file_name(),
+            Entry::Leaf(_, f) => Some(self.name(f)),
+        };
         let mut pending = vec![(None, 0usize)];
         // Build sibling lists only for expanded directories. Keep references until paging.
         while let Some((item, depth)) = pending.pop() {
@@ -212,7 +250,35 @@ impl Tree {
             let children = match item {
                 None => &self.roots,
                 Some(e) => {
-                    visible.push((e, depth));
+                    let number = count / PAGE;
+                    if current.len() == PAGE {
+                        if target == number - 1 {
+                            std::mem::swap(&mut saved, &mut current);
+                        }
+                        current.clear();
+                    }
+                    if let Some(wanted) = q.focus.as_deref() {
+                        let candidate = match e {
+                            Entry::Folder(i) => Some(self.dirs[i].path.as_ref()),
+                            Entry::Leaf(i, f)
+                                if wanted.file_name() == Some(self.name(f))
+                                    && wanted.parent() == Some(self.dirs[i].path.as_ref()) =>
+                            {
+                                Some(wanted)
+                            }
+                            _ => None,
+                        };
+                        if let Some(p) = candidate {
+                            if wanted.starts_with(p)
+                                && focus.as_ref().is_none_or(|old| p.starts_with(old))
+                            {
+                                focus = Some(p.to_owned());
+                                target = number;
+                            }
+                        }
+                    }
+                    current.push((e, depth));
+                    count += 1;
                     let Entry::Folder(i) = e else { continue };
                     if !open(i) {
                         continue;
@@ -221,7 +287,7 @@ impl Tree {
                     entries.extend(
                         d.files
                             .iter()
-                            .filter(|f| q.matches(f, parents[i]))
+                            .filter(|f| q.matches(f, self.name(f), parents[i]))
                             .map(|f| Entry::Leaf(i, f)),
                     );
                     &d.children
@@ -237,28 +303,25 @@ impl Tree {
             entries.sort_unstable_by(|&a, &b| {
                 let (x, y) = (info(a), info(b));
                 let order = match q.sort.as_str() {
-                    "Name" => path(a).file_name().cmp(&path(b).file_name()),
+                    "Name" => name(a).cmp(&name(b)),
                     "Modified" => x.modified.cmp(&y.modified),
                     _ => x.bytes.cmp(&y.bytes),
                 };
-                (if q.ascending { order } else { order.reverse() })
-                    .then_with(|| path(a).cmp(&path(b)))
+                (if q.ascending { order } else { order.reverse() }).then_with(|| {
+                    if item.is_some() {
+                        name(a).cmp(&name(b))
+                    } else {
+                        path(a).cmp(&path(b))
+                    }
+                })
             });
             let next = depth + usize::from(item.is_some());
             pending.extend(entries.into_iter().rev().map(|e| (Some(e), next)));
         }
-        let mut page = q.page.min(visible.len().saturating_sub(1) / PAGE);
-        let mut focus = None;
-        if let Some(wanted) = &q.focus {
-            for ancestor in wanted.ancestors() {
-                if let Some(at) = visible.iter().position(|&(e, _)| path(e) == ancestor) {
-                    page = at / PAGE;
-                    focus = Some(ancestor.to_string_lossy());
-                    break;
-                }
-            }
-        }
-        let rows:Vec<_>=visible.iter().skip(page*PAGE).take(PAGE).map(|&(e,depth)|{
+        let last = count.saturating_sub(1) / PAGE;
+        let page = target.min(last);
+        let visible = if page == last { current } else { saved };
+        let rows:Vec<_>=visible.iter().map(|&(e,depth)|{
             let t=info(e);
             let p=path(e);
             let (is_open,identity)=match e{
@@ -268,7 +331,7 @@ impl Tree {
             json!({"path":p.to_string_lossy(),"depth":depth,"folder":matches!(e,Entry::Folder(_)),"expanded":is_open,
                 "bytes":t.bytes,"files":t.files,"modified":t.modified,"identity":identity})
         }).collect();
-        json!({"files":matched.files,"bytes":matched.bytes,"total":visible.len(),"page":page,"focus":focus,"rows":rows})
+        json!({"files":matched.files,"bytes":matched.bytes,"total":count,"page":page,"focus":focus.as_ref().map(|p|p.to_string_lossy()),"rows":rows})
     }
 }
 
@@ -283,6 +346,7 @@ mod tests {
             let path = format!("/root/page-{n}.txt");
             index.record("Documents", Path::new("/root"), Path::new(&path), &m);
         }
+        index.finish();
         let query = || Query {
             category: "Documents".into(),
             search: "page".into(),
@@ -301,6 +365,16 @@ mod tests {
         assert_eq!(second["page"], 1);
         assert_eq!(second["rows"][0]["path"], "/root/page-199.txt");
         assert_eq!(second["rows"][31]["path"], second["focus"]);
+        let ancestor = index
+            .query(Query {
+                page: 1,
+                focus: Some("/root/lost.txt".into()),
+                ..query()
+            })
+            .unwrap();
+        assert_eq!(ancestor["focus"], "/root");
+        assert_eq!(ancestor["page"], 0);
+        assert_eq!(ancestor["rows"], first["rows"]);
         let narrowed = index
             .query(Query {
                 page: 1,
@@ -333,6 +407,7 @@ mod tests {
             let path = format!("/root/f{}/file{}.txt", i / 25, i);
             index.record("Documents", Path::new("/root"), Path::new(&path), &m);
         }
+        index.finish();
         let start = std::time::Instant::now();
         let page = index
             .query(Query {
