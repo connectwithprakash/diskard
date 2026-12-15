@@ -152,7 +152,7 @@ struct Content: View {
                 .callout)
             }
             if let name = store.selected, let index = store.index {
-              ExplorerView(model: store.session(for: name), index: index).id(name)
+              ExplorerView(store: store, model: store.session(for: name), index: index).id(name)
             } else {
               ScrollView {
                 if let name = store.selected, let snap = store.snapshot {
@@ -174,6 +174,10 @@ struct Content: View {
                     }
                     Divider()
                     if let snap = store.snapshot {
+                      if store.canPlan {
+                        SuggestionList(
+                          store: store, excluded: false, expanded: $store.plan.expanded)
+                      }
                       Overview(
                         snap: snap, refreshing: store.worker != nil, stale: store.stale,
                         restored: store.restored,
@@ -199,8 +203,19 @@ struct Content: View {
                   }.padding(4).frame(maxWidth: .infinity, alignment: .leading)
                 }
               }.id(store.selected ?? "overview")
+              PlanTray(store: store, visible: store.visibleSuggestions)
             }
           }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .sheet(isPresented: $store.plan.reviewing) { PlanReview(store: store) }
+            .sheet(isPresented: $store.plan.showingExcluded) {
+              VStack {
+                ScrollView {
+                  SuggestionList(store: store, excluded: true, expanded: .constant(true))
+                }
+                Button("Done") { store.plan.showingExcluded = false }.keyboardShortcut(
+                  .cancelAction)
+              }.padding(20).frame(width: 540, height: 340)
+            }
             .sheet(isPresented: $store.reviewing) {
               if let report = store.snapshot?.report {
                 AccessReview(report: report, canAdd: store.worker == nil) {
@@ -501,8 +516,8 @@ struct StorageSettings: View {
   }
 }
 
-private extension View {
-  @ViewBuilder func scanAction() -> some View {
+extension View {
+  @ViewBuilder fileprivate func scanAction() -> some View {
     #if compiler(>=6.2)
       if #available(macOS 26.0, *) {
         buttonStyle(.glassProminent)

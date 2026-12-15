@@ -10,6 +10,7 @@ struct LastSummary: Codable {
   let report: Report
 }
 struct Report: Codable {
+  var suggestions: [ItemRow]?
   var breakdown: [String: [Contribution]]
   var reasons: [String: Int]
   let files, bytes, links: UInt64
@@ -44,8 +45,16 @@ final class Worker: @unchecked Sendable {
     }
     return true
   }
-  func scan(_ paths: [String]) -> Report? {
-    guard let data = try? JSONEncoder().encode(paths) else { return nil }
+  struct Request: Encodable {
+    let roots: [String]
+    let home: String?
+    let uid = getuid()
+    let now = Int64(Date().timeIntervalSince1970)
+  }
+  func scan(_ paths: [String], home: String? = Planning.home) -> Report? {
+    guard let data = try? JSONEncoder().encode(Request(roots: paths, home: home)) else {
+      return nil
+    }
     let input = String(decoding: data, as: UTF8.self)
     var pointer: UnsafeMutableRawPointer?
     return withExtendedLifetime(self) {
@@ -58,7 +67,11 @@ final class Worker: @unchecked Sendable {
       else { return nil }
       index = pointer.map(ScanIndex.init)
       defer { diskard_free(raw) }
-      return try? JSONDecoder().decode(Report.self, from: Data(bytes: raw, count: strlen(raw)))
+      var report = try? JSONDecoder().decode(
+        Report.self, from: Data(bytes: raw, count: strlen(raw)))
+      let verified = report?.suggestions?.filter { Planning.allowed($0, home: home, cache: true) }
+      report?.suggestions = verified
+      return report
     }
   }
 }
@@ -71,6 +84,7 @@ struct Location: Identifiable {
 @MainActor final class Store: ObservableObject {
   @Published var locations: [Location] = []
   @Published var expired: [String] = []
+  @Published var plan: Planning
   private(set) var index: ScanIndex?
   private var sessions: [String: Investigation] = [:]
   func session(for category: String) -> Investigation {
@@ -112,7 +126,8 @@ struct Location: Identifiable {
   private var launched = false
   private let defaults: UserDefaults?
   private var saved: [String: Data] = [:]
-  init(defaults: UserDefaults? = .standard) {
+  init(defaults: UserDefaults? = .standard, home: String? = Planning.home) {
+    plan = Planning(home: home, defaults: defaults)
     self.defaults = defaults
     saved = defaults?.dictionary(forKey: "folders") as? [String: Data] ?? [:]
     for (path, bookmark) in saved.sorted(by: { $0.key < $1.key }) {
@@ -150,6 +165,7 @@ struct Location: Identifiable {
       snap.paths.allSatisfy({ saved[$0] != nil })
     else { return }
     var summary = snap.report
+    summary.suggestions = nil
     summary.breakdown = [:]
     summary.issues = []
     defaults?.set(
@@ -262,6 +278,7 @@ struct Location: Identifiable {
     defaults?.set(saved, forKey: "folders")
   }
   private func invalidate() {
+    plan.clear()
     sessions.values.forEach { $0.cancel() }
     sessions.removeAll()
     index = nil
@@ -275,6 +292,8 @@ struct Location: Identifiable {
   func scan() {
     guard worker == nil, !locations.isEmpty else { return }
     let task = Worker()
+    plan.invalidate()
+    let home = plan.root
     let paths = scanPaths
     reviewing = false
     worker = task
@@ -287,7 +306,7 @@ struct Location: Identifiable {
       }
     }
     DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-      let result = task.scan(paths)
+      let result = task.scan(paths, home: home)
       DispatchQueue.main.async { [weak self] in
         guard let self, self.worker === task else { return }
         self.finish(result, paths: paths, index: task.index)

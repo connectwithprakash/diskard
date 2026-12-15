@@ -21,6 +21,107 @@ import SwiftUI
     try rep.representation(using: .png, properties: [:])!.write(
       to: URL(fileURLWithPath: "target/mac/" + name + ".png"))
   }
+  @MainActor static func planning(_ root: URL) async throws {
+    let fm = FileManager.default
+    let suite = "org.diskard.plan." + UUID().uuidString
+    let prefs = UserDefaults(suiteName: suite)!
+    defer { prefs.removePersistentDomain(forName: suite) }
+    let home = root.appendingPathComponent("TestHome")
+    let cache = home.appendingPathComponent(
+      ".npm/_cacache/content-v2/sha512/aa/bb/" + String(repeating: "c", count: 124))
+    let download = home.appendingPathComponent("Downloads/Example.dmg")
+    let locked = home.appendingPathComponent("Caches/Unknown.dmg")
+    func make(_ url: URL, _ bytes: UInt64) throws {
+      try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+      try Data().write(to: url, options: .atomic)
+      let handle = try FileHandle(forWritingTo: url)
+      try handle.truncate(atOffset: bytes)
+      try handle.close()
+      var times = [
+        timeval(tv_sec: 1_000_000_000, tv_usec: 0), timeval(tv_sec: 1_000_000_000, tv_usec: 0),
+      ]
+      precondition(utimes(url.path, &times) == 0)
+    }
+    try make(cache, 2_000_000_000)
+    try make(download, 2_100_000_000)
+    try make(locked, 1024)
+    let store = Store(defaults: prefs, home: home.path)
+    store.add([home])
+    store.scan()
+    try await wait(store)
+    func find(_ path: URL, _ category: String) -> ItemRow {
+      var query = ItemQuery(category: category)
+      query.search = path.lastPathComponent
+      return store.index!.page(query)!.rows.first { $0.path == path.path }!
+    }
+    precondition(store.suggestions.count == 1 && store.plan.items.isEmpty)
+    let offer = store.suggestions[0]
+    precondition(offer.path == cache.path && store.candidate(find(locked, "Caches")) == nil)
+    store.plan.hide(offer, true)
+    store.scan()
+    try await wait(store)
+    let blob = find(cache, "Other")
+    precondition(store.plan.hidden(blob) && store.candidate(blob) != nil)
+    precondition(Planning(home: home.path, defaults: prefs).hidden(blob))
+    store.plan.hide(blob, false)
+    let dmg = find(download, "Archives & installers")
+    let alias = home.appendingPathComponent("Downloads/Alias.dmg")
+    try fm.linkItem(at: download, to: alias)
+    precondition(store.candidate(dmg) == nil)
+    try fm.removeItem(at: alias)
+    store.chooseItem(dmg, true)
+    store.chooseItem(blob, true)
+    store.chooseItem(store.suggestions[0], true)
+    precondition(store.plan.items.count == 2 && store.plan.bytes == 4_100_000_000)
+    store.selected = "Archives & installers"
+    let session = store.session(for: store.selected!)
+    session.query.search = "Example"
+    session.load(store.index!)
+    while session.busy { try await Task.sleep(nanoseconds: 10_000_000) }
+    session.inspect(dmg)
+    try capture(store, "Plan", width: 940, height: 640)
+    try capture(store, "SmallPlan", width: 760, height: 520)
+    session.query.search = "not-present"
+    session.load(store.index!)
+    while session.busy { try await Task.sleep(nanoseconds: 10_000_000) }
+    precondition(session.result?.files == 0 && store.plan.bytes == 4_100_000_000)
+    store.reviewPlan()
+    store.plan.validate()
+    precondition(store.plan.checked && store.plan.reviewing)
+    store.plan.remove(dmg.key)
+    precondition(store.plan.bytes == 2_000_000_000 && !store.plan.checked)
+    store.plan.reviewing = false
+    precondition(
+      store.plan.contains(blob) && Planning(home: home.path, defaults: prefs).items.isEmpty)
+    store.reviewPlan()
+    store.plan.remove(blob.key)
+    precondition(!store.plan.reviewing && store.plan.items.isEmpty)
+    for row in [dmg, blob] { precondition(row.access() == .local) }
+    store.chooseItem(dmg, true)
+    store.scan()
+    store.stop()
+    try await wait(store)
+    store.reviewPlan()
+    precondition(!store.canPlan && !store.plan.invalid.isEmpty && store.plan.bytes == 0)
+    store.plan.clear()
+    store.scan()
+    try await wait(store)
+    store.chooseItem(dmg, true)
+    try make(download, 2_100_000_000)
+    store.reviewPlan()
+    precondition(store.plan.invalid.contains(dmg.key))
+    store.plan.clear()
+    store.plan.hide(blob, true)
+    try make(cache, 2_000_000_000)
+    store.scan()
+    try await wait(store)
+    precondition(store.suggestions.count == 1 && !store.plan.hidden(store.suggestions[0]))
+    store.chooseItem(store.suggestions[0], true)
+    store.remove(home.path)
+    precondition(store.plan.items.isEmpty && store.suggestions.isEmpty)
+    print(
+      "D01-D07 suggestions, exclusions, 4.1 GB selection, review, stale and revoked scope passed")
+  }
   @MainActor static func main() async throws {
     _ = NSApplication.shared
     let fm = FileManager.default
@@ -30,6 +131,7 @@ import SwiftUI
     let b = root.appendingPathComponent("Samples")
     for url in [a, b] { try fm.createDirectory(at: url, withIntermediateDirectories: true) }
     defer { try? fm.removeItem(at: root) }
+    try await planning(root)
     let key = "org.diskard.tests." + UUID().uuidString
     let defaults = UserDefaults(suiteName: key)!
     defer { defaults.removePersistentDomain(forName: key) }

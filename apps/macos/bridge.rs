@@ -1,6 +1,14 @@
 #![cfg(unix)]
 mod explorer;
-use diskard_core::inventory;
+use diskard_core::{inventory, planning::Suggestions};
+
+#[derive(serde::Deserialize)]
+struct Request {
+    roots: Vec<PathBuf>,
+    home: Option<PathBuf>,
+    uid: u32,
+    now: i64,
+}
 use explorer::Index;
 use serde_json::json;
 use std::ffi::{c_char, c_void, CStr, CString};
@@ -17,11 +25,15 @@ pub unsafe extern "C" fn diskard_scan(
     progress: extern "C" fn(*mut c_void, u64) -> bool,
 ) -> *mut c_char {
     std::panic::catch_unwind(|| {
-        let roots: Vec<PathBuf> =
+        let Request{roots,home,uid,now}: Request =
             serde_json::from_slice(unsafe { CStr::from_ptr(paths) }.to_bytes()).ok()?;
+        let mut candidates=Suggestions::new(home.as_deref(),uid,now);
         let mut index=Index::default();
-        let r=inventory::scan_with_files(&roots, |s|progress(context,s.visited), |key,root,path,m|index.record(key,root,path,m));
+        let r=inventory::scan_with_files(&roots, |s|progress(context,s.visited), |key,root,path,m|{candidates.record(path,m);index.record(key,root,path,m)});
         index.finish();
+        let suggestions:Vec<_>=candidates.entries().map(|(bytes,path,identity,modified)|json!({
+            "bytes":bytes,"path":path,"identity":identity,"modified":modified,"folder":false,"expanded":false,"depth":0,"files":1
+        })).collect();
         let issues: Vec<_> = r
             .skipped
             .iter()
@@ -65,7 +77,7 @@ pub unsafe extern "C" fn diskard_scan(
         }
         let volume = r.volumes.first();
         let report = json!({
-          "breakdown":breakdown,"reasons":reasons,"files":r.files, "bytes":r.logical_bytes, "categories":r.categories,
+          "suggestions":suggestions,"breakdown":breakdown,"reasons":reasons,"files":r.files, "bytes":r.logical_bytes, "categories":r.categories,
           "links":r.links_excluded,"issues":issues,"skipped":r.skipped.len(),
           "cancelled":r.cancelled,"complete":r.complete(),
           "capacity":volume.map(|v|v.total_bytes),"available":volume.map(|v|v.available_bytes),

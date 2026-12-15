@@ -33,7 +33,7 @@ struct ItemPage: Decodable, Sendable {
   let rows: [ItemRow]
 }
 
-struct ItemRow: Decodable, Identifiable, Sendable {
+struct ItemRow: Codable, Identifiable, Sendable {
   let path: String
   let depth: Int
   let folder, expanded: Bool
@@ -215,6 +215,7 @@ private actor Reader {
 }
 
 struct ExplorerView: View {
+  @ObservedObject var store: Store
   @ObservedObject var model: Investigation
   let index: ScanIndex
   @FocusState private var focus: String?
@@ -286,6 +287,13 @@ struct ExplorerView: View {
       }
     } label: {
       HStack {
+        if store.plan.contains(row) {
+          Image(
+            systemName: store.plan.invalid.contains(row.key)
+              ? "exclamationmark.triangle" : "checkmark.circle.fill"
+          )
+          .foregroundStyle(Color.accentColor).accessibilityLabel("In cleanup plan")
+        }
         Image(systemName: row.folder ? (row.expanded ? "chevron.down" : "chevron.right") : "doc")
           .frame(width: 16)
         VStack(alignment: .leading) {
@@ -308,8 +316,21 @@ struct ExplorerView: View {
     if let row = model.inspected {
       Divider()
       Text(row.path).textSelection(.enabled).lineLimit(2).truncationMode(.middle)
+      let item = store.candidate(row)
+      if let item {
+        Text(item.risk).font(.callout).foregroundStyle(.secondary).fixedSize(
+          horizontal: false, vertical: true)
+      } else if model.access == .local {
+        Label(
+          store.lockReason(row), systemImage: "lock"
+        ).font(.caption)
+      }
       HStack {
-        if model.access == .changed {
+        if store.plan.invalid.contains(row.key) {
+          Button("Remove stale item") { store.plan.remove(row.key) }
+        } else if item != nil {
+          SelectionControl(store: store, row: row)
+        } else if model.access == .changed {
           Text("File changed or missing. Rescan to refresh.")
         } else if model.access != .local || !row.previewType {
           Text("Metadata only")
@@ -349,6 +370,7 @@ struct ExplorerView: View {
       }
       if model.busy { ProgressView().controlSize(.small) }
       Spacer(minLength: 0)
+      PlanTray(store: store, visible: Set((model.result?.rows ?? []).map(\.key)))
     }.toolbar {
       ToolbarItemGroup(placement: .primaryAction) {
         Menu("Sort by " + model.query.sort, systemImage: "arrow.up.arrow.down") {

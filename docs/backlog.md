@@ -135,3 +135,7 @@ Keep C01 through C08 working with a compact in-memory index. On the same isolate
 ### v0.5.1 refresh timing
 
 Measure initial scan and refresh independently on paired hosted Macs in both orders. Separate wall time from user and kernel CPU time and record progress intervals without emitting paths. End timing before validation queries. Reconcile both snapshots including the old index retained during refresh and queried after replacement. Keep cancellation checks per entry, logical size accounting, category precedence, cloud and symbolic link guards intact.
+
+### v0.6 native acceptance fixtures
+
+Use a private test home. D01 and D02 recognize only an exact npm SHA-512 cache layout, with recorded modification and access at least 30 days old. These timestamps are evidence, not proof of inactivity. Show at most 100 large candidates and the possible download cost. Verify hide, rescan, restore, and replacement at an excluded path. D03 allows manual inspection of a supported document, archive or installer directly in Downloads. An arbitrary Caches folder, lookalike blob, linked file, missing identity or unsupported path remains locked. D04 through D07 use sparse 2.1 GB and 2 GB fixtures. Select from different surfaces, filter and review, cancel, clear, cancel a scan, swap a file and revoke the scope. The plan is session-only and no control moves files. Recheck the selected entries before reporting a dry run. Track refresh timing on the same hosted Mac as v0.5.1.

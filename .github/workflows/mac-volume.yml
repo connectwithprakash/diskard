@@ -1,7 +1,7 @@
 name: Isolated Mac volume validation
 on:
   push:
-    branches: [validation/mac-refresh-v051]
+    branches: [validation/mac-planning-v06]
 permissions:
   contents: read
 jobs:
@@ -12,8 +12,6 @@ jobs:
         include:
           - order: baseline-first
             image: macos-26
-          - order: candidate-first
-            image: macos-15-intel
     runs-on: ${{ matrix.image }}
     timeout-minutes: 30
     steps:
@@ -22,7 +20,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v6
         with:
-          ref: e60b877be19247fe1c8ef15421790383b4961873
+          ref: c76dba8374d0a762aa8f6c5ea63cdfd9b00ef878
           path: baseline
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
@@ -35,6 +33,7 @@ jobs:
           apps/macos/build.sh --preview
           # Use the same compiler options and launch driver for both revisions.
           cp apps/macos/build.sh baseline/apps/macos/build.sh
+          touch baseline/apps/macos/Planning.swift
           cp apps/macos/HostedVolume.swift baseline/apps/macos/HostedVolume.swift
           baseline/apps/macos/build.sh --prepare-volume
           apps/macos/build.sh --prepare-volume

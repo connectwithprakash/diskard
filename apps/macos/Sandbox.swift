@@ -20,6 +20,10 @@ import AppKit
         print("Unexpected sandbox coverage", mixed as Any)
         exit(1)
       }
+      guard let home = Planning.home, home.hasPrefix("/Users/"),
+        !home.contains("/Library/Containers/")
+      else { exit(1) }
+      print("Resolved account home independently of container")
       print("Denied sibling excluded")
     }
     let store = Store()
