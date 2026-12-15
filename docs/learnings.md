@@ -141,3 +141,9 @@ A hosted runner allocation timeout can occur without a single test step. Check t
 Use sparse fixtures with known logical sizes to test large totals without allocating gigabytes. Recheck linked names, a replacement after the review opens, and the effect of filtering on selection separately. In the sandbox, resolve the account home separately from the container home. Never hardcode fixture paths into the production allowlist.
 
 A 124-character cache filename made a poor heading even after truncation. Show the item type and size once and retain the exact path in details and review. Check actual accessibility focus when a sheet opens. The initial onAppear assignment landed on Remove. Explicit default focus and a deferred focus assignment put Cancel first. A standalone card render can validate wrapping when desktop automation expires. It cannot verify the entire window. See [v0.6 evidence](v0.6.md).
+
+## 2026-12-16 | Separating feature cost from refresh variance
+
+[The v0.6 release comparison](v0.6.md#v060-release-investigation) reproduced the slowdown in one order and reversed it on a second VM. Keep both observations. Run the new feature enabled and disabled on identical files within one process, with warmup and reversed order. Verify that enabling it actually produces the expected ranked entries and preserves every byte. Pair this with full-volume measurements. Do not extrapolate fixture timings to arbitrary drives or attribute kernel CPU changes to a particular syscall without tracing.
+
+After a matrix job allocation failure, retry just that job. Keep the original successful job's log and identifier. Fetch each log directly when the aggregate log request fails on an unallocated job. Check the final workflow conclusion, release tag and public digest independently.
