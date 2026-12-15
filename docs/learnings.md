@@ -79,3 +79,7 @@ Keep UI rendering, state tests and OS permission checks separate. The [sandbox h
 The angle lookup tests passed while real ring clicks left the prior category selected. Compare a different segment, row and shortcut against the same fixture and inspect selected state in the accessibility tree. The explicit tap handler passed this check. Screen reader speech remains a separate check.
 
 A saved grant can expire before Rust receives the roots. Compare requested and active scope when deciding completeness. The [native checks](../apps/macos/Tests.swift) now exercise an expired grant alongside a readable folder and recovery. Use a separate bundle identifier when testing onboarding against a Mac with real grants.
+
+## 2026-12-15 | Proving permission changes
+
+A picker returning the disk root and a successful directory open both looked like proof of access. The [isolated volume probe](../apps/macos/VolumeProbe.swift) could already open four top-level directories before consent, while Rust skipped both synthetic roots. One user approval changed the count to two readable files. Verify the negative control, grant, relaunch, removal and second relaunch on the same signed build. Test a wrong selection as well. Keep the probe's traversal bounded independently of the grant and distinguish permission evidence from scan performance and distribution approval. [Results and limits](v0.4.md#startup-volume-acceptance-scenario).

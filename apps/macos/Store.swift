@@ -82,22 +82,55 @@ struct Location: Identifiable {
     }
     started = !saved.isEmpty
   }
-  func choose(replacing: String? = nil) {
+  var hasStartup: Bool { locations.contains { $0.id == "/" } }
+  var scanPaths: [String] { hasStartup ? ["/"] : locations.map(\.id) }
+  var volumeSummary: String? {
+    guard let info = try? FileManager.default.attributesOfFileSystem(forPath: NSHomeDirectory()),
+      let total = info[.systemSize] as? NSNumber, let free = info[.systemFreeSize] as? NSNumber,
+      total.uint64Value >= free.uint64Value
+    else { return nil }
+    return
+      "\(size(free.uint64Value)) available · \(size(total.uint64Value - free.uint64Value)) used of \(size(total.uint64Value))"
+  }
+
+  @discardableResult
+  func choose(replacing: String? = nil, startup: Bool = false) -> Bool {
+    guard worker == nil else { return false }
+    let volume = startup || replacing == "/"
     let panel = NSOpenPanel()
     panel.canChooseDirectories = true
     panel.canChooseFiles = false
-    panel.allowsMultipleSelection = replacing == nil
+    panel.allowsMultipleSelection = replacing == nil && !volume
+    if volume { panel.directoryURL = URL(fileURLWithPath: "/") }
     panel.prompt = "Allow read access"
     panel.message =
-      "Diskard reads names and sizes in the folders you choose. It cannot delete files."
+      volume
+      ? "Select the startup disk to inspect accessible file names and sizes. Diskard remembers this read-only grant until you remove it. Protected locations may be skipped."
+      : "Diskard reads names and sizes in the folders you choose. It cannot delete files."
     started = true
-    guard panel.runModal() == .OK else { return }
-    if let replacing, panel.urls.first?.path != replacing {
-      message = "Choose the original folder to reconnect it."
-      return
+    guard panel.runModal() == .OK else { return false }
+    return accept(panel.urls, replacing: replacing, startup: volume)
+  }
+  func scanMac() {
+    if choose(startup: true) && hasStartup { scan() }
+  }
+  func accept(_ urls: [URL], replacing: String?, startup: Bool) -> Bool {
+    guard !urls.isEmpty, worker == nil else { return false }
+    if startup && urls.map(\.path) != ["/"] {
+      message = "Select the startup disk itself, or use Add folders for a smaller scan."
+      return false
     }
-    add(panel.urls)
+    if !startup && urls.contains(where: { $0.path == "/" }) {
+      message = "Use Scan my Mac to inspect the startup disk."
+      return false
+    }
+    if let replacing, urls.first?.path != replacing {
+      message = "Choose the original folder to reconnect it."
+      return false
+    }
+    add(urls)
     if let replacing, !expired.contains(replacing) { scan() }
+    return urls.allSatisfy { url in locations.contains { $0.id == url.path } }
   }
   func add(_ urls: [URL]) {
     guard worker == nil else { return }
@@ -144,7 +177,7 @@ struct Location: Identifiable {
   func scan() {
     guard worker == nil, !locations.isEmpty else { return }
     let task = Worker()
-    let paths = locations.map(\.id)
+    let paths = scanPaths
     worker = task
     visited = 0
     message = ""
@@ -189,7 +222,7 @@ struct Location: Identifiable {
         + (report.issues.first ?? "Check folder access.")
       return
     }
-    if !expired.isEmpty {
+    if !hasStartup && !expired.isEmpty {
       report.complete = false
       report.skipped += expired.count
       report.issues = Array(

@@ -26,3 +26,18 @@ if [[ "${1:-}" == --sandbox-test ]]; then
  codesign --force --sign - --entitlements "$src/sandbox.plist" "$check"
  python3 probes/macos/fixture.py "$check"
 fi
+if [[ "${1:-}" == --volume-probe ]]; then
+ check="$out/VolumeProbe.app"
+ mkdir -p "$check/Contents/MacOS"
+ sed 's/org.diskard.Mac/org.diskard.VolumeProbe/;s/>Diskard</>VolumeProbe</g' "$src/Info.plist" > "$check/Contents/Info.plist"
+ tmp=$(mktemp -d /private/tmp/diskard-volume.XXXXXX)
+ mkdir -p "$out/volume-fixture"
+ printf sample > "$out/volume-fixture/sample.txt"
+ printf sample > "$tmp/sample.txt"
+ plutil -insert Fixtures -json '[]' "$check/Contents/Info.plist"
+ plutil -insert Fixtures.0 -string "$out/volume-fixture" "$check/Contents/Info.plist"
+ plutil -insert Fixtures.1 -string "$tmp" "$check/Contents/Info.plist"
+ compile "$src/VolumeProbe.swift" -o "$check/Contents/MacOS/VolumeProbe"
+ codesign --force --sign - --entitlements "$src/sandbox.plist" "$check"
+ echo "Temporary fixture: $tmp"
+fi

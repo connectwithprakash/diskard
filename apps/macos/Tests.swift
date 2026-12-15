@@ -36,6 +36,17 @@ import SwiftUI
     let store = Store(defaults: defaults)
     precondition(!store.started && store.locations.isEmpty)
     try capture(store, "Welcome")
+    precondition(store.volumeSummary != nil)
+    precondition(!store.accept([a], replacing: nil, startup: true))
+    precondition(store.locations.isEmpty && store.worker == nil)
+    precondition(!store.accept([URL(fileURLWithPath: "/")], replacing: nil, startup: false))
+    let scope = Store(defaults: nil)
+    scope.locations = [
+      Location(url: a, scoped: false), Location(url: URL(fileURLWithPath: "/"), scoped: false),
+    ]
+    precondition(scope.hasStartup && scope.scanPaths == ["/"])
+    scope.remove("/")
+    precondition(!scope.hasStartup && scope.scanPaths == [a.path])
     defaults.set([a.path: Data([1, 2])], forKey: "folders")
     let expired = Store(defaults: defaults)
     precondition(expired.expired == [a.path])

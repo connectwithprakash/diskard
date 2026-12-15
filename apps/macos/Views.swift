@@ -68,26 +68,34 @@ struct Content: View {
         VStack(spacing: 20) {
           Image(systemName: "folder.badge.gearshape").font(.system(size: 60)).foregroundStyle(.blue)
           Text("Where’s my space going?").font(.largeTitle.bold())
-          Text("Choose folders to see what takes up space on your Mac.").foregroundStyle(.secondary)
+          if let summary = store.volumeSummary { Text(summary).monospacedDigit() }
           VStack(alignment: .leading, spacing: 14) {
             Label("Names and sizes stay on this Mac.", systemImage: "lock")
             Label("Read-only scan. Stop at any time.", systemImage: "hand.raised")
-            Label("Remove a folder from the scan at any time.", systemImage: "folder")
+            Label("Protected locations may be skipped.", systemImage: "folder")
           }.padding(22).background(.quaternary, in: RoundedRectangle(cornerRadius: 14))
-          Button("Choose folders…") { store.choose() }.buttonStyle(.borderedProminent).controlSize(
-            .large
-          ).keyboardShortcut(.defaultAction)
+          Button("Scan my Mac…") { store.scanMac() }.buttonStyle(.borderedProminent)
+            .controlSize(.large).keyboardShortcut(.defaultAction)
+          Text(
+            "Choose your startup disk or specific folders. You can forget access in the sidebar."
+          ).font(
+            .callout
+          ).foregroundStyle(.secondary)
+          Button("Choose specific folders…") { store.choose() }
         }.padding(30).frame(maxWidth: .infinity, maxHeight: .infinity)
       } else {
         HStack(spacing: 0) {
           VStack(alignment: .leading, spacing: 14) {
-            Label("Scan folders", systemImage: "folder").font(.headline)
+            Label("Scan locations", systemImage: "folder").font(.headline)
             ScrollView {
               VStack(alignment: .leading, spacing: 14) {
                 ForEach(store.locations) { loc in
                   HStack {
                     VStack(alignment: .leading) {
-                      Text(loc.url.lastPathComponent).bold()
+                      Text(loc.id == "/" ? "Startup disk" : loc.url.lastPathComponent).bold()
+                      if store.hasStartup && loc.id != "/" {
+                        Text("Saved for folder scans").font(.caption)
+                      }
                       Text(loc.id).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                         .truncationMode(.middle)
                       if store.temporary(loc.id) { Text("This session only").font(.caption) }
@@ -102,21 +110,27 @@ struct Content: View {
                 }
                 ForEach(store.expired, id: \.self) { path in
                   VStack(alignment: .leading) {
-                    Text(path).lineLimit(2).truncationMode(.middle)
+                    Text(path == "/" ? "Startup disk" : path).lineLimit(2).truncationMode(.middle)
                     Text("Access expired").foregroundStyle(.secondary)
                     VStack(alignment: .leading) {
-                      Button("Reconnect and scan…") { store.choose(replacing: path) }
+                      Button("Reconnect and scan…") { store.choose(replacing: path) }.disabled(
+                        store.hasStartup)
                       Button("Forget") { store.remove(path) }
                     }
                   }
                 }
               }
             }
-            Button {
-              store.choose()
-            } label: {
-              Label("Add folders…", systemImage: "plus")
-            }.keyboardShortcut("o")
+            if store.hasStartup {
+              Text("Remove the startup disk to return to folder scans.").font(.callout)
+            } else {
+              Button("Scan my Mac…") { store.scanMac() }
+              Button {
+                store.choose()
+              } label: {
+                Label("Add folders…", systemImage: "plus")
+              }.keyboardShortcut("o")
+            }
             Divider()
             Label("Read only", systemImage: "lock").foregroundStyle(.secondary)
           }.disabled(store.worker != nil).padding(18).frame(width: 230).background(.bar)
@@ -145,7 +159,9 @@ struct Content: View {
               VStack(spacing: 14) {
                 ProgressView()
                 Text(
-                  "Scanning \(store.locations.count) \(store.locations.count == 1 ? "folder" : "folders")"
+                  store.hasStartup
+                    ? "Scanning startup disk"
+                    : "Scanning \(store.locations.count) \(store.locations.count == 1 ? "folder" : "folders")"
                 ).font(.title2)
                 Text("\(store.visited) entries examined").monospacedDigit()
               }.frame(maxWidth: .infinity)
@@ -154,12 +170,16 @@ struct Content: View {
               ScrollView { Overview(snap: snap, stale: store.stale, selected: $store.selected) }
             } else {
               ContentUnavailableView(
-                store.locations.isEmpty ? "Choose a folder" : "Ready to scan",
+                store.hasStartup
+                  ? "Ready to scan the startup disk"
+                  : store.locations.isEmpty ? "Choose what to scan" : "Ready to scan",
                 systemImage: "folder.badge.plus",
                 description: Text(
-                  store.locations.isEmpty
-                    ? "Use Add folders to choose what Diskard can read."
-                    : "Only the folders listed here will be inspected."))
+                  store.hasStartup
+                    ? "Protected locations may be skipped."
+                    : store.locations.isEmpty
+                      ? "Choose Scan my Mac or Add folders in the sidebar."
+                      : "Only the folders listed here will be inspected."))
             }
           }.padding(26).frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -219,7 +239,7 @@ struct Overview: View {
           }
           Text(snap.date.formatted(date: .abbreviated, time: .standard))
           Text(
-            "Categories cover readable files in selected folders. Capacity covers the whole volume."
+            "Categories show readable file sizes. Capacity covers the whole volume."
           ).font(.callout)
             .foregroundStyle(.secondary)
           if r.links > 0 { Text("\(r.links) symbolic links excluded").font(.caption) }
