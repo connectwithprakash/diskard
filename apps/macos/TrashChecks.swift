@@ -129,7 +129,23 @@ import AppKit
     store.chooseItem(log, true)
     store.reviewPlan()
     store.plan.validate()
-    precondition(store.plan.items.count == 2 && store.plan.checked)
+    guard store.plan.items.count == 2 && store.plan.checked else {
+      for row in [object, log] {
+        print(
+          "Fixture", row.url.pathExtension, "access", row.access(), "evidence",
+          XcodeEvidence.verified(row, home: home.path), "candidate", store.candidate(row) != nil)
+        for url in [
+          row.url, info, project.appendingPathComponent("Logs/Build/LogStoreManifest.plist"),
+          object.url.deletingLastPathComponent().appendingPathComponent("Twin.LinkFileList"),
+        ] {
+          print(
+            "Record", url.lastPathComponent, "old and readable",
+            XcodeEvidence.oldFile(url, limit: 2_097_152) != nil)
+        }
+      }
+      print("FAIL Xcode preflight")
+      exit(1)
+    }
     store.confirmMove()
     try changed.write(to: info)
     try fm.setAttributes([.modificationDate: date], ofItemAtPath: info.path)

@@ -43,6 +43,9 @@ def build_fixture(home: Path):
     manifest.write_bytes(plistlib.dumps(entries))
     for path in [obj, log, link, info, manifest]:
         os.utime(path, (1000000000, 1000000000))
+    print("Object layout", obj.relative_to(project), obj.read_bytes()[:16].hex(),
+          "linker record", link.name, "log", log.read_bytes()[:3].hex(),
+          "domain", entries["logs"][log.stem].get("domainType"), flush=True)
     mixed = obj.parent / "Edited.swift"
     mixed.write_text("// local changes")
     return {path: path.read_bytes() for path in [obj, log, source, mixed, link]}
