@@ -11,6 +11,11 @@ fixture = Path("/private/tmp/diskard-volume-check")
 fixture.mkdir()
 marker = fixture / "sample.gguf"
 marker.write_bytes(b"x" * 65537)
+home_marker = Path.home() / "diskard-volume-home.gguf"
+with home_marker.open("xb") as handle:
+    handle.write(b"h" * 131071)
+for label, directory in [("users", "/Users"), ("private", "/private"), ("tmp", "/private/tmp"), ("home", Path.home())]:
+    print("METRIC", label, "same_device", os.stat(directory).st_dev == os.stat("/").st_dev, flush=True)
 hidden = fixture / "denied"
 hidden.mkdir()
 (hidden / "hidden.txt").write_text("hidden")

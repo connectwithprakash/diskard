@@ -29,6 +29,7 @@ import AppKit
     log("control files=\(check?.files ?? 0) skipped=\(check?.skipped ?? 0)")
     guard check?.bytes == 65537, check?.skipped == 1, check?.complete == false else { exit(1) }
     for (label, dir) in [
+      ("users", "/Users"), ("private", "/private"), ("tmp", "/private/tmp"),
       ("root-home", "/private/var/root"),
       ("privacy-db", "/Library/Application Support/com.apple.TCC"),
     ] {
@@ -76,9 +77,22 @@ import AppKit
       log(
         "files=\(r.files) bytes=\(r.bytes) skipped=\(r.skipped) links=\(r.links) models=\(r.categories["AI models"]?.bytes ?? 0)"
       )
+      for key in [
+        "/private", "/private/tmp", "/Users", path, path + "/denied", "/System/Volumes/Data",
+      ] {
+        if let issue = r.issues.first(where: { $0.hasPrefix(key + " · ") }) {
+          let reason =
+            issue.contains("nested volume")
+            ? "device" : issue.contains("changed") ? "changed" : "other"
+          log("skipped \(key) reason=\(reason)")
+        }
+      }
+      log(
+        "volume_count=\(r.volumes) sampled_issues=\(r.issues.count) protected=\(r.issues.filter { $0.contains("Permission denied") || $0.contains("Operation not permitted") }.count)"
+      )
       guard !r.complete, !r.cancelled, !store.stale, r.skipped > 0, r.issues.count <= 100,
         r.files > 100000, r.volumes == 1, r.capacity != nil,
-        (r.categories["AI models"]?.bytes ?? 0) >= 65537,
+        (r.categories["AI models"]?.bytes ?? 0) >= 196608,
         r.categories.values.reduce(0, { $0 + $1.bytes }) == r.bytes
       else { exit(1) }
       log("PASS")
