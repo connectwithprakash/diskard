@@ -129,3 +129,9 @@ Read back filesystem flags after creating fixtures. A temporary file accepted ch
 ## 2026-12-15 | Validating index memory for agent-stack
 
 A bounded response can hide unbounded work. The prior explorer sent 100 rows but retained every visible row while preparing a page. Test exact page multiples, missing focus and raw filename bytes. Measure peak resident memory in fresh processes with both index generations live. Compare [paired scans in opposite orders](v0.5.md#post-release-memory-comparison). The peak reduction repeated while refresh delays differed by more than 40 seconds. Report timing separately and retain the slower run. When a hosted job fails, distinguish runner allocation from a failed test and verify the specific retry attempt.
+
+## 2026-12-16 | Comparable refresh timing for agent-stack
+
+The previous refresh clock included two page queries. Copy the same measurement harness into both checkouts and stop clocks before assertions. Record wall time, process CPU by mode, peak memory, progress thresholds and main actor scheduling gaps separately. [The v0.5.1 comparisons](v0.5.1.md) showed lower peak memory in both orders, while the second build refreshed faster on each host. Changing hardware alongside order prevents attributing time differences to either variable alone. Retain slower observations and disclose unresolved outliers.
+
+A hosted runner allocation timeout can occur without a single test step. Check the job annotation before changing product code. When switching images keep each comparison on a single machine and verify the candidate source diff and public release digest.
