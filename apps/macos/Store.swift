@@ -1,7 +1,17 @@
 import SwiftUI
 
-struct GroupSize: Decodable { let files, bytes: UInt64 }
-struct Report: Decodable {
+struct GroupSize: Codable { let files, bytes: UInt64 }
+struct Contribution: Codable {
+  let path: String
+  let size: GroupSize
+}
+struct LastSummary: Codable {
+  let date: Date
+  let report: Report
+}
+struct Report: Codable {
+  var breakdown: [String: [Contribution]]
+  var reasons: [String: Int]
   let files, bytes, links: UInt64
   let usersSkipped: Bool
   var skipped, volumes: Int
@@ -62,7 +72,30 @@ struct Location: Identifiable {
   @Published var message = ""
   @Published var started = false
   @Published var stale = false
+  @Published var reviewing = false
   @Published var selected: String?
+  @Published var remember = false {
+    didSet {
+      defaults?.set(remember, forKey: "rememberSummary")
+      if remember {
+        saveSummary()
+      } else {
+        defaults?.removeObject(forKey: "summary.v1")
+        if restored {
+          snapshot = nil
+          restored = false
+          stale = false
+          selected = nil
+          message = ""
+        }
+      }
+    }
+  }
+  @Published var autoRefresh = false {
+    didSet { defaults?.set(autoRefresh, forKey: "refreshOnLaunch") }
+  }
+  @Published var restored = false
+  private var launched = false
   private let defaults: UserDefaults?
   private var saved: [String: Data] = [:]
   init(defaults: UserDefaults? = .standard) {
@@ -82,6 +115,32 @@ struct Location: Identifiable {
       locations.append(Location(url: url, scoped: true))
     }
     started = !saved.isEmpty
+    remember = defaults?.bool(forKey: "rememberSummary") ?? false
+    autoRefresh = defaults?.bool(forKey: "refreshOnLaunch") ?? false
+    if started, remember, let data = defaults?.data(forKey: "summary.v1"),
+      let previous = try? JSONDecoder().decode(LastSummary.self, from: data)
+    {
+      snapshot = Snapshot(report: previous.report, date: previous.date, paths: scanPaths)
+      restored = true
+      stale = !expired.isEmpty || Date().timeIntervalSince(previous.date) >= 86400
+      if !expired.isEmpty { message = "Access expired. Reconnect to refresh the saved summary." }
+    }
+  }
+  func launch() {
+    guard !launched else { return }
+    launched = true
+    if autoRefresh && (snapshot == nil || stale) && expired.isEmpty { scan() }
+  }
+  private func saveSummary() {
+    guard remember, !restored, let snap = snapshot, !snap.report.cancelled,
+      snap.paths.allSatisfy({ saved[$0] != nil })
+    else { return }
+    var summary = snap.report
+    summary.breakdown = [:]
+    summary.issues = []
+    defaults?.set(
+      try? JSONEncoder().encode(LastSummary(date: snap.date, report: summary)), forKey: "summary.v1"
+    )
   }
   var hasStartup: Bool { locations.contains { $0.id == "/" } }
   // A readable child can sit below a parent the sandbox cannot enumerate.
@@ -89,13 +148,16 @@ struct Location: Identifiable {
   var scanPaths: [String] {
     (hasStartup ? ["/"] : []) + locations.map(\.id).filter { $0 != "/" }
   }
-  var volumeSummary: String? {
+  var capacityNow: (total: UInt64, free: UInt64)? {
     guard let info = try? FileManager.default.attributesOfFileSystem(forPath: NSHomeDirectory()),
       let total = info[.systemSize] as? NSNumber, let free = info[.systemFreeSize] as? NSNumber,
       total.uint64Value >= free.uint64Value
     else { return nil }
-    return
-      "\(size(free.uint64Value)) available · \(size(total.uint64Value - free.uint64Value)) used of \(size(total.uint64Value))"
+    return (total.uint64Value, free.uint64Value)
+  }
+  var volumeSummary: String? {
+    guard let v = capacityNow else { return nil }
+    return "\(size(v.free)) available · \(size(v.total - v.free)) used of \(size(v.total))"
   }
 
   @discardableResult
@@ -114,7 +176,9 @@ struct Location: Identifiable {
       : "Diskard reads names and sizes in the folders you choose. It cannot delete files."
     started = true
     guard panel.runModal() == .OK else { return false }
-    return accept(panel.urls, replacing: replacing, startup: volume)
+    let accepted = accept(panel.urls, replacing: replacing, startup: volume)
+    if accepted && !volume && replacing == nil { scan() }
+    return accepted
   }
   func scanMac() {
     if choose(startup: true) && hasStartup { scan() }
@@ -174,6 +238,8 @@ struct Location: Identifiable {
     defaults?.set(saved, forKey: "folders")
   }
   private func invalidate() {
+    defaults?.removeObject(forKey: "summary.v1")
+    restored = false
     stale = false
     snapshot = nil
     selected = nil
@@ -183,6 +249,7 @@ struct Location: Identifiable {
     guard worker == nil, !locations.isEmpty else { return }
     let task = Worker()
     let paths = scanPaths
+    reviewing = false
     worker = task
     visited = 0
     message = ""
@@ -229,19 +296,19 @@ struct Location: Identifiable {
     }
     if !expired.isEmpty {
       report.complete = false
+      report.reasons["Expired grants", default: 0] += expired.count
       report.skipped += expired.count
       report.issues = Array(
         (expired.map { "\($0) · Access expired. Reconnect in Scan locations." } + report.issues)
           .prefix(100))
     }
     stale = false
+    restored = false
+    selected = nil
     snapshot = Snapshot(report: report, date: Date(), paths: paths)
-    if report.usersSkipped {
-      message =
-        "Partial scan. Diskard couldn’t list Users. Use Add folders for specific folders, then rescan. Skipped sizes are unknown."
-    } else if !report.complete {
-      message =
-        "Partial scan. Size is unknown for \(report.skipped) skipped \(report.skipped == 1 ? "location" : "locations")."
-    }
+    saveSummary()
+    message =
+      report.usersSkipped
+      ? "Users couldn’t be listed. Use Add folders to include specific locations." : ""
   }
 }

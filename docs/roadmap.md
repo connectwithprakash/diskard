@@ -6,6 +6,7 @@
 | --- | --- | --- | --- |
 | v0.3 | I can trust the scope and numbers of a scan. | A01 to A06 | A sandboxed test build reads an authorized fixture, reports gaps and demonstrates Trash and recovery on disposable data. Engine accounting and CLI regressions pass. |
 | v0.4 | I can open the native app and understand my disk. | B01 to B07 | Fresh launch, denial, cancellation, retry and completed overview work with a real read-only scan. |
+| v0.4.1 | I can return to Overview and inspect category totals. | B08 to B11 | [Returning users and category navigation](v0.4.1.md) covers saved summaries, grouped skips and the first level of detail. |
 | v0.5 | I can find and distinguish individual items. | C01 to C08 | Find one of two matching names, inspect its path and return without losing context. No mutation controls enabled. |
 | v0.6 | I can build and revise an exact plan. | D01 to D07 | A multi-category dry run reconciles to unique eligible items. Cancel, clear and stale review leave the fixture unchanged. |
 | v0.7 | I can move reviewed items to Trash and check the outcome. | E01 to E07 | Isolated native tests verify recovery, partial failures and unchanged unselected files. No permanent fallback. |

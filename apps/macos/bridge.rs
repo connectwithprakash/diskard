@@ -23,9 +23,28 @@ pub unsafe extern "C" fn diskard_scan(
             .take(100)
             .map(|(p, e)| format!("{} · {}", p.display(), e))
             .collect();
+        let mut breakdown = serde_json::Map::new();
+        for (name, groups) in &r.groups {
+            let mut ranked: Vec<_> = groups.iter().collect();
+            ranked.sort_unstable_by(|(p,a),(q,b)| b.bytes.cmp(&a.bytes).then(p.cmp(q)));
+            let rows: Vec<_> = ranked.into_iter().take(100).map(|(p,g)|
+                json!({"path":p.to_string_lossy(),"size":g})).collect();
+            breakdown.insert(name.to_string(), json!(rows));
+        }
+        let mut reasons = std::collections::BTreeMap::new();
+        for (_,reason) in &r.skipped {
+            let label = if reason.contains("os error 1)") || reason.contains("os error 13)") {
+                "Access denied"
+            } else if reason.contains("nested volume") {
+                "Other volumes"
+            } else if reason.contains("os error 2)") || reason.contains("changed") {
+                "Missing or changed"
+            } else { "Other scan issues" };
+            *reasons.entry(label).or_insert(0usize) += 1;
+        }
         let volume = r.volumes.first();
         let report = json!({
-          "files":r.files, "bytes":r.logical_bytes, "categories":r.categories,
+          "breakdown":breakdown,"reasons":reasons,"files":r.files, "bytes":r.logical_bytes, "categories":r.categories,
           "links":r.links_excluded,"issues":issues,"skipped":r.skipped.len(),
           "cancelled":r.cancelled,"complete":r.complete(),
           "capacity":volume.map(|v|v.total_bytes),"available":volume.map(|v|v.available_bytes),

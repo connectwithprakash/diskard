@@ -23,7 +23,18 @@ import AppKit
       print("Denied sibling excluded")
     }
     let store = Store()
+    if first {
+      store.remember = true
+      store.autoRefresh = true
+    } else {
+      store.launch()
+      precondition(store.restored && !store.stale && store.worker == nil)
+      precondition(
+        store.snapshot?.report.files == 1025 && store.snapshot?.report.breakdown.isEmpty == true)
+      print("Saved totals restored without paths or redundant scan")
+    }
     store.add([root])
+    precondition(store.snapshot == nil)
     print(
       "Locations", store.locations.count, store.message, "temporary", store.temporary(root.path))
     store.scan()
@@ -37,6 +48,11 @@ import AppKit
         exit(1)
       }
       if !first { for location in store.locations { store.remove(location.id) } }
+      if !first {
+        precondition(UserDefaults.standard.data(forKey: "summary.v1") == nil)
+        store.remember = false
+        store.autoRefresh = false
+      }
       UserDefaults.standard.synchronize()
       print("PASS")
       exit(0)

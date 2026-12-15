@@ -1,7 +1,7 @@
 //! Read-only scope inventory for native scans. This reports measurements,
 //! never cleanup candidates. The OS sandbox remains the access boundary.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::{self, Metadata};
 use std::io;
 use std::os::unix::fs::MetadataExt;
@@ -55,6 +55,7 @@ fn category(path: &Path) -> &'static str {
 
 #[derive(Debug, Default)]
 pub struct Inventory {
+    pub groups: BTreeMap<&'static str, HashMap<PathBuf, CategorySize>>,
     pub categories: BTreeMap<&'static str, CategorySize>,
     /// Entries examined, including roots, duplicates and excluded links.
     pub visited: u64,
@@ -86,7 +87,25 @@ impl Inventory {
         self.files += 1;
         if let Some(bytes) = self.logical_bytes.checked_add(metadata.len()) {
             self.logical_bytes = bytes;
-            let group = self.categories.entry(category(path)).or_default();
+            let key = category(path);
+            let parent = path.parent().unwrap_or(path);
+            let location = if key == "Applications" {
+                parent
+                    .ancestors()
+                    .filter(|p| p.extension().is_some_and(|e| e == "app"))
+                    .last()
+                    .unwrap_or(parent)
+            } else {
+                parent
+            };
+            let groups = self.groups.entry(key).or_default();
+            let detail = match groups.get_mut(location) {
+                Some(detail) => detail,
+                None => groups.entry(location.to_owned()).or_default(),
+            };
+            detail.files += 1;
+            detail.bytes += metadata.len();
+            let group = self.categories.entry(key).or_default();
             group.files += 1;
             group.bytes += metadata.len();
         } else {
@@ -363,5 +382,34 @@ mod category_tests {
             result.categories.values().map(|c| c.bytes).sum::<u64>(),
             result.logical_bytes
         );
+    }
+}
+
+#[cfg(test)]
+mod breakdown_tests {
+    use super::*;
+
+    #[test]
+    fn bundles_and_parent_folders_reconcile_without_merging_names() {
+        let root = tempfile::tempdir_in(std::env::temp_dir().canonicalize().unwrap()).unwrap();
+        for name in ["a", "b"] {
+            let dir = root.path().join(name);
+            let contents = dir.join("Editor.app/Contents");
+            fs::create_dir_all(&contents).unwrap();
+            fs::write(contents.join("one"), b"abc").unwrap();
+            fs::write(contents.join("two"), b"x").unwrap();
+            fs::write(dir.join("unknown.xyz"), b"ab").unwrap();
+        }
+        let result = scan(&[root.path().into(), root.path().join("a")], |_| true);
+        let apps = &result.groups["Applications"];
+        assert_eq!(apps.len(), 2);
+        assert_eq!(apps[&root.path().join("a/Editor.app")].bytes, 4);
+        assert_eq!(result.groups["Other"].len(), 2);
+        for (key, total) in &result.categories {
+            assert_eq!(
+                result.groups[key].values().map(|g| g.bytes).sum::<u64>(),
+                total.bytes
+            );
+        }
     }
 }

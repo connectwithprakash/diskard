@@ -109,3 +109,12 @@ A01 through A06 passed the [local v0.3 checks](v0.3.md) within the documented sc
 ## Definition of done
 
 A closed story links its passing checks, failure case and build evidence. UI changes also receive a visual and keyboard pass. A failed check reopens the affected story. Record new evidence in [learnings](learnings.md) when it changes how future work should proceed.
+
+## v0.4.1 | Returning users and first-level inspection
+
+| ID | Acceptance scenario | Failure case |
+| --- | --- | --- |
+| B08 | Reopen with a startup grant and no summary. Keep Overview, capacity and scan action at the top at 760 × 520 and 940 × 640. | Closing the picker must leave the same usable layout. |
+| B09 | Open Applications from a row, segment or keyboard. Show individual bundles, paths and totals. Back restores Overview. Inspect Other by contributing folder. | Identical names in different locations stay separate. Never imply a cleanup action. |
+| B10 | Opt into one local summary, reopen, refresh and stop. Retain the previous timestamp and aggregates while refreshing. | Never persist item paths or issues in the summary. Turning it off or changing scope clears it. |
+| B11 | Review thousands of skips by reason and find the folder grant action. | Do not label every denial recoverable. Count all skips even when the example list is capped. |

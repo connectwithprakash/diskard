@@ -93,3 +93,9 @@ The [passing validation](https://github.com/connectwithprakash/diskard/actions/r
 ## 2026-12-15 | Verify the packaged Mac binary
 
 The Info.plist and deployment environment said 14.0, but the initial Mach-O load command said 26.0. Pass the target explicitly and compare the load command to the plist. The local binary also contained build paths. The preview build remaps them and checks the output. Repeat signature and checksum verification after downloading the actual archive.
+
+## 2026-12-15 | Returning-user layouts and drill-down
+
+The first-launch render missed the saved-grant state with no snapshot. That state vertically centered the header. Include fresh, returning without results, restored, refreshing and partial states when testing scan UI. Check that a category click reveals new evidence such as a bundle path. A highlighted total alone cannot establish drill-down.
+
+An ordinary command-line fixture could not reliably create persistent scoped grants. Keep synthetic expiration coverage there and verify successful restoration with the signed two-launch harness. Test the report separately from the permission bookmarks. See [v0.4.1](v0.4.1.md).

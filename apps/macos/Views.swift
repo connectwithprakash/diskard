@@ -86,6 +86,15 @@ struct Content: View {
       } else {
         HStack(spacing: 0) {
           VStack(alignment: .leading, spacing: 14) {
+            Button {
+              store.selected = nil
+            } label: {
+              Label("Overview", systemImage: "chart.pie").font(.headline).frame(
+                maxWidth: .infinity, alignment: .leading
+              ).padding(9).background(
+                .blue.opacity(store.selected == nil ? 0.12 : 0),
+                in: RoundedRectangle(cornerRadius: 8))
+            }.buttonStyle(.plain)
             Label("Scan locations", systemImage: "folder").font(.headline)
             ScrollView {
               VStack(alignment: .leading, spacing: 14) {
@@ -129,12 +138,25 @@ struct Content: View {
               Label("Add folders…", systemImage: "plus")
             }.keyboardShortcut("o")
             Divider()
+            Toggle("Remember last summary", isOn: $store.remember).help(
+              "Keep category totals on this Mac. No file list is saved.")
+            Toggle("Refresh on launch", isOn: $store.autoRefresh).help(
+              "Scan if there is no saved summary or it is at least 24 hours old.")
             Label("Read only", systemImage: "lock").foregroundStyle(.secondary)
           }.disabled(store.worker != nil).padding(18).frame(width: 230).background(.bar)
           Divider()
-          VStack(alignment: .leading, spacing: 18) {
+          VStack(alignment: .leading, spacing: 14) {
             HStack {
-              Text("Overview").font(.largeTitle.bold())
+              if let selected = store.selected {
+                Button {
+                  store.selected = nil
+                } label: {
+                  Label("Overview", systemImage: "chevron.left")
+                }.keyboardShortcut("[")
+                Text(selected).font(.title2.bold())
+              } else {
+                Text("Overview").font(.largeTitle.bold())
+              }
               Spacer()
               if store.worker != nil {
                 Button("Stop scan") { store.stop() }.keyboardShortcut(.cancelAction)
@@ -144,69 +166,98 @@ struct Content: View {
                     store.locations.isEmpty)
               }
             }
-            if !store.message.isEmpty {
-              Label(store.message, systemImage: "exclamationmark.triangle").fixedSize(
-                horizontal: false, vertical: true
-              ).lineLimit(4).help(store.message).padding(12).frame(
-                maxWidth: .infinity, alignment: .leading
-              ).background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
-            }
             if store.worker != nil {
-              Spacer()
-              VStack(spacing: 14) {
-                ProgressView()
-                Text(
-                  store.hasStartup
-                    ? "Scanning startup disk"
-                    : "Scanning \(store.locations.count) \(store.locations.count == 1 ? "folder" : "folders")"
-                ).font(.title2)
+              HStack {
+                ProgressView().controlSize(.small)
+                Text(store.hasStartup ? "Scanning startup disk" : "Scanning selected folders")
+                Spacer()
                 Text("\(store.visited) entries examined").monospacedDigit()
-              }.frame(maxWidth: .infinity)
-              Spacer()
-            } else if let snap = store.snapshot {
-              ScrollView { Overview(snap: snap, stale: store.stale, selected: $store.selected) }
-            } else {
-              ContentUnavailableView(
-                store.hasStartup
-                  ? "Ready to scan the startup disk"
-                  : store.locations.isEmpty ? "Choose what to scan" : "Ready to scan",
-                systemImage: "folder.badge.plus",
-                description: Text(
-                  store.hasStartup
-                    ? "Protected locations may be skipped."
-                    : store.locations.isEmpty
-                      ? "Choose Scan my Mac or Add folders in the sidebar."
-                      : "Only the folders listed here will be inspected."))
+              }
             }
-          }.padding(26).frame(maxWidth: .infinity, maxHeight: .infinity)
+            if let report = store.snapshot?.report, report.skipped > 0 {
+              Button {
+                store.reviewing = true
+              } label: {
+                HStack {
+                  Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
+                  Text(
+                    report.skipped == 1
+                      ? "1 location skipped" : "\(report.skipped) locations skipped"
+                  ).fontWeight(.medium)
+                  Spacer()
+                  Text("Review access").foregroundStyle(.blue)
+                  Image(systemName: "chevron.right")
+                }.padding(11).background(
+                  .orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 9))
+              }.buttonStyle(.plain)
+            }
+            if !store.message.isEmpty {
+              Text(store.message).font(.callout).lineLimit(3).help(store.message)
+            } else if store.snapshot?.report.usersSkipped == true {
+              Text("Users couldn’t be listed. Use Add folders to include specific locations.").font(
+                .callout)
+            }
+            ScrollView {
+              if let name = store.selected, let snap = store.snapshot {
+                Breakdown(name: name, snap: snap, restored: store.restored)
+              } else {
+                VStack(alignment: .leading, spacing: 18) {
+                  if let v = store.capacityNow, v.total > 0 {
+                    HStack {
+                      Label("Startup disk", systemImage: "internaldrive").font(.headline)
+                      Spacer()
+                      Text("\(size(v.free)) available").font(.title3.bold()).monospacedDigit()
+                    }
+                    ProgressView(value: Double(v.total - v.free), total: Double(v.total))
+                      .accessibilityLabel("Used storage")
+                    Text("\(size(v.total-v.free)) used of \(size(v.total))").foregroundStyle(
+                      .secondary)
+                  } else {
+                    Text("Volume capacity unavailable")
+                  }
+                  Divider()
+                  if let snap = store.snapshot {
+                    Overview(
+                      snap: snap, stale: store.stale, restored: store.restored,
+                      selected: $store.selected)
+                  } else {
+                    Label("Storage by category", systemImage: "chart.pie").font(.title2.bold())
+                    Text(
+                      store.worker != nil
+                        ? "Results will appear here when the scan finishes."
+                        : store.locations.isEmpty
+                          ? "Choose Scan my Mac or Add folders to see what takes up space."
+                          : "Start a scan to compare categories and inspect the largest folders."
+                    ).foregroundStyle(.secondary)
+                    Label("Read-only · Protected locations may be skipped", systemImage: "lock")
+                      .font(.callout)
+                  }
+                }.padding(4).frame(maxWidth: .infinity, alignment: .leading)
+              }
+            }.id(store.selected ?? "overview")
+          }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .sheet(isPresented: $store.reviewing) {
+              if let report = store.snapshot?.report {
+                AccessReview(report: report, canAdd: store.worker == nil) {
+                  store.reviewing = false
+                  DispatchQueue.main.async { store.choose() }
+                }
+              }
+            }
         }
       }
     }.frame(minWidth: 760, minHeight: 520)
   }
 }
+
 struct Overview: View {
   let snap: Snapshot
   let stale: Bool
+  let restored: Bool
   @Binding var selected: String?
-
   var body: some View {
     let r = snap.report
-    VStack(alignment: .leading, spacing: 16) {
-      if let capacity = r.capacity, let available = r.available, capacity >= available,
-        capacity > 0, r.volumes == 1
-      {
-        HStack {
-          Label("Startup volume", systemImage: "internaldrive").font(.headline)
-          Spacer()
-          Text("\(size(available)) available").bold()
-        }
-        ProgressView(value: Double(capacity - available), total: Double(capacity))
-          .accessibilityLabel("Used storage")
-        Text("\(size(capacity-available)) used of \(size(capacity))").foregroundStyle(.secondary)
-      } else {
-        Text("Volume capacity unavailable")
-      }
-      Divider()
+    VStack(alignment: .leading, spacing: 14) {
       HStack(spacing: 24) {
         if r.bytes > 0 {
           Chart(r.slices) { s in
@@ -227,7 +278,11 @@ struct Overview: View {
             .accessibilityHidden(true)
         }
         VStack(alignment: .leading, spacing: 8) {
-          Text(stale ? "Stale results" : (r.complete ? "Scan complete" : "Partial results")).font(
+          Text(
+            stale
+              ? "Stale results"
+              : restored ? "Saved summary" : (r.complete ? "Scan complete" : "Partial results")
+          ).font(
             .title2.bold())
           if r.files == 0 {
             Text(r.complete ? "No files found in the selected folders." : "Scanned size unknown")
@@ -242,27 +297,8 @@ struct Overview: View {
           if r.links > 0 { Text("\(r.links) symbolic links excluded").font(.caption) }
         }
       }
-      if !r.issues.isEmpty {
-        DisclosureGroup("Skipped locations (\(r.skipped))") {
-          Text(
-            "Use Add folders to grant access to a skipped folder, then rescan. Some locations stay protected. Showing up to 100 issues."
-          ).foregroundStyle(
-            .secondary)
-          ForEach(Array(r.issues.enumerated()), id: \.offset) { entry in
-            Text(entry.element).textSelection(.enabled).frame(
-              maxWidth: .infinity, alignment: .leading)
-          }
-        }
-      }
-      if let name = selected, let g = r.categories[name] {
-        HStack {
-          Text(name).bold()
-          Spacer()
-          Text("\(fileCount(g.files)) · \(size(g.bytes))")
-          Button("Clear") {
-            selected = nil
-          }
-        }.padding(12).background(.blue.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
+      if restored {
+        Text("Rescan to inspect folders and applications.").foregroundStyle(.secondary)
       }
       if !r.slices.isEmpty { Text("Storage by category").font(.headline) }
       ForEach(Array(r.slices.enumerated()), id: \.element.id) { index, s in
@@ -274,7 +310,8 @@ struct Overview: View {
             Text(s.id)
             Spacer()
             Text("\(fileCount(s.group.files))").foregroundStyle(.secondary)
-            Text(size(s.group.bytes)).monospacedDigit().frame(minWidth: 95, alignment: .trailing)
+            Text(size(s.group.bytes)).monospacedDigit().frame(minWidth: 85, alignment: .trailing)
+            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
           }
           .padding(8).background(
             selected == s.id ? Color.accentColor.opacity(0.1) : .clear,
@@ -288,5 +325,89 @@ struct Overview: View {
           .help("Inspect \(s.id) (⌘\(index + 1))")
       }
     }.padding(4)
+  }
+}
+
+struct Breakdown: View {
+  let name: String
+  let snap: Snapshot
+  let restored: Bool
+  var body: some View {
+    let rows = snap.report.breakdown[name] ?? []
+    let group = snap.report.categories[name]
+    LazyVStack(alignment: .leading, spacing: 12) {
+      if let group {
+        Text("\(size(group.bytes)) · \(fileCount(group.files))").font(.headline)
+        Text(snap.date.formatted(date: .abbreviated, time: .standard)).foregroundStyle(.secondary)
+        if restored {
+          Text("Only totals are saved. Rescan to inspect locations.")
+        } else {
+          Text(
+            name == "Applications" ? "Application bundles by size" : "Containing folders by size"
+          ).font(.title3.bold())
+          Text("Only files in this category count toward each size.").foregroundStyle(.secondary)
+          ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+            Divider()
+            HStack {
+              Image(systemName: name == "Applications" ? "app" : "folder").foregroundStyle(.blue)
+              Text(URL(fileURLWithPath: row.path).lastPathComponent).bold().lineLimit(1)
+                .truncationMode(.middle)
+              Spacer()
+              Text(fileCount(row.size.files)).foregroundStyle(.secondary)
+              Text(size(row.size.bytes)).monospacedDigit().frame(minWidth: 85, alignment: .trailing)
+            }
+            Text(row.path).textSelection(.enabled).font(.callout).foregroundStyle(.secondary)
+              .fixedSize(horizontal: false, vertical: true)
+          }
+          let shown = rows.reduce(UInt64(0)) { $0 + $1.size.files }
+          if shown < group.files {
+            let bytes = rows.reduce(UInt64(0)) { $0 + $1.size.bytes }
+            Text(
+              "Remaining locations · \(fileCount(group.files - shown)) · \(size(group.bytes - bytes))"
+            )
+          }
+        }
+      }
+    }.padding(4).frame(maxWidth: .infinity, alignment: .leading)
+  }
+}
+
+struct AccessReview: View {
+  @Environment(\.dismiss) var dismiss
+  let report: Report
+  let canAdd: Bool
+  let add: () -> Void
+  var body: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      Text("Review access").font(.title.bold())
+      Text(
+        "Skipped sizes are unknown. Grant specific folders to include them. Some locations stay protected."
+      )
+      ForEach(report.reasons.keys.sorted(), id: \.self) { key in
+        HStack {
+          Text(key)
+          Spacer()
+          Text("\(report.reasons[key] ?? 0)").monospacedDigit()
+        }
+      }
+      Divider()
+      Text(
+        report.issues.isEmpty
+          ? "Rescan to see current paths."
+          : "Showing \(report.issues.count) of \(report.skipped) locations"
+      ).font(.headline)
+      ScrollView {
+        VStack(alignment: .leading, spacing: 10) {
+          ForEach(Array(report.issues.enumerated()), id: \.offset) { _, issue in
+            Text(issue).textSelection(.enabled)
+          }
+        }.frame(maxWidth: .infinity, alignment: .leading)
+      }
+      HStack {
+        Button("Add folders and scan…", action: add).disabled(!canAdd)
+        Spacer()
+        Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
+      }
+    }.padding(24).frame(width: 540, height: 450)
   }
 }

@@ -412,7 +412,7 @@ dependencies = [
 
 [[package]]
 name = "diskard-mac"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "diskard-core",
  "serde_json",

@@ -45,6 +45,10 @@ import SwiftUI
       Location(url: a, scoped: false), Location(url: URL(fileURLWithPath: "/"), scoped: false),
     ]
     precondition(scope.hasStartup && scope.scanPaths == ["/", a.path])
+    scope.started = true
+    scope.locations.removeFirst()
+    try capture(scope, "Returning", width: 760, height: 520)
+    scope.locations.append(Location(url: a, scoped: false))
     scope.remove("/")
     precondition(!scope.hasStartup && scope.scanPaths == [a.path])
     defaults.set([a.path: Data([1, 2])], forKey: "folders")
@@ -108,12 +112,71 @@ import SwiftUI
     store.scan()
     try await wait(store)
     precondition(store.snapshot?.report.skipped == 1 && store.snapshot?.report.complete == false)
+    precondition(store.snapshot!.report.reasons.values.reduce(0, +) == 1)
     try capture(store, "Partial", width: 760, height: 520)
     try fm.moveItem(at: root.appendingPathComponent("Moved"), to: b)
     store.scan()
     try await wait(store)
     precondition(
       !store.stale && store.snapshot?.report.complete == true && store.snapshot?.report.files == 5)
+    for name in ["Editor", "Browser"] {
+      let dir = b.appendingPathComponent(name + ".app/Contents")
+      try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+      try Data(repeating: 1, count: name.count * 2000).write(to: dir.appendingPathComponent("main"))
+    }
+    store.scan()
+    try await wait(store)
+    let groups = store.snapshot!.report.breakdown["Applications"]!
+    precondition(groups.count == 2 && groups.first!.path.hasSuffix("Browser.app"))
+    store.selected = "Applications"
+    try capture(store, "Applications", width: 760, height: 520)
+    store.selected = nil
+    precondition(defaults.data(forKey: "summary.v1") == nil)
+    // Command-line tests may have no security-scoped bookmark entitlement.
+    // Exercise the expired case here and real cross-process grants in Sandbox.swift.
+    defaults.set([b.path: Data([1, 2])], forKey: "folders")
+    let saving = Store(defaults: defaults)
+    saving.finish(store.snapshot?.report, paths: [b.path])
+    saving.remember = true
+    let data = defaults.data(forKey: "summary.v1")!
+    let previous = try JSONDecoder().decode(LastSummary.self, from: data)
+    precondition(previous.report.breakdown.isEmpty && previous.report.issues.isEmpty)
+    let restart = Store(defaults: defaults)
+    precondition(
+      restart.restored && restart.stale
+        && restart.snapshot?.report.bytes == store.snapshot?.report.bytes)
+    restart.autoRefresh = true
+    restart.launch()
+    precondition(restart.worker == nil)
+    restart.remember = false
+    precondition(restart.snapshot == nil && defaults.data(forKey: "summary.v1") == nil)
+    saving.remember = true
+    saving.remove(b.path)
+    precondition(defaults.data(forKey: "summary.v1") == nil)
+    let refresh = Store(defaults: nil)
+    refresh.add([b])
+    refresh.autoRefresh = true
+    refresh.launch()
+    precondition(refresh.worker != nil)
+    try await wait(refresh)
+    refresh.launch()
+    precondition(refresh.worker == nil)
+    let missing = (0..<3416).map { root.appendingPathComponent("missing-\($0)").path }
+    let skipped = Worker().scan(missing)!
+    precondition(skipped.skipped == 3416 && skipped.issues.count == 100)
+    precondition(skipped.reasons["Missing or changed"] == 3416)
+    let many = root.appendingPathComponent("many")
+    for i in 1...105 {
+      let folder = many.appendingPathComponent("group-\(i)")
+      try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+      try Data(repeating: 0, count: i).write(to: folder.appendingPathComponent("sample.xyz"))
+    }
+    let ranked = Worker().scan([many.path])!
+    precondition(
+      ranked.breakdown["Other"]?.count == 100 && ranked.breakdown["Other"]?.first?.size.bytes == 105
+    )
+    precondition(ranked.categories["Other"]?.files == 105)
+    print("B08-B11 startup, bundle breakdown, opt-in summary and skip reasons passed")
     print("B04 B07 skipped scope, recovery, refresh and stale timestamp passed")
   }
 }
