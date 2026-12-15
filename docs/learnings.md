@@ -103,3 +103,9 @@ An ordinary command-line fixture could not reliably create persistent scoped gra
 ## 2026-12-15 | Comparing grouped scans for agent-stack
 
 Use a pinned baseline and candidate in alternating pair order on the same disposable machine. [The v0.4.1 comparison](v0.4.1.md#release-evidence) showed a 46-file spread even with fixed markers. Compare exact marker sizes and per-run accounting before interpreting changes in global totals. Verify complete group totals before enforcing a display limit. Test the cap, ordering, remainder and identical bundle names independently. Record peak process memory, stop latency and main actor intervals separately. Two samples per build are insufficient evidence for a general speed claim.
+
+## 2026-12-15 | Native sidebar verification
+
+The offscreen hosting view produced a blank native split-view sidebar. The running app showed category rows, selection, disk capacity and Settings. Check native sidebars in a real window and inspect the accessibility tree. The first Settings render displayed toggle titles, but the accessible names only exposed their descriptions. Explicit labels fixed that discrepancy.
+
+For B12, an isolated review app scanned a fixture with 42,000 nested directories. During refresh, Settings showed location controls disabled and both launch preferences enabled. Folder controls recovered on completion. Selection survived refresh, sidebar collapse and resizing. The Swift store regression covers switching during a scan and falling back when a category disappears. Keep permissions and navigation in separate disabled scopes.

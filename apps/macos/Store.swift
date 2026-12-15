@@ -142,6 +142,16 @@ struct Location: Identifiable {
       try? JSONEncoder().encode(LastSummary(date: snap.date, report: summary)), forKey: "summary.v1"
     )
   }
+  let diskName =
+    (try? URL(fileURLWithPath: "/").resourceValues(forKeys: [.volumeNameKey]).volumeName)
+    ?? "Startup disk"
+  var scopeLabel: String {
+    if hasStartup {
+      return locations.count == 1 ? diskName : "\(diskName) + \(locations.count-1) extra"
+    }
+    if locations.count == 1 { return locations[0].url.lastPathComponent }
+    return locations.isEmpty ? "No locations" : "\(locations.count) folders"
+  }
   var hasStartup: Bool { locations.contains { $0.id == "/" } }
   // A readable child can sit below a parent the sandbox cannot enumerate.
   // Rust de-duplicates overlapping roots by device and inode.
@@ -253,7 +263,6 @@ struct Location: Identifiable {
     worker = task
     visited = 0
     message = ""
-    selected = nil
 
     task.notify = { [weak self, weak task] n in
       DispatchQueue.main.async { [weak self, weak task] in
@@ -299,12 +308,13 @@ struct Location: Identifiable {
       report.reasons["Expired grants", default: 0] += expired.count
       report.skipped += expired.count
       report.issues = Array(
-        (expired.map { "\($0) · Access expired. Reconnect in Scan locations." } + report.issues)
+        (expired.map { "\($0) · Access expired. Reconnect in Settings > Storage Access." }
+          + report.issues)
           .prefix(100))
     }
     stale = false
     restored = false
-    selected = nil
+    if let selected, report.categories[selected] == nil { self.selected = nil }
     snapshot = Snapshot(report: report, date: Date(), paths: paths)
     saveSummary()
     message =

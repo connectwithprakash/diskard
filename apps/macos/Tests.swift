@@ -97,8 +97,17 @@ import SwiftUI
     try capture(store, "Overview")
     print("B03 B06 cancellation, retry and chart selection passed")
     try Data([1]).write(to: b.appendingPathComponent("new.txt"))
+    store.selected = "Developer"
     store.scan()
+    precondition(store.selected == "Developer" && store.worker != nil)
+    store.remove(b.path)
+    precondition(store.locations.count == 1)
+    store.selected = nil
+    try capture(store, "Refreshing")
+    store.selected = "Documents"
     try await wait(store)
+    precondition(store.selected == "Documents")
+    store.selected = nil
     let refreshed = store.snapshot!
     precondition(refreshed.date > first.date && refreshed.report.bytes == 182001)
     try fm.moveItem(at: b, to: root.appendingPathComponent("Moved"))
@@ -176,6 +185,10 @@ import SwiftUI
       ranked.breakdown["Other"]?.count == 100 && ranked.breakdown["Other"]?.first?.size.bytes == 105
     )
     precondition(ranked.categories["Other"]?.files == 105)
+    refresh.selected = "Applications"
+    refresh.finish(ranked, paths: [many.path])
+    precondition(refresh.selected == nil)
+    print("B12 rescan navigation, scope locking and selection fallback passed")
     print("B08-B11 startup, bundle breakdown, opt-in summary and skip reasons passed")
     print("B04 B07 skipped scope, recovery, refresh and stale timestamp passed")
   }

@@ -5,6 +5,12 @@ import SwiftUI
   var body: some Scene {
     Window("Diskard", id: "main") { Content(store: store).onAppear { store.launch() } }
       .defaultSize(width: 940, height: 640)
-      .commands { CommandGroup(replacing: .newItem) {} }
+      .commands {
+        CommandGroup(replacing: .newItem) {
+          Button("Add Folders…") { store.choose() }
+            .keyboardShortcut("o").disabled(store.worker != nil)
+        }
+      }
+    Settings { StorageSettings(store: store) }
   }
 }

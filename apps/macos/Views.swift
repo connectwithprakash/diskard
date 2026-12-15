@@ -77,74 +77,17 @@ struct Content: View {
           Button("Scan my Mac…") { store.scanMac() }.buttonStyle(.borderedProminent)
             .controlSize(.large).keyboardShortcut(.defaultAction)
           Text(
-            "Choose your startup disk or specific folders. You can forget access in the sidebar."
+            "Choose your startup disk or specific folders. You can manage access in Settings."
           ).font(
             .callout
           ).foregroundStyle(.secondary)
           Button("Choose specific folders…") { store.choose() }
         }.padding(30).frame(maxWidth: .infinity, maxHeight: .infinity)
       } else {
-        HStack(spacing: 0) {
-          VStack(alignment: .leading, spacing: 14) {
-            Button {
-              store.selected = nil
-            } label: {
-              Label("Overview", systemImage: "chart.pie").font(.headline).frame(
-                maxWidth: .infinity, alignment: .leading
-              ).padding(9).background(
-                .blue.opacity(store.selected == nil ? 0.12 : 0),
-                in: RoundedRectangle(cornerRadius: 8))
-            }.buttonStyle(.plain)
-            Label("Scan locations", systemImage: "folder").font(.headline)
-            ScrollView {
-              VStack(alignment: .leading, spacing: 14) {
-                ForEach(store.locations) { loc in
-                  HStack {
-                    VStack(alignment: .leading) {
-                      Text(loc.id == "/" ? "Startup disk" : loc.url.lastPathComponent).bold()
-                      if store.hasStartup && loc.id != "/" {
-                        Text("Additional access").font(.caption)
-                      }
-                      Text(loc.id).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                        .truncationMode(.middle)
-                      if store.temporary(loc.id) { Text("This session only").font(.caption) }
-                    }.help(loc.id)
-                    Spacer()
-                    Button {
-                      store.remove(loc.id)
-                    } label: {
-                      Image(systemName: "minus.circle")
-                    }.buttonStyle(.plain).accessibilityLabel("Remove " + loc.id)
-                  }
-                }
-                ForEach(store.expired, id: \.self) { path in
-                  VStack(alignment: .leading) {
-                    Text(path == "/" ? "Startup disk" : path).lineLimit(2).truncationMode(.middle)
-                    Text("Access expired").foregroundStyle(.secondary)
-                    VStack(alignment: .leading) {
-                      Button("Reconnect and scan…") { store.choose(replacing: path) }
-                      Button("Forget") { store.remove(path) }
-                    }
-                  }
-                }
-              }
-            }
-            if !store.hasStartup {
-              Button("Scan my Mac…") { store.scanMac() }
-            }
-            Button {
-              store.choose()
-            } label: {
-              Label("Add folders…", systemImage: "plus")
-            }.keyboardShortcut("o")
-            Divider()
-            Toggle("Remember last summary", isOn: $store.remember).help(
-              "Keep category totals on this Mac. No file list is saved.")
-            Toggle("Refresh on launch", isOn: $store.autoRefresh).help(
-              "Scan if there is no saved summary or it is at least 24 hours old.")
-            Label("Read only", systemImage: "lock").foregroundStyle(.secondary)
-          }.disabled(store.worker != nil).padding(18).frame(width: 230).background(.bar)
-          Divider()
+        NavigationSplitView {
+          StorageSidebar(store: store)
+            .navigationSplitViewColumnWidth(min: 185, ideal: 215, max: 285)
+        } detail: {
           VStack(alignment: .leading, spacing: 14) {
             HStack {
               if let selected = store.selected {
@@ -155,7 +98,13 @@ struct Content: View {
                 }.keyboardShortcut("[")
                 Text(selected).font(.title2.bold())
               } else {
-                Text("Overview").font(.largeTitle.bold())
+                VStack(alignment: .leading, spacing: 2) {
+                  Text("Overview").font(.largeTitle.bold())
+                  if !store.locations.isEmpty {
+                    Text("Scan scope · \(store.scopeLabel)").lineLimit(1).truncationMode(.middle)
+                      .foregroundStyle(.secondary)
+                  }
+                }
               }
               Spacer()
               if store.worker != nil {
@@ -166,10 +115,15 @@ struct Content: View {
                     store.locations.isEmpty)
               }
             }
+            if !store.expired.isEmpty {
+              SettingsLink {
+                Label("Review expired access in Settings", systemImage: "exclamationmark.triangle")
+              }
+            }
             if store.worker != nil {
               HStack {
                 ProgressView().controlSize(.small)
-                Text(store.hasStartup ? "Scanning startup disk" : "Scanning selected folders")
+                Text(store.snapshot == nil ? "Scanning…" : "Refreshing · Previous results shown")
                 Spacer()
                 Text("\(store.visited) entries examined").monospacedDigit()
               }
@@ -218,7 +172,8 @@ struct Content: View {
                   Divider()
                   if let snap = store.snapshot {
                     Overview(
-                      snap: snap, stale: store.stale, restored: store.restored,
+                      snap: snap, refreshing: store.worker != nil, stale: store.stale,
+                      restored: store.restored,
                       selected: $store.selected)
                   } else {
                     Label("Storage by category", systemImage: "chart.pie").font(.title2.bold())
@@ -229,6 +184,12 @@ struct Content: View {
                           ? "Choose Scan my Mac or Add folders to see what takes up space."
                           : "Start a scan to compare categories and inspect the largest folders."
                     ).foregroundStyle(.secondary)
+                    if store.locations.isEmpty && store.worker == nil {
+                      HStack {
+                        Button("Scan my Mac…") { store.scanMac() }.buttonStyle(.borderedProminent)
+                        Button("Add folders…") { store.choose() }
+                      }
+                    }
                     Label("Read-only · Protected locations may be skipped", systemImage: "lock")
                       .font(.callout)
                   }
@@ -252,6 +213,7 @@ struct Content: View {
 
 struct Overview: View {
   let snap: Snapshot
+  let refreshing: Bool
   let stale: Bool
   let restored: Bool
   @Binding var selected: String?
@@ -279,9 +241,11 @@ struct Overview: View {
         }
         VStack(alignment: .leading, spacing: 8) {
           Text(
-            stale
-              ? "Stale results"
-              : restored ? "Saved summary" : (r.complete ? "Scan complete" : "Partial results")
+            refreshing
+              ? "Previous scan"
+              : stale
+                ? "Stale results"
+                : restored ? "Saved summary" : (r.complete ? "Scan complete" : "Partial results")
           ).font(
             .title2.bold())
           if r.files == 0 {
@@ -409,5 +373,126 @@ struct AccessReview: View {
         Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
       }
     }.padding(24).frame(width: 540, height: 450)
+  }
+}
+
+struct StorageSidebar: View {
+  @ObservedObject var store: Store
+
+  private var selection: Binding<String?> {
+    Binding(
+      get: { store.selected ?? "Overview" },
+      set: { item in
+        guard let item else { return }
+        store.selected = item == "Overview" ? nil : item
+      })
+  }
+
+  var body: some View {
+    VStack(spacing: 0) {
+      List(selection: selection) {
+        Label("Overview", systemImage: "chart.pie").tag("Overview")
+        if let slices = store.snapshot?.report.slices, !slices.isEmpty {
+          Section("Storage") {
+            ForEach(slices) { slice in
+              Label {
+                Text(slice.id).lineLimit(1)
+              } icon: {
+                Image(systemName: slice.symbol).foregroundStyle(slice.color)
+              }
+              .tag(slice.id)
+              .help("\(slice.id) · \(size(slice.group.bytes))")
+            }
+          }
+        }
+      }.listStyle(.sidebar)
+      VStack(alignment: .leading, spacing: 12) {
+        Divider()
+        HStack(spacing: 10) {
+          Image(systemName: "internaldrive").font(.title2)
+          VStack(alignment: .leading, spacing: 3) {
+            Text(store.diskName).font(.headline).lineLimit(1)
+            if let volume = store.capacityNow {
+              Text("\(size(volume.free)) available").font(.caption).foregroundStyle(.secondary)
+            }
+          }
+        }
+        Divider()
+        SettingsLink {
+          Label("Settings…", systemImage: "gearshape").frame(
+            maxWidth: .infinity, alignment: .leading
+          ).contentShape(Rectangle())
+        }.buttonStyle(.plain).help("Storage Access and preferences (⌘,)")
+      }.padding(.horizontal, 16).padding(.bottom, 16)
+    }
+  }
+}
+
+struct StorageSettings: View {
+  @ObservedObject var store: Store
+  var body: some View {
+    Form {
+      Section("Storage Access") {
+        if store.worker != nil {
+          Label("Scan in progress. Stop the scan to change locations.", systemImage: "info.circle")
+        }
+        HStack {
+          if !store.hasStartup { Button("Scan my Mac…") { store.scanMac() } }
+          Button("Add folders…") { store.choose() }
+        }.disabled(store.worker != nil)
+        if store.locations.isEmpty && store.expired.isEmpty { Text("No locations selected.") }
+        ForEach(store.locations) { location in
+          HStack {
+            Image(systemName: location.id == "/" ? "internaldrive" : "folder").accessibilityHidden(
+              true)
+            VStack(alignment: .leading) {
+              Text(location.id == "/" ? store.diskName : location.url.lastPathComponent).bold()
+              if location.id != "/" {
+                Text(location.id).lineLimit(2).truncationMode(.middle).font(.caption)
+                  .foregroundStyle(.secondary).help(location.id)
+              }
+              if store.temporary(location.id) { Text("This session only").font(.caption) }
+            }
+            Spacer()
+            Button("Remove") { store.remove(location.id) }
+              .accessibilityLabel(
+                "Remove access to " + (location.id == "/" ? store.diskName : location.id)
+              )
+              .help("Forget access and clear the scan summary. Files stay untouched.")
+              .disabled(store.worker != nil)
+          }
+        }
+        ForEach(store.expired, id: \.self) { path in
+          VStack(alignment: .leading) {
+            Text(path == "/" ? store.diskName : path).lineLimit(2).truncationMode(.middle)
+            Text("Access expired").foregroundStyle(.secondary)
+            HStack {
+              Button("Reconnect and scan…") { store.choose(replacing: path) }
+              Button("Forget") { store.remove(path) }
+            }.disabled(store.worker != nil)
+          }
+        }
+        Text(
+          "Adding access starts a read-only scan. Removing a location clears results and leaves files untouched."
+        ).font(.callout).foregroundStyle(.secondary)
+      }
+      Section("On launch") {
+        Toggle(isOn: $store.remember) {
+          Text("Remember last summary")
+          Text("Save category totals on this Mac without a file list.")
+        }.accessibilityLabel("Remember last summary").accessibilityHint(
+          "Save category totals locally without a file list.")
+        Toggle(isOn: $store.autoRefresh) {
+          Text("Refresh on launch")
+          Text("Scan when no summary is saved or it is at least 24 hours old.")
+        }.accessibilityLabel("Refresh on launch").accessibilityHint(
+          "Scan when the summary is missing or at least 24 hours old.")
+      }
+      Section("Support Diskard") {
+        Link(
+          "View the project on GitHub",
+          destination: URL(string: "https://github.com/connectwithprakash/diskard")!)
+      }
+    }.formStyle(.grouped).frame(width: 510, height: 530)
   }
 }

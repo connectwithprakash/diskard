@@ -90,3 +90,9 @@ Use the system family and tabular digits. Use spacing steps of 4, 8, 12, 16, 24 
 | Receipt | Moved, skipped, failed, remaining and available space | Include the time measured and recovery route. Never hide failures in a transient notification. |
 
 For event behavior see [interaction conventions](interactions.md). For native sign-off see [H01 through H06](backlog.md).
+
+## Native navigation after v0.4.1
+
+Use a resizable, collapsible sidebar. Show Overview plus categories from the current snapshot, with the same order, symbols and colors as the Overview rows. Keep the startup disk name and free space above Settings. The Overview header identifies the actual scan scope. A first scan has no category rows until data exists.
+
+Keep navigation available during refresh. Label the earlier snapshot and retain the category the user is viewing unless it disappears. Settings (Command-comma) owns Storage Access, launch preferences and project support. Disable only controls that would alter the active scan scope. Command-O remains a shortcut to add folders.
