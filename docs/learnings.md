@@ -119,3 +119,9 @@ A SwiftUI hosting capture triggered onAppear and reloaded a populated page. Reus
 ## 2026-12-15 | Native focus and scrolling for agent-stack
 
 A small matching set hid two C08 failures. Use more than a page of matches, leave the text field focused, advance a page, scroll partway, switch categories and return. Repeat with sidebar focus. Record page number, scroll value and focused element separately. The first run reset both page and scroll. Ignoring identical binding writes preserved the page. Restoring the native clip view offset preserved the partial row through two switches on macOS 26. Verify the Finder selected URL and preview contents with different same-name files. After Escape, assert that the inspector actions are still present as well as keyboard focus.
+
+## 2026-12-15 | Cloud and refresh checks for agent-stack
+
+Read back filesystem flags after creating fixtures. A temporary file accepted chflags without retaining SF_DATALESS. Test the bit mask independently and use a same-name local control for the .icloud case. Neither proves a real File Provider avoided a download. Check directory ancestors before enumeration as well as the preview target.
+
+[The v0.5 VM](v0.5.md#release-evidence) reached 362 MiB on the first scan and 676 MiB on refresh. Measure both while keeping the old index queryable. Separate a tested source revision, the locally packaged binary and a runtime actually exercised. A deployment target and weak symbols alone cannot prove minimum-version runtime compatibility.
