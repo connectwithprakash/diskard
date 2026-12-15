@@ -83,3 +83,9 @@ A saved grant can expire before Rust receives the roots. Compare requested and a
 ## 2026-12-15 | Proving permission changes
 
 A picker returning the disk root and a successful directory open both looked like proof of access. The [isolated volume probe](../apps/macos/VolumeProbe.swift) could already open four top-level directories before consent, while Rust skipped both synthetic roots. One user approval changed the count to two readable files. Verify the negative control, grant, relaunch, removal and second relaunch on the same signed build. Test a wrong selection as well. Keep the probe's traversal bounded independently of the grant and distinguish permission evidence from scan performance and distribution approval. [Results and limits](v0.4.md#startup-volume-acceptance-scenario).
+
+## 2026-12-15 | Prove traversal separately from direct access
+
+The [first VM scan](https://github.com/connectwithprakash/diskard/actions/runs/49482364519) found over a million files while missing a marker the same app could measure directly. A parent can deny enumeration even when a descendant is accessible. Place known markers in distinct parts of the tree and verify their contribution to the full result. Do not drop an explicit grant merely because an ancestor is also selected. Deduplicate in the scanner.
+
+The [passing validation](https://github.com/connectwithprakash/diskard/actions/runs/49488729699) combined two specific grants with the startup disk and preserved an intentionally denied subtree. Record grant mechanism, OS, scan scope, cancellation and exact commit alongside elapsed time. A large count, an opened directory, or a clean exit alone cannot establish coverage. Keep paths out of public logs and record which checks use a test harness versus the interactive app.
