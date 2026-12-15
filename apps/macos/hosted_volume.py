@@ -23,7 +23,7 @@ hidden.chmod(0)
 log = fixture / "metrics"
 try:
     subprocess.run(["open", "-n", "-g", "-W", "--stdout", log, "--stderr",
-                    fixture / "stderr", "-a", sys.argv[1], "/"], check=True, timeout=1200)
+                    fixture / "stderr", "-a", sys.argv[1], "/", Path.home(), fixture], check=True, timeout=1200)
 finally:
     hidden.chmod(0o700)
     lines = [line for line in log.read_text().splitlines() if line.startswith("METRIC ")] if log.exists() else []

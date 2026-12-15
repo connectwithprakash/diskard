@@ -44,7 +44,7 @@ import SwiftUI
     scope.locations = [
       Location(url: a, scoped: false), Location(url: URL(fileURLWithPath: "/"), scoped: false),
     ]
-    precondition(scope.hasStartup && scope.scanPaths == ["/"])
+    precondition(scope.hasStartup && scope.scanPaths == ["/", a.path])
     scope.remove("/")
     precondition(!scope.hasStartup && scope.scanPaths == [a.path])
     defaults.set([a.path: Data([1, 2])], forKey: "folders")

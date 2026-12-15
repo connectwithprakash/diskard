@@ -15,13 +15,17 @@ import AppKit
   }
 
   func application(_ application: NSApplication, open urls: [URL]) {
-    guard urls.map(\.path) == ["/"] else {
+    let roots = urls.filter { $0.path == "/" }
+    let extras = urls.filter { $0.path != "/" }
+    guard roots.count == 1, extras.count == 2 else {
       log("unexpected scope")
       exit(1)
     }
     let path = "/private/tmp/diskard-volume-check"
     let store = Store(defaults: nil)
-    guard store.accept(urls, replacing: nil, startup: true), store.hasStartup else {
+    guard store.accept(roots, replacing: nil, startup: true), store.hasStartup,
+      store.accept(extras, replacing: nil, startup: false), store.scanPaths.count == 3
+    else {
       log("startup grant rejected")
       exit(1)
     }

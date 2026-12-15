@@ -83,7 +83,11 @@ struct Location: Identifiable {
     started = !saved.isEmpty
   }
   var hasStartup: Bool { locations.contains { $0.id == "/" } }
-  var scanPaths: [String] { hasStartup ? ["/"] : locations.map(\.id) }
+  // A readable child can sit below a parent the sandbox cannot enumerate.
+  // Rust de-duplicates overlapping roots by device and inode.
+  var scanPaths: [String] {
+    (hasStartup ? ["/"] : []) + locations.map(\.id).filter { $0 != "/" }
+  }
   var volumeSummary: String? {
     guard let info = try? FileManager.default.attributesOfFileSystem(forPath: NSHomeDirectory()),
       let total = info[.systemSize] as? NSNumber, let free = info[.systemFreeSize] as? NSNumber,
@@ -222,11 +226,11 @@ struct Location: Identifiable {
         + (report.issues.first ?? "Check folder access.")
       return
     }
-    if !hasStartup && !expired.isEmpty {
+    if !expired.isEmpty {
       report.complete = false
       report.skipped += expired.count
       report.issues = Array(
-        (expired.map { "\($0) · Access expired. Reconnect in Scan folders." } + report.issues)
+        (expired.map { "\($0) · Access expired. Reconnect in Scan locations." } + report.issues)
           .prefix(100))
     }
     stale = false

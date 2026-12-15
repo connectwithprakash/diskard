@@ -5,7 +5,9 @@ src="$PWD/apps/macos"
 out="$PWD/target/mac"
 app="$out/Diskard.app"
 export MACOSX_DEPLOYMENT_TARGET=14.0
-cargo build --locked --target-dir "$PWD/target" -p diskard-mac
+# Optimize the inventory and its monomorphized callback even in local previews.
+cargo build --config 'profile.dev.package.diskard-core.opt-level=2' \
+ --config 'profile.dev.package.diskard-mac.opt-level=2' --locked --target-dir "$PWD/target" -p diskard-mac
 mkdir -p "$app/Contents/MacOS"
 cp "$src/Info.plist" "$app/Contents/"
 compile() {

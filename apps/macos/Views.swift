@@ -94,7 +94,7 @@ struct Content: View {
                     VStack(alignment: .leading) {
                       Text(loc.id == "/" ? "Startup disk" : loc.url.lastPathComponent).bold()
                       if store.hasStartup && loc.id != "/" {
-                        Text("Saved for folder scans").font(.caption)
+                        Text("Additional access").font(.caption)
                       }
                       Text(loc.id).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                         .truncationMode(.middle)
@@ -113,24 +113,21 @@ struct Content: View {
                     Text(path == "/" ? "Startup disk" : path).lineLimit(2).truncationMode(.middle)
                     Text("Access expired").foregroundStyle(.secondary)
                     VStack(alignment: .leading) {
-                      Button("Reconnect and scan…") { store.choose(replacing: path) }.disabled(
-                        store.hasStartup)
+                      Button("Reconnect and scan…") { store.choose(replacing: path) }
                       Button("Forget") { store.remove(path) }
                     }
                   }
                 }
               }
             }
-            if store.hasStartup {
-              Text("Remove the startup disk to return to folder scans.").font(.callout)
-            } else {
+            if !store.hasStartup {
               Button("Scan my Mac…") { store.scanMac() }
-              Button {
-                store.choose()
-              } label: {
-                Label("Add folders…", systemImage: "plus")
-              }.keyboardShortcut("o")
             }
+            Button {
+              store.choose()
+            } label: {
+              Label("Add folders…", systemImage: "plus")
+            }.keyboardShortcut("o")
             Divider()
             Label("Read only", systemImage: "lock").foregroundStyle(.secondary)
           }.disabled(store.worker != nil).padding(18).frame(width: 230).background(.bar)
@@ -247,7 +244,9 @@ struct Overview: View {
       }
       if !r.issues.isEmpty {
         DisclosureGroup("Skipped locations (\(r.skipped))") {
-          Text("Check folder access and rescan. Showing up to 100 issues.").foregroundStyle(
+          Text(
+            "Use Add folders to grant access to a skipped folder, then rescan. Some locations stay protected. Showing up to 100 issues."
+          ).foregroundStyle(
             .secondary)
           ForEach(Array(r.issues.enumerated()), id: \.offset) { entry in
             Text(entry.element).textSelection(.enabled).frame(
