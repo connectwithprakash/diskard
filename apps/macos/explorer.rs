@@ -338,6 +338,93 @@ impl Tree {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn compact_pages_preserve_boundaries_and_focus() {
+        let mut index = Index::default();
+        let meta = std::fs::metadata("Cargo.toml").unwrap();
+        let root = Path::new("/root");
+        // One folder plus 399 files gives exactly four full pages.
+        for i in (1..400).rev() {
+            index.record("Documents", root, &root.join(format!("{i:03}.txt")), &meta);
+        }
+        index.finish();
+        let tree = &index.0["Documents"];
+        assert_eq!(tree.lookup.capacity(), 0);
+        assert_eq!(tree.names.len(), 399 * 7);
+        let query = || Query {
+            category: "Documents".into(),
+            search: ".txt".into(),
+            sort: "Name".into(),
+            ascending: true,
+            ..Query::default()
+        };
+        for page in 0..4 {
+            let result = index.query(Query { page, ..query() }).unwrap();
+            assert_eq!(result["total"], 400);
+            let rows = result["rows"].as_array().unwrap();
+            assert_eq!(rows.len(), PAGE);
+            for (offset, row) in rows.iter().enumerate() {
+                let i = PAGE * page + offset;
+                if i == 0 {
+                    assert_eq!(row["path"], "/root");
+                } else {
+                    assert_eq!(row["path"], format!("/root/{i:03}.txt"));
+                    assert!(row["identity"].is_string());
+                }
+            }
+        }
+        for i in [99, 100, 199, 200, 300, 399] {
+            let target = format!("/root/{i:03}.txt");
+            let result = index
+                .query(Query {
+                    focus: Some(target.clone().into()),
+                    ..query()
+                })
+                .unwrap();
+            assert_eq!(result["page"], i / PAGE);
+            assert_eq!(result["rows"][i % PAGE]["path"], target);
+        }
+        let empty = index
+            .query(Query {
+                search: "missing".into(),
+                page: usize::MAX,
+                ..query()
+            })
+            .unwrap();
+        assert_eq!(empty["total"], 0);
+        assert_eq!(empty["page"], 0);
+        assert_eq!(empty["rows"], json!([]));
+    }
+
+    #[test]
+    fn compact_names_preserve_bytes_and_disable_lossy_handoffs() {
+        let mut index = Index::default();
+        let meta = std::fs::metadata("Cargo.toml").unwrap();
+        let root = Path::new("/root");
+        for name in [
+            OsStr::new("東京.txt"),
+            OsStr::from_bytes(b"invalid-\xff.txt"),
+        ] {
+            index.record("Documents", root, &root.join(name), &meta);
+        }
+        index.finish();
+        let tree = &index.0["Documents"];
+        assert_eq!(
+            tree.name(&tree.dirs[0].files[1]).as_bytes(),
+            b"invalid-\xff.txt"
+        );
+        let result = index
+            .query(Query {
+                category: "Documents".into(),
+                search: "invalid".into(),
+                ..Query::default()
+            })
+            .unwrap();
+        assert_eq!(result["files"], 1);
+        assert_eq!(result["rows"][1]["path"], "/root/invalid-�.txt");
+        assert!(result["rows"][1]["identity"].is_null());
+    }
     #[test]
     fn search_and_focus_across_pages() {
         let mut index = Index::default();

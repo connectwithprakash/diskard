@@ -125,3 +125,7 @@ A small matching set hid two C08 failures. Use more than a page of matches, leav
 Read back filesystem flags after creating fixtures. A temporary file accepted chflags without retaining SF_DATALESS. Test the bit mask independently and use a same-name local control for the .icloud case. Neither proves a real File Provider avoided a download. Check directory ancestors before enumeration as well as the preview target.
 
 [The v0.5 VM](v0.5.md#release-evidence) reached 362 MiB on the first scan and 676 MiB on refresh. Measure both while keeping the old index queryable. Separate a tested source revision, the locally packaged binary and a runtime actually exercised. A deployment target and weak symbols alone cannot prove minimum-version runtime compatibility.
+
+## 2026-12-15 | Validating index memory for agent-stack
+
+A bounded response can hide unbounded work. The prior explorer sent 100 rows but retained every visible row while preparing a page. Test exact page multiples, missing focus and raw filename bytes. Measure peak resident memory in fresh processes with both index generations live. Compare [paired scans in opposite orders](v0.5.md#post-release-memory-comparison). The peak reduction repeated while refresh delays differed by more than 40 seconds. Report timing separately and retain the slower run. When a hosted job fails, distinguish runner allocation from a failed test and verify the specific retry attempt.
