@@ -103,12 +103,23 @@ class Probe: NSObject, NSApplicationDelegate {
         exit(0)
       }
       var location: NSURL?
-      try fm.trashItem(at: item, resultingItemURL: &location)
+      guard let reference = (item as NSURL).fileReferenceURL() else { exit(1) }
+      try fm.trashItem(at: reference, resultingItemURL: &location)
       check(!fm.fileExists(atPath: item.path), "moved to Trash")
       guard let trashed = location as URL? else {
         report("FAIL missing recovery URL")
         exit(1)
       }
+      let occupant = Data(UUID().uuidString.utf8)
+      try occupant.write(to: item, options: .withoutOverwriting)
+      do {
+        try fm.moveItem(at: trashed, to: item)
+        report("FAIL replaced occupant")
+        exit(1)
+      } catch {
+        check(fm.contents(atPath: item.path) == occupant, "occupied path preserved")
+      }
+      try fm.moveItem(at: item, to: root.appendingPathComponent(UUID().uuidString))
       try fm.moveItem(at: trashed, to: item)
       check(fm.contents(atPath: item.path) == expected, "restored bytes")
       report("PASS")

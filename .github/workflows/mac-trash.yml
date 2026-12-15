@@ -6,7 +6,11 @@ permissions:
   contents: read
 jobs:
   recovery:
-    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [macos-26, macos-15-intel]
+    runs-on: ${{ matrix.image }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
