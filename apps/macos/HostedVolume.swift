@@ -1,0 +1,88 @@
+import AppKit
+
+// This entry point is packaged only by the hosted-runner test build.
+@main @MainActor final class HostedVolume: NSObject, NSApplicationDelegate {
+  static func main() {
+    let delegate = HostedVolume()
+    NSApplication.shared.delegate = delegate
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1150) { exit(1) }
+    withExtendedLifetime(delegate) { NSApplication.shared.run() }
+  }
+
+  func log(_ s: String) {
+    print("METRIC " + s)
+    fflush(stdout)
+  }
+
+  func application(_ application: NSApplication, open urls: [URL]) {
+    guard urls.map(\.path) == ["/"] else {
+      log("unexpected scope")
+      exit(1)
+    }
+    let path = "/private/tmp/diskard-volume-check"
+    let store = Store(defaults: nil)
+    guard store.accept(urls, replacing: nil, startup: true), store.hasStartup else {
+      log("startup grant rejected")
+      exit(1)
+    }
+    let check = Worker().scan([path + "/sample.gguf", path + "/denied"])
+    log("control files=\(check?.files ?? 0) skipped=\(check?.skipped ?? 0)")
+    guard check?.bytes == 65537, check?.skipped == 1, check?.complete == false else { exit(1) }
+    for (label, dir) in [
+      ("root-home", "/private/var/root"),
+      ("privacy-db", "/Library/Application Support/com.apple.TCC"),
+    ] {
+      if let d = opendir(dir) {
+        closedir(d)
+        log(label + " open")
+      } else {
+        log(label + " errno=\(errno)")
+      }
+    }
+    Task {
+      let now = { ProcessInfo.processInfo.systemUptime }
+      store.scan()
+      while store.worker != nil && store.visited < 1000 {
+        try? await Task.sleep(nanoseconds: 10_000_000)
+      }
+      guard store.worker != nil else {
+        log("no progress")
+        exit(1)
+      }
+      let stop = now()
+      store.stop()
+      while store.worker != nil { try? await Task.sleep(nanoseconds: 5_000_000) }
+      log("stop_ms=\(Int((now()-stop)*1000))")
+      guard store.message.contains("stopped") else { exit(1) }
+      let start = now()
+      var last = start
+      var gap = 0.0
+      store.scan()
+      while store.worker != nil {
+        try? await Task.sleep(nanoseconds: 20_000_000)
+        let tick = now()
+        gap = max(gap, tick - last)
+        last = tick
+      }
+      guard let r = store.snapshot?.report else {
+        log("missing result")
+        exit(1)
+      }
+      var usage = rusage()
+      getrusage(RUSAGE_SELF, &usage)
+      log(
+        "elapsed_s=\(now()-start) peak_MiB=\(usage.ru_maxrss/1_048_576) max_tick_ms=\(Int(gap*1000))"
+      )
+      log(
+        "files=\(r.files) bytes=\(r.bytes) skipped=\(r.skipped) links=\(r.links) models=\(r.categories["AI models"]?.bytes ?? 0)"
+      )
+      guard !r.complete, !r.cancelled, !store.stale, r.skipped > 0, r.issues.count <= 100,
+        r.files > 100000, r.volumes == 1, r.capacity != nil,
+        (r.categories["AI models"]?.bytes ?? 0) >= 65537,
+        r.categories.values.reduce(0, { $0 + $1.bytes }) == r.bytes
+      else { exit(1) }
+      log("PASS")
+      exit(0)
+    }
+  }
+}

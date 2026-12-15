@@ -1,0 +1,29 @@
+"""Only run against an ephemeral GitHub-hosted Mac. Never emit inventory paths."""
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+if os.getenv("RUNNER_ENVIRONMENT") != "github-hosted" or os.getenv("GITHUB_ACTIONS") != "true":
+    sys.exit("Requires an isolated runner")
+
+fixture = Path("/private/tmp/diskard-volume-check")
+fixture.mkdir()
+marker = fixture / "sample.gguf"
+marker.write_bytes(b"x" * 65537)
+hidden = fixture / "denied"
+hidden.mkdir()
+(hidden / "hidden.txt").write_text("hidden")
+hidden.chmod(0)
+log = fixture / "metrics"
+try:
+    subprocess.run(["open", "-n", "-g", "-W", "--stdout", log, "--stderr",
+                    fixture / "stderr", "-a", sys.argv[1], "/"], check=True, timeout=1200)
+finally:
+    hidden.chmod(0o700)
+    lines = [line for line in log.read_text().splitlines() if line.startswith("METRIC ")] if log.exists() else []
+    print(*lines, sep="\n", flush=True)
+if not lines or lines[-1] != "METRIC PASS":
+    sys.exit("No validated result from sandbox")
+if marker.stat().st_size != 65537 or (hidden / "hidden.txt").read_text() != "hidden":
+    sys.exit("Fixture changed")

@@ -41,3 +41,13 @@ if [[ "${1:-}" == --volume-probe ]]; then
  codesign --force --sign - --entitlements "$src/sandbox.plist" "$check"
  echo "Temporary fixture: $tmp"
 fi
+if [[ "${1:-}" == --hosted-volume ]]; then
+ [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted && "${RUNNER_OS:-}" == macOS ]] || exit 2
+ check="$out/HostedVolume.app"
+ mkdir -p "$check/Contents/MacOS"
+ sed 's/ScopeProbe/HostedVolume/g;s/Editor/Viewer/g' probes/macos/Info.plist > "$check/Contents/Info.plist"
+ compile "$src/HostedVolume.swift" -o "$check/Contents/MacOS/HostedVolume"
+ codesign --force --sign - --entitlements "$src/sandbox.plist" "$check"
+ codesign --verify --strict "$check"
+ python3 "$src/hosted_volume.py" "$check"
+fi

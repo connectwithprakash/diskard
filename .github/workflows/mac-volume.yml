@@ -1,0 +1,22 @@
+name: Isolated Mac volume validation
+on:
+  push:
+    branches: [validation/mac-volume-v04]
+permissions:
+  contents: read
+jobs:
+  volume:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Verify signed app and exercise startup volume
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          sw_vers
+          apps/macos/build.sh --test
+          apps/macos/build.sh --hosted-volume
