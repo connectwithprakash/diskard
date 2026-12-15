@@ -89,3 +89,7 @@ A picker returning the disk root and a successful directory open both looked lik
 The [first VM scan](https://github.com/connectwithprakash/diskard/actions/runs/49482364519) found over a million files while missing a marker the same app could measure directly. A parent can deny enumeration even when a descendant is accessible. Place known markers in distinct parts of the tree and verify their contribution to the full result. Do not drop an explicit grant merely because an ancestor is also selected. Deduplicate in the scanner.
 
 The [passing validation](https://github.com/connectwithprakash/diskard/actions/runs/49488729699) combined two specific grants with the startup disk and preserved an intentionally denied subtree. Record grant mechanism, OS, scan scope, cancellation and exact commit alongside elapsed time. A large count, an opened directory, or a clean exit alone cannot establish coverage. Keep paths out of public logs and record which checks use a test harness versus the interactive app.
+
+## 2026-12-15 | Verify the packaged Mac binary
+
+The Info.plist and deployment environment said 14.0, but the initial Mach-O load command said 26.0. Pass the target explicitly and compare the load command to the plist. The local binary also contained build paths. The preview build remaps them and checks the output. Repeat signature and checksum verification after downloading the actual archive.

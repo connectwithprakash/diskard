@@ -18,5 +18,5 @@ jobs:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
           sw_vers
-          apps/macos/build.sh --test
+          apps/macos/build.sh --preview
           apps/macos/build.sh --hosted-volume

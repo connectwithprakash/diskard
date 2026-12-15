@@ -5,18 +5,22 @@ src="$PWD/apps/macos"
 out="$PWD/target/mac"
 app="$out/Diskard.app"
 export MACOSX_DEPLOYMENT_TARGET=14.0
+if [[ "${1:-}" == --preview ]]; then
+ export CARGO_PROFILE_DEV_DEBUG=0
+ export RUSTFLAGS="--remap-path-prefix=$HOME=/build"
+fi
 # Optimize the inventory and its monomorphized callback even in local previews.
 cargo build --config 'profile.dev.package.diskard-core.opt-level=2' \
  --config 'profile.dev.package.diskard-mac.opt-level=2' --locked --target-dir "$PWD/target" -p diskard-mac
 mkdir -p "$app/Contents/MacOS"
 cp "$src/Info.plist" "$app/Contents/"
 compile() {
- swiftc -parse-as-library -module-cache-path "$out/swift-cache" -import-objc-header "$src/bridge.h" "$src/Store.swift" "$src/Views.swift" "$PWD/target/debug/libdiskard_mac.a" "$@"
+ swiftc -target "$(uname -m)-apple-macosx$MACOSX_DEPLOYMENT_TARGET" -parse-as-library -module-cache-path "$out/swift-cache" -import-objc-header "$src/bridge.h" "$src/Store.swift" "$src/Views.swift" "$PWD/target/debug/libdiskard_mac.a" "$@"
 }
 compile "$src/App.swift" -o "$app/Contents/MacOS/Diskard"
 codesign --force --sign - --entitlements "$src/sandbox.plist" "$app"
 codesign --verify --strict "$app"
-if [[ "${1:-}" == --test ]]; then
+if [[ "${1:-}" == --test || "${1:-}" == --preview ]]; then
  compile "$src/Tests.swift" -o "$out/Tests"
  "$out/Tests"
 fi
@@ -52,4 +56,20 @@ if [[ "${1:-}" == --hosted-volume ]]; then
  codesign --force --sign - --entitlements "$src/sandbox.plist" "$check"
  codesign --verify --strict "$check"
  python3 "$src/hosted_volume.py" "$check"
+fi
+if [[ "${1:-}" == --preview ]]; then
+ binary="$app/Contents/MacOS/Diskard"
+ minimum=$(otool -l "$binary" | awk '$1 == "minos" {print $2}')
+ [[ "$minimum" == "$(plutil -extract LSMinimumSystemVersion raw "$app/Contents/Info.plist")" ]] || {
+   echo "Deployment target mismatch: $minimum" >&2
+   exit 1
+ }
+ if LC_ALL=C grep -aFq "$HOME/" "$binary"; then
+   echo "Local build path found in executable" >&2
+   exit 1
+ fi
+ version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
+ archive="Diskard-$version-macOS-$(uname -m).zip"
+ ditto -c -k --norsrc --keepParent "$app" "$out/$archive"
+ (cd "$out" && shasum -a 256 "$archive" > "$archive.sha256")
 fi
