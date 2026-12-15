@@ -276,6 +276,51 @@ impl Tree {
 mod tests {
     use super::*;
     #[test]
+    fn search_and_focus_across_pages() {
+        let mut index = Index::default();
+        let m = std::fs::metadata("Cargo.toml").unwrap();
+        for n in (100..=230).rev() {
+            let path = format!("/root/page-{n}.txt");
+            index.record("Documents", Path::new("/root"), Path::new(&path), &m);
+        }
+        let query = || Query {
+            category: "Documents".into(),
+            search: "page".into(),
+            sort: "Size".into(),
+            ..Query::default()
+        };
+        let first = index.query(query()).unwrap();
+        assert_eq!(first["total"], 132);
+        assert_eq!(first["rows"][99]["path"], "/root/page-198.txt");
+        let second = index
+            .query(Query {
+                focus: Some("/root/page-230.txt".into()),
+                ..query()
+            })
+            .unwrap();
+        assert_eq!(second["page"], 1);
+        assert_eq!(second["rows"][0]["path"], "/root/page-199.txt");
+        assert_eq!(second["rows"][31]["path"], second["focus"]);
+        let narrowed = index
+            .query(Query {
+                page: 1,
+                search: "PAGE-230".into(),
+                ..query()
+            })
+            .unwrap();
+        assert_eq!(narrowed["page"], 0);
+        assert_eq!(narrowed["files"], 1);
+        assert_eq!(narrowed["bytes"], m.len());
+        index.0.get_mut("Documents").unwrap().dirs[0].files[0].modified = None;
+        let dated = index
+            .query(Query {
+                before: Some(i64::MAX),
+                ..query()
+            })
+            .unwrap();
+        assert_eq!(dated["files"], 130);
+    }
+    #[test]
     fn synthetic_scale() {
         let mut index = Index::default();
         let m = std::fs::metadata("Cargo.toml").unwrap();

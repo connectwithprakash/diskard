@@ -126,6 +126,7 @@ private actor Reader {
   @Published var notice = ""
   @Published var inspected: ItemRow?
   @Published var preview: URL?
+  var offset: CGFloat = 0
   @Published var anchor: String?
   @Published var focused: String?
   @Published var days = 0
@@ -140,6 +141,7 @@ private actor Reader {
     let previous = inspected
     if changed {
       generation = index
+      offset = 0
       preview = nil
       result = nil
       inspected = nil
@@ -207,6 +209,7 @@ struct ExplorerView: View {
     model.query.focus = nil
     model.inspected = nil
     model.focused = nil
+    model.offset = 0
     model.anchor = nil
     model.load(index, delay: delay)
   }
@@ -214,6 +217,7 @@ struct ExplorerView: View {
     Binding(
       get: { model.query[keyPath: key] },
       set: {
+        guard model.query[keyPath: key] != $0 else { return }
         model.query[keyPath: key] = $0
         model.query.collapsed.removeAll()
         update(true)
@@ -323,8 +327,10 @@ struct ExplorerView: View {
           ContentUnavailableView("No matching files", systemImage: "magnifyingglass")
         }
         ScrollView {
-          LazyVStack(spacing: 2) { ForEach(page.rows) { row in line(row) } }.scrollTargetLayout()
-        }.scrollPosition(id: $model.anchor).disabled(model.busy)
+          LazyVStack(spacing: 2) { ForEach(page.rows) { row in line(row) } }
+            .background(ScrollMemory(model: model, page: page.page))
+            .scrollTargetLayout()
+        }.scrollPosition(id: $model.anchor).id(page.page).disabled(model.busy)
         inspector
       }
       if model.busy { ProgressView().controlSize(.small) }
@@ -359,8 +365,51 @@ struct ExplorerView: View {
   func move(_ delta: Int) {
     model.inspected = nil
     model.focused = nil
+    model.offset = 0
     model.anchor = nil
     model.query.page = max(0, model.query.page + delta)
     model.load(index)
+  }
+}
+
+// The clip view preserves partial rows that a SwiftUI row identifier cannot express.
+private struct ScrollMemory: NSViewRepresentable {
+  let model: Investigation
+  let page: Int
+  func makeNSView(context: Context) -> Probe {
+    let view = Probe()
+    view.session = model
+    view.page = page
+    return view
+  }
+  func updateNSView(_ nsView: Probe, context: Context) {}
+  final class Probe: NSView {
+    weak var session: Investigation?
+    var page = 0
+    override func viewDidMoveToWindow() {
+      super.viewDidMoveToWindow()
+      NotificationCenter.default.removeObserver(self)
+      guard window != nil else { return }
+      DispatchQueue.main.async { [weak self] in
+        guard let self, self.window != nil, let scroll = self.enclosingScrollView,
+          let session = self.session
+        else { return }
+        let clip = scroll.contentView
+        if session.offset > 0 {
+          clip.scroll(to: NSPoint(x: 0, y: session.offset))
+          scroll.reflectScrolledClipView(clip)
+        }
+        clip.postsBoundsChangedNotifications = true
+        NotificationCenter.default.addObserver(
+          self, selector: #selector(self.moved), name: NSView.boundsDidChangeNotification,
+          object: clip)
+      }
+    }
+    @objc func moved() {
+      guard let session, session.query.page == page, !session.busy, window != nil,
+        let clip = enclosingScrollView?.contentView, clip.bounds.height > 0
+      else { return }
+      session.offset = max(0, clip.bounds.minY)
+    }
   }
 }

@@ -123,3 +123,5 @@ A closed story links its passing checks, failure case and build evidence. UI cha
 ### v0.5 native regression fixtures
 
 Run C01 to C08 against two sibling folders containing same-name documents, a nested installer, a missing row, a replacement at the same path and an unsupported file. Verify that filters and sort run across the entire scan before paging. Navigate away while a request is pending, clear a no-match search, dismiss a preview, and return after a rescan. Reject a changed file and a path with a replaced parent before either external action. Never open a remote placeholder. Check that closing the scope drops all detail state.
+
+C08 must also retain page two and the visible row after leaving an active search field. Repeat with the sidebar focused. Dismissing Quick Look must retain the inspector actions.
