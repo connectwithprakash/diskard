@@ -99,3 +99,7 @@ The Info.plist and deployment environment said 14.0, but the initial Mach-O load
 The first-launch render missed the saved-grant state with no snapshot. That state vertically centered the header. Include fresh, returning without results, restored, refreshing and partial states when testing scan UI. Check that a category click reveals new evidence such as a bundle path. A highlighted total alone cannot establish drill-down.
 
 An ordinary command-line fixture could not reliably create persistent scoped grants. Keep synthetic expiration coverage there and verify successful restoration with the signed two-launch harness. Test the report separately from the permission bookmarks. See [v0.4.1](v0.4.1.md).
+
+## 2026-12-15 | Comparing grouped scans for agent-stack
+
+Use a pinned baseline and candidate in alternating pair order on the same disposable machine. [The v0.4.1 comparison](v0.4.1.md#release-evidence) showed a 46-file spread even with fixed markers. Compare exact marker sizes and per-run accounting before interpreting changes in global totals. Verify complete group totals before enforcing a display limit. Test the cap, ordering, remainder and identical bundle names independently. Record peak process memory, stop latency and main actor intervals separately. Two samples per build are insufficient evidence for a general speed claim.
