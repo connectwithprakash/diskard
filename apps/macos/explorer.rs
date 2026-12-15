@@ -222,7 +222,7 @@ impl Index {
 }
 
 impl Query {
-    fn matches(&self, f: &File, name: &OsStr, parent_match: bool) -> bool {
+    fn matches(&self, f: &File, name: &OsStr, parent_match: bool, parent: &Path) -> bool {
         f.bytes >= self.minimum
             && self
                 .before
@@ -231,7 +231,16 @@ impl Query {
                 || Path::new(name)
                     .extension()
                     .is_some_and(|e| e.to_string_lossy().to_lowercase() == self.extension))
-            && (parent_match || name.to_string_lossy().to_lowercase().contains(&self.search))
+            && (parent_match
+                || if self.search.contains('/') {
+                    parent
+                        .join(name)
+                        .to_string_lossy()
+                        .to_lowercase()
+                        .contains(&self.search)
+                } else {
+                    name.to_string_lossy().to_lowercase().contains(&self.search)
+                })
     }
 }
 
@@ -253,7 +262,7 @@ impl Tree {
             parents[i] =
                 q.search.is_empty() || d.path.to_string_lossy().to_lowercase().contains(&q.search);
             for f in d.files.iter().filter(|_| included(d)) {
-                if q.matches(f, self.name(f), parents[i]) {
+                if q.matches(f, self.name(f), parents[i], &d.path) {
                     totals[i].add(Total {
                         files: 1,
                         bytes: f.bytes,
@@ -299,11 +308,29 @@ impl Tree {
             Entry::Folder(i) => self.dirs[i].path.file_name(),
             Entry::Leaf(_, f) => Some(self.name(f)),
         };
+        // Start at the matching location instead of showing the entire home
+        // directory chain. A grant may also start below the recognized root.
+        let scoped: Vec<_> = q
+            .group
+            .as_ref()
+            .map(|root| {
+                self.dirs
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, d)| {
+                        (d.path.as_ref() == root
+                            || (d.parent.is_none() && d.path.starts_with(root)))
+                        .then_some(i)
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
         let mut pending = vec![(None, 0usize)];
         // Build sibling lists only for expanded directories. Keep references until paging.
         while let Some((item, depth)) = pending.pop() {
             let mut entries = vec![];
             let children = match item {
+                None if q.group.is_some() => &scoped,
                 None => &self.roots,
                 Some(e) => {
                     let number = count / PAGE;
@@ -343,7 +370,9 @@ impl Tree {
                     entries.extend(
                         d.files
                             .iter()
-                            .filter(|f| included(d) && q.matches(f, self.name(f), parents[i]))
+                            .filter(|f| {
+                                included(d) && q.matches(f, self.name(f), parents[i], &d.path)
+                            })
                             .map(|f| Entry::Leaf(i, f)),
                     );
                     &d.children

@@ -163,3 +163,7 @@ The first arm64 job never acquired a VM. Retrying only that job on the same comm
 ## v0.8 | Prove the artifact layout first
 
 A generated Swift package built under Xcode 27.2 produced a Mach-O object under Objects-normal, an adjacent LinkFileList naming it, and a UUID activity log registered in Logs/Build/LogStoreManifest.plist. The project folder alone also held package metadata. Use a disposable tool-generated example to choose positive evidence and pair it with lookalikes. Never infer ownership or inactivity solely from a folder name or age.
+
+[The first hosted Xcode run](https://github.com/connectwithprakash/diskard/actions/runs/49664266252/job/152970929183) rejected the generated object. A local reproduction showed Xcode recorded /tmp while the inventory used /private/tmp. Verify the fixture’s linker entry with samefile and physical path equality before normalizing the fixture alone. Keep exact evidence matching in production. Internal workspace access dates and build recording times also survive filesystem timestamp changes. Test an old file with recent internal activity after confirmation.
+
+Filtering by a copied file path exposed a search gap. Searching the parent and filename separately misses queries spanning the final slash. Verify identical eligibility through both a scoped group and full-path search, including locked neighbors.

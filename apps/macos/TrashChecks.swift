@@ -108,11 +108,38 @@ import AppKit
     func artifact(_ suffix: String) -> ItemRow {
       var q = ItemQuery(category: "Developer")
       q.search = suffix
+      if suffix == ".xcactivitylog" {
+        q.group = store.snapshot!.report.artifacts!.first { $0.kind == "buildLogs" }!.path
+      }
       return store.index!.page(q)!.rows.first { !$0.folder && $0.name.hasSuffix(suffix) }!
     }
     let object = artifact("main.o")
     let log = artifact(".xcactivitylog")
     precondition(store.candidate(artifact("Edited.swift")) == nil)
+    let project = XcodeEvidence.project(object, home: home.path)!
+    let info = project.appendingPathComponent("info.plist")
+    let old = try Data(contentsOf: info)
+    let date = Date(timeIntervalSince1970: 1_000_000_000)
+    var recent =
+      try PropertyListSerialization.propertyList(from: old, format: nil) as! [String: Any]
+    recent["LastAccessedDate"] = Date()
+    let changed = try PropertyListSerialization.data(
+      fromPropertyList: recent, format: .xml, options: 0)
+    store.chooseItem(object, true)
+    store.chooseItem(log, true)
+    store.reviewPlan()
+    store.plan.validate()
+    precondition(store.plan.items.count == 2 && store.plan.checked)
+    store.confirmMove()
+    try changed.write(to: info)
+    try fm.setAttributes([.modificationDate: date], ofItemAtPath: info.path)
+    try await settle()
+    precondition(store.cleanup.records.map(\.result) == [.skipped, .skipped])
+    try old.write(to: info)
+    try fm.setAttributes([.modificationDate: date], ofItemAtPath: info.path)
+    store.scan()
+    try await settle()
+    print("Recent workspace activity after confirmation locked both old artifacts")
     for item in [object, log] {
       guard store.candidate(item) != nil else {
         print("FAIL Xcode evidence", item.url.pathExtension)

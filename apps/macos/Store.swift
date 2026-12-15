@@ -102,11 +102,7 @@ struct Location: Identifiable {
     if category != "Applications" { current.query.expanded = Set(snapshot?.paths ?? []) }
     if let group {
       current.query.group = group
-      var root = URL(fileURLWithPath: group, isDirectory: true)
-      while root.path != "/" {
-        current.query.expanded.insert(root.path)
-        root.deleteLastPathComponent()
-      }
+      current.query.expanded.insert(group)
     }
     sessions[key] = current
     return current

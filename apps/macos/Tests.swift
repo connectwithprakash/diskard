@@ -215,6 +215,73 @@ import SwiftUI
     print(
       "D01-D07 suggestions, exclusions, 4.1 GB selection, review, stale and revoked scope passed")
   }
+  @MainActor static func artifacts(_ root: URL) async throws {
+    let home = root.appendingPathComponent("Artifacts")
+    let fm = FileManager.default
+    let base = "Library/Developer/Xcode/DerivedData/Twin-"
+    let a = base + String(repeating: "a", count: 28)
+    let b = base + String(repeating: "b", count: 28)
+    let paths = [
+      a + "/Build/Intermediates.noindex/main.o", a + "/SourcePackages/checkouts/Edited.swift",
+      b + "/Build/Intermediates.noindex/main.o", a + "/Logs/Build/fake.xcactivitylog",
+      "Library/Logs/Unknown/debug.log", "Library/Caches/com.apple.Safari/entry",
+      "Library/Caches/Shared/file.txt", "Library/Caches/unassigned.bin",
+      "Library/Application Support/MobileSync/Backup/Phone/data",
+      "Library/Containers/com.docker.docker/Data/vms/0/Docker.raw",
+      ".ollama/models/blobs/test.gguf", "Other/Library/Caches/app/fake",
+    ]
+    for (i, path) in paths.enumerated() {
+      let url = home.appendingPathComponent(path)
+      try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+      try Data(repeating: 5, count: (i + 1) * 1000).write(to: url)
+    }
+    let store = Store(defaults: nil, home: home.path)
+    store.add([home])
+    store.scan()
+    try await wait(store)
+    let report = store.snapshot!.report
+    let groups = report.artifacts!
+    precondition(report.bytes == 78000 && groups.reduce(0) { $0 + $1.bytes } == 66000)
+    precondition(groups.filter { $0.kind == "xcode" }.count == 2)
+    precondition(groups.first { $0.kind == "buildLogs" }?.bytes == 4000)
+    precondition(
+      groups.first { $0.name == "com.apple.Safari" }!.guidance.contains("suggests Safari"))
+    precondition(groups.first { $0.name == "Shared" }!.guidance.contains("Unknown owner"))
+    for group in groups {
+      for (category, bytes) in group.categories {
+        var q = store.session(for: category, group: group.id).query
+        q.search = "Artifacts"
+        let result = store.index!.page(q)!
+        precondition(result.bytes == bytes && result.rows.first?.path == group.path)
+        let leaves = result.rows.filter { !$0.folder }
+        precondition(leaves.reduce(0) { $0 + $1.bytes } == bytes)
+        for row in leaves {
+          precondition(store.candidate(row) == nil)
+          var direct = ItemQuery(category: category)
+          direct.search = row.path
+          let found = store.index!.page(direct)!.rows.first { $0.path == row.path }!
+          precondition(store.candidate(found) == nil)
+        }
+      }
+    }
+    for page in ArtifactPage.allCases {
+      store.selected = page.rawValue
+      try capture(store, page == .system ? "System08" : "Developer08", width: 780, height: 560)
+      let panel = NSHostingView(
+        rootView: ArtifactBrowser(store: store, page: page, index: store.index!).frame(
+          width: 510, height: 430
+        ).padding().background(Color(nsColor: .windowBackgroundColor)))
+      panel.frame = NSRect(origin: .zero, size: panel.fittingSize)
+      panel.layoutSubtreeIfNeeded()
+      let bitmap = panel.bitmapImageRepForCachingDisplay(in: panel.bounds)!
+      panel.cacheDisplay(in: panel.bounds, to: bitmap)
+      try bitmap.representation(using: .png, properties: [:])!.write(
+        to: URL(fileURLWithPath: "target/mac/" + page.rawValue + ".png"))
+    }
+    print(
+      "F01-F07 group reconciliation, ownership hints, scoped pages, source, lookalikes and managed locks passed"
+    )
+  }
   @MainActor static func main() async throws {
     _ = NSApplication.shared
     let fm = FileManager.default
@@ -225,6 +292,7 @@ import SwiftUI
     for url in [a, b] { try fm.createDirectory(at: url, withIntermediateDirectories: true) }
     defer { try? fm.removeItem(at: root) }
     try await planning(root)
+    try await artifacts(root)
     if ProcessInfo.processInfo.environment["DISKARD_CACHE_BENCH"] == "1" {
       try compareSuggestions(root)
     }

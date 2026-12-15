@@ -8,14 +8,34 @@ struct ArtifactGroup: Codable, Identifiable {
   var id: String { path }
   var developer: Bool { ["xcode", "npm", "docker", "ollama"].contains(kind) }
   var name: String { URL(fileURLWithPath: path).lastPathComponent }
+  var projectLabel: String {
+    let folder =
+      kind == "buildLogs"
+      ? URL(fileURLWithPath: path).deletingLastPathComponent().deletingLastPathComponent()
+        .lastPathComponent : name
+    guard folder.count > 29, folder.suffix(29).first == "-",
+      folder.suffix(28).utf8.allSatisfy({ 97...122 ~= $0 })
+    else { return folder }
+    return String(folder.dropLast(29)) + " · " + String(folder.suffix(6))
+  }
+  var symbol: String {
+    switch kind {
+    case "xcode": return "hammer"
+    case "npm": return "shippingbox"
+    case "docker": return "externaldrive"
+    case "ollama": return "cube"
+    case "backup": return "iphone"
+    case "cache", "managedCache": return "archivebox"
+    case "logs", "buildLogs", "managedLogs": return "doc.text"
+    default: return "lock"
+    }
+  }
   var title: String {
     switch kind {
-    case "xcode": return "Xcode · " + name
+    case "xcode": return "Xcode · " + projectLabel
     case "npm": return "npm package cache"
     case "buildLogs":
-      return "Xcode build logs · "
-        + URL(fileURLWithPath: path).deletingLastPathComponent().deletingLastPathComponent()
-        .lastPathComponent
+      return "Xcode logs · " + projectLabel
     case "backup": return "Device backups"
     case "system": return "macOS files"
     case "managedCache": return "Shared caches"
@@ -31,13 +51,13 @@ struct ArtifactGroup: Codable, Identifiable {
     switch kind {
     case "xcode":
       return
-        "DerivedData folder. Review old linked objects and registered build logs only. Other files stay locked. Recent modification does not establish project use."
+        "DerivedData folder. Only verified object files with build records unchanged for 30 days qualify. Rebuilding takes time."
     case "npm":
       return
         "Only verified inactive entries can be selected. Offline installs may fail until packages download again."
     case "buildLogs":
       return
-        "Only old manifest-registered activity logs qualify. Moving a log removes diagnostic history."
+        "Only logs listed in a build manifest and unchanged for 30 days qualify. Moving a log removes diagnostic history."
     case "backup": return "Locked · Connect the device and use Manage Backups in Finder."
     case "system": return "Locked · macOS manages these files. Review Storage in System Settings."
     case "managedCache", "managedLogs":
@@ -103,17 +123,26 @@ enum XcodeEvidence {
   }
 
   static func verified(_ row: ItemRow, home: String) -> Bool {
+    let cutoff = Date().addingTimeInterval(-30 * 86400)
     guard let root = project(row, home: home),
       ["o", "xcactivitylog"].contains(row.url.pathExtension),
       let info = oldFile(root.appendingPathComponent("info.plist"), limit: 131072),
       let dict = try? PropertyListSerialization.propertyList(from: info, format: nil)
         as? [String: Any],
+      let lastAccess = dict["LastAccessedDate"] as? Date, lastAccess.timeIntervalSince1970 > 0,
+      lastAccess <= cutoff,
       let workspace = dict["WorkspacePath"] as? String, workspace.hasPrefix("/"),
       let manifest = oldFile(
         root.appendingPathComponent("Logs/Build/LogStoreManifest.plist"), limit: 2_097_152),
       let plist = try? PropertyListSerialization.propertyList(from: manifest, format: nil)
         as? [String: Any],
-      let logs = plist["logs"] as? [String: [String: Any]], !logs.isEmpty
+      let logs = plist["logs"] as? [String: [String: Any]], !logs.isEmpty,
+      logs.values.allSatisfy({ log in
+        guard let start = log["timeStartedRecording"] as? Double,
+          let end = log["timeStoppedRecording"] as? Double
+        else { return false }
+        return start > 0 && start <= end && end <= cutoff.timeIntervalSinceReferenceDate
+      })
     else { return false }
     let parts = row.path.dropFirst(root.path.count + 1).split(separator: "/").map(String.init)
     if row.url.pathExtension == "xcactivitylog" {
@@ -151,24 +180,28 @@ enum ArtifactPage: String, CaseIterable {
   var symbol: String { self == .system ? "externaldrive" : "hammer" }
 }
 
+final class ArtifactSelection: ObservableObject {
+  @Published var groupPath: String?
+  @Published var bucket: String?
+  @Published var search = ""
+  @Published var expanded = Set<String>()
+}
 struct ArtifactBrowser: View {
   @ObservedObject var store: Store
   let page: ArtifactPage
   let index: ScanIndex
-  @State private var groupPath: String?
-  @State private var bucket: String?
-  @State private var search = ""
+  @StateObject private var selection = ArtifactSelection()
   var body: some View {
     let groups = (store.snapshot?.report.artifacts ?? []).filter {
       $0.developer == (page == .tools)
     }
-    if let path = groupPath, let category = bucket,
+    if let path = selection.groupPath, let category = selection.bucket,
       let group = groups.first(where: { $0.path == path && $0.categories[category] != nil })
     {
       HStack {
         Button("All groups", systemImage: "chevron.left") {
-          groupPath = nil
-          bucket = nil
+          selection.groupPath = nil
+          selection.bucket = nil
         }
         Text(group.title).fontWeight(.semibold).lineLimit(1).truncationMode(.middle).help(path)
         Spacer()
@@ -178,28 +211,38 @@ struct ArtifactBrowser: View {
         .id(path + "\u{0}" + category)
     } else {
       let visible = groups.filter {
-        search.isEmpty || $0.title.localizedCaseInsensitiveContains(search)
-          || $0.path.localizedCaseInsensitiveContains(search)
+        selection.search.isEmpty || $0.title.localizedCaseInsensitiveContains(selection.search)
+          || $0.path.localizedCaseInsensitiveContains(selection.search)
       }.sorted { $0.bytes == $1.bytes ? $0.path < $1.path : $0.bytes > $1.bytes }
       VStack(alignment: .leading, spacing: 10) {
         Text(
           page == .system
             ? "Accessible contributors already counted in Storage. This view cannot reproduce Apple’s System Data total."
-            : "Grouped by tool and location. The latest change is a file modification, not evidence that a project was abandoned."
+            : "Grouped by tool and location. Modification dates alone cannot tell you whether a project is still in use."
         )
         .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        TextField("Filter groups or paths", text: $search).textFieldStyle(.roundedBorder)
+        TextField("Filter groups or paths", text: $selection.search).textFieldStyle(.roundedBorder)
         ScrollView {
           LazyVStack(alignment: .leading, spacing: 12) {
             if visible.isEmpty {
               Text(
-                search.isEmpty
+                selection.search.isEmpty
                   ? "No recognized locations in this scan. Unreadable sizes remain unknown."
                   : "No matching groups."
               ).foregroundStyle(.secondary)
             }
             ForEach(visible) { group in
-              DisclosureGroup {
+              DisclosureGroup(
+                isExpanded: Binding(
+                  get: { selection.expanded.contains(group.id) },
+                  set: { value in
+                    if value {
+                      selection.expanded.insert(group.id)
+                    } else {
+                      selection.expanded.remove(group.id)
+                    }
+                  })
+              ) {
                 VStack(alignment: .leading, spacing: 8) {
                   Text(group.path).font(.callout).textSelection(.enabled).fixedSize(
                     horizontal: false, vertical: true)
@@ -207,8 +250,8 @@ struct ArtifactBrowser: View {
                     horizontal: false, vertical: true)
                   ForEach(group.categories.keys.sorted(), id: \.self) { key in
                     Button {
-                      bucket = key
-                      groupPath = group.id
+                      selection.bucket = key
+                      selection.groupPath = group.id
                     } label: {
                       HStack {
                         Text("Inspect " + key)
@@ -221,6 +264,8 @@ struct ArtifactBrowser: View {
                 }.padding(.top, 6)
               } label: {
                 HStack {
+                  Image(systemName: group.symbol).foregroundStyle(Color.accentColor).frame(
+                    width: 22)
                   VStack(alignment: .leading, spacing: 3) {
                     Text(group.title).fontWeight(.semibold).lineLimit(1).truncationMode(.middle)
                     Text(
@@ -234,6 +279,8 @@ struct ArtifactBrowser: View {
                   }
                   Spacer()
                   Text(size(group.bytes)).monospacedDigit()
+                }.contentShape(Rectangle()).onTapGesture {
+                  selection.expanded.formSymmetricDifference([group.id])
                 }
               }.padding(12).background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
             }

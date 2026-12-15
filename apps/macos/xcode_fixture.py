@@ -1,5 +1,7 @@
 """Build a disposable Swift package. Age only its test outputs and records."""
+import datetime
 import os
+import plistlib
 from pathlib import Path
 import subprocess
 
@@ -23,7 +25,23 @@ def build_fixture(home: Path):
     obj, = list(project.glob("Build/Intermediates.noindex/*/Debug/*/Objects-normal/*/main.o"))
     log, = list(project.glob("Logs/Build/*.xcactivitylog"))
     link, = list(obj.parent.glob("*.LinkFileList"))
-    for path in [obj, log, link, project / "info.plist", log.parent / "LogStoreManifest.plist"]:
+    # Xcode abbreviates /private/tmp to /tmp. Normalize only the disposable
+    # linker record, after proving there is just one object with that identity.
+    entry, = link.read_text().splitlines()
+    if not obj.samefile(entry) or Path(entry).resolve(strict=True) != obj:
+        raise ValueError("Linker entry differs from the generated object")
+    link.write_text(str(obj) + "\n")
+    info = project / "info.plist"
+    metadata = plistlib.loads(info.read_bytes())
+    metadata["LastAccessedDate"] = datetime.datetime(2020, 1, 1)
+    info.write_bytes(plistlib.dumps(metadata))
+    manifest = log.parent / "LogStoreManifest.plist"
+    entries = plistlib.loads(manifest.read_bytes())
+    for record in entries["logs"].values():
+        record["timeStartedRecording"] = 599529600.0
+        record["timeStoppedRecording"] = 599529605.0
+    manifest.write_bytes(plistlib.dumps(entries))
+    for path in [obj, log, link, info, manifest]:
         os.utime(path, (1000000000, 1000000000))
     mixed = obj.parent / "Edited.swift"
     mixed.write_text("// local changes")
