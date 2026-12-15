@@ -10,6 +10,18 @@ func fileCount(_ count: UInt64) -> String {
 struct Slice: Identifiable {
   let id: String
   let group: GroupSize
+  var symbol: String {
+    switch id {
+    case "Documents": return "doc.text"
+    case "Developer": return "chevron.left.forwardslash.chevron.right"
+    case "Applications": return "square.grid.2x2"
+    case "AI models": return "cube"
+    case "Caches": return "internaldrive"
+    case "Photos & video": return "photo"
+    case "Archives & installers": return "archivebox"
+    default: return "folder"
+    }
+  }
   var color: Color {
     switch id {
     case "Documents": return .orange
@@ -29,6 +41,15 @@ extension Report {
       if $0.group.bytes == $1.group.bytes { return $0.id < $1.id }
       return $0.group.bytes > $1.group.bytes
     }
+  }
+  // SectorMark starts at twelve o'clock and proceeds clockwise.
+  func ringCategory(_ point: CGPoint) -> String? {
+    let x = point.x - 85
+    let y = point.y - 85
+    let radius = hypot(x, y)
+    guard radius >= 85 * 0.73, radius <= 85 else { return nil }
+    let turn = atan2(x, -y) / (2 * .pi)
+    return category(at: Double(turn < 0 ? turn + 1 : turn) * Double(bytes))
   }
   func category(at angle: Double) -> String? {
     var edge = 0.0
@@ -50,7 +71,7 @@ struct Content: View {
           Text("Choose folders to see what takes up space on your Mac.").foregroundStyle(.secondary)
           VStack(alignment: .leading, spacing: 14) {
             Label("Names and sizes stay on this Mac.", systemImage: "lock")
-            Label("Read-only access. No files are changed.", systemImage: "hand.raised")
+            Label("Read-only scan. Stop at any time.", systemImage: "hand.raised")
             Label("Remove a folder from the scan at any time.", systemImage: "folder")
           }.padding(22).background(.quaternary, in: RoundedRectangle(cornerRadius: 14))
           Button("Choose folders…") { store.choose() }.buttonStyle(.borderedProminent).controlSize(
@@ -83,8 +104,8 @@ struct Content: View {
                   VStack(alignment: .leading) {
                     Text(path).lineLimit(2).truncationMode(.middle)
                     Text("Access expired").foregroundStyle(.secondary)
-                    HStack {
-                      Button("Reconnect…") { store.choose(replacing: path) }
+                    VStack(alignment: .leading) {
+                      Button("Reconnect and scan…") { store.choose(replacing: path) }
                       Button("Forget") { store.remove(path) }
                     }
                   }
@@ -123,7 +144,9 @@ struct Content: View {
               Spacer()
               VStack(spacing: 14) {
                 ProgressView()
-                Text("Scanning \(store.locations.count) folders").font(.title2)
+                Text(
+                  "Scanning \(store.locations.count) \(store.locations.count == 1 ? "folder" : "folders")"
+                ).font(.title2)
                 Text("\(store.visited) entries examined").monospacedDigit()
               }.frame(maxWidth: .infinity)
               Spacer()
@@ -148,7 +171,7 @@ struct Overview: View {
   let snap: Snapshot
   let stale: Bool
   @Binding var selected: String?
-  @State private var angle: Double?
+
   var body: some View {
     let r = snap.report
     VStack(alignment: .leading, spacing: 16) {
@@ -174,20 +197,30 @@ struct Overview: View {
               angle: .value("Bytes", Double(s.group.bytes)), innerRadius: .ratio(0.73),
               angularInset: 1
             ).foregroundStyle(s.color).opacity(selected == nil || selected == s.id ? 1 : 0.45)
-          }.chartAngleSelection(value: $angle).onChange(of: angle) { _, value in
-            if let value { selected = r.category(at: value) }
           }.frame(width: 170, height: 170)
-            .overlay { Text(size(r.bytes)).font(.headline).allowsHitTesting(false) }
+            .overlay {
+              Color.clear.contentShape(Rectangle()).onTapGesture { point in
+                if let category = r.ringCategory(point) { selected = category }
+              }
+              VStack {
+                Text(size(r.bytes)).font(.headline)
+                Text("Scanned").font(.caption).foregroundStyle(.secondary)
+              }.allowsHitTesting(false)
+            }
             .accessibilityHidden(true)
         }
         VStack(alignment: .leading, spacing: 8) {
           Text(stale ? "Stale results" : (r.complete ? "Scan complete" : "Partial results")).font(
             .title2.bold())
-          Text(
-            r.files == 0 && !r.complete
-              ? "Scanned size unknown" : "\(size(r.bytes)) in \(fileCount(r.files))")
+          if r.files == 0 {
+            Text(r.complete ? "No files found in the selected folders." : "Scanned size unknown")
+          } else {
+            Text("\(size(r.bytes)) in \(fileCount(r.files))")
+          }
           Text(snap.date.formatted(date: .abbreviated, time: .standard))
-          Text("Only selected folders · File sizes may differ from space on disk.").font(.callout)
+          Text(
+            "Categories cover readable files in selected folders. Capacity covers the whole volume."
+          ).font(.callout)
             .foregroundStyle(.secondary)
           if r.links > 0 { Text("\(r.links) symbolic links excluded").font(.caption) }
         }
@@ -209,18 +242,16 @@ struct Overview: View {
           Text("\(fileCount(g.files)) · \(size(g.bytes))")
           Button("Clear") {
             selected = nil
-            angle = nil
           }
         }.padding(12).background(.blue.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
       }
       if !r.slices.isEmpty { Text("Storage by category").font(.headline) }
-      ForEach(r.slices) { s in
+      ForEach(Array(r.slices.enumerated()), id: \.element.id) { index, s in
         Button {
           selected = s.id
-          angle = nil
         } label: {
           HStack {
-            Circle().fill(s.color).frame(width: 11, height: 11)
+            Image(systemName: s.symbol).foregroundStyle(s.color).frame(width: 20)
             Text(s.id)
             Spacer()
             Text("\(fileCount(s.group.files))").foregroundStyle(.secondary)
@@ -231,6 +262,11 @@ struct Overview: View {
             in: RoundedRectangle(cornerRadius: 7)
           ).contentShape(Rectangle())
         }.buttonStyle(.plain)
+          .keyboardShortcut(KeyEquivalent(String(index + 1).first!))
+          .accessibilityLabel(Text(s.id))
+          .accessibilityValue(Text("\(fileCount(s.group.files)), \(size(s.group.bytes))"))
+          .accessibilityAddTraits(selected == s.id ? .isSelected : [])
+          .help("Inspect \(s.id) (⌘\(index + 1))")
       }
     }.padding(4)
   }

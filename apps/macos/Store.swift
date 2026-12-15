@@ -3,10 +3,10 @@ import SwiftUI
 struct GroupSize: Decodable { let files, bytes: UInt64 }
 struct Report: Decodable {
   let files, bytes, links: UInt64
-  let skipped, volumes: Int
+  var skipped, volumes: Int
   let categories: [String: GroupSize]
-  let issues: [String]
-  let cancelled, complete: Bool
+  var issues: [String]
+  var cancelled, complete: Bool
   let capacity, available: UInt64?
 }
 struct Snapshot {
@@ -97,6 +97,7 @@ struct Location: Identifiable {
       return
     }
     add(panel.urls)
+    if let replacing, !expired.contains(replacing) { scan() }
   }
   func add(_ urls: [URL]) {
     guard worker == nil else { return }
@@ -178,7 +179,7 @@ struct Location: Identifiable {
         "Scan stopped. Results are incomplete." + (stale ? " Previous scan shown." : "")
       return
     }
-    guard let report else {
+    guard var report else {
       message = "Scan failed. Try again."
       return
     }
@@ -188,10 +189,18 @@ struct Location: Identifiable {
         + (report.issues.first ?? "Check folder access.")
       return
     }
+    if !expired.isEmpty {
+      report.complete = false
+      report.skipped += expired.count
+      report.issues = Array(
+        (expired.map { "\($0) · Access expired. Reconnect in Scan folders." } + report.issues)
+          .prefix(100))
+    }
     stale = false
     snapshot = Snapshot(report: report, date: Date(), paths: paths)
     if !report.complete {
-      message = "Partial scan. Size is unknown for \(report.skipped) skipped locations."
+      message =
+        "Partial scan. Size is unknown for \(report.skipped) skipped \(report.skipped == 1 ? "location" : "locations")."
     }
   }
 }

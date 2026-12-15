@@ -73,3 +73,9 @@ The sample folder model uses one category per location. Verify mixed file types,
 The first [Swift fixture](../apps/macos/Tests.swift) reported unknown capacity. Logging the skipped reason showed that Foundation returned a path through the /var symlink even after resolving the temporary URL. Creating fixtures under /private/tmp fixed the test while preserving Rust's link exclusion. Assert coverage before diagnosing storage arithmetic.
 
 Keep UI rendering, state tests and OS permission checks separate. The [sandbox harness](../apps/macos/Sandbox.swift) reused the two-launch probe fixture with the production store, bridge and read-only entitlements. The first launch excluded the sibling. The second measured 2,050 files after restoring the first bookmark and granting the second folder. This covers a stable local signature. Recheck after signing changes. The [verification record](v0.4.md) keeps picker and keyboard acceptance separate from rendered screenshots.
+
+## 2026-12-15 | Verify the actual control
+
+The angle lookup tests passed while real ring clicks left the prior category selected. Compare a different segment, row and shortcut against the same fixture and inspect selected state in the accessibility tree. The explicit tap handler passed this check. Screen reader speech remains a separate check.
+
+A saved grant can expire before Rust receives the roots. Compare requested and active scope when deciding completeness. The [native checks](../apps/macos/Tests.swift) now exercise an expired grant alongside a readable folder and recovery. Use a separate bundle identifier when testing onboarding against a Mac with real grants.

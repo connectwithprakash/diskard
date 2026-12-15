@@ -8,11 +8,13 @@ import SwiftUI
     }
     fatalError("Scan timed out")
   }
-  @MainActor static func capture(_ store: Store, _ name: String) throws {
+  @MainActor static func capture(
+    _ store: Store, _ name: String, width: CGFloat = 940, height: CGFloat = 640
+  ) throws {
     let view = NSHostingView(
-      rootView: Content(store: store).frame(width: 940, height: 640).background(
+      rootView: Content(store: store).frame(width: width, height: height).background(
         Color(nsColor: .windowBackgroundColor)))
-    view.frame = NSRect(x: 0, y: 0, width: 940, height: 640)
+    view.frame = NSRect(x: 0, y: 0, width: width, height: height)
     view.layoutSubtreeIfNeeded()
     let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
     view.cacheDisplay(in: view.bounds, to: rep)
@@ -37,12 +39,23 @@ import SwiftUI
     defaults.set([a.path: Data([1, 2])], forKey: "folders")
     let expired = Store(defaults: defaults)
     precondition(expired.expired == [a.path])
+    expired.add([b])
+    expired.scan()
+    try await wait(expired)
+    precondition(
+      expired.snapshot?.report.complete == false && expired.snapshot?.report.skipped == 1)
+    expired.add([a])
+    expired.scan()
+    try await wait(expired)
+    precondition(expired.expired.isEmpty && expired.snapshot?.report.complete == true)
     expired.remove(a.path)
+    expired.remove(b.path)
     store.add([a, b])
     store.remove(b.path)
     store.scan()
     try await wait(store)
     precondition(store.snapshot?.report.files == 0 && store.snapshot?.report.capacity != nil)
+    try capture(store, "Empty")
     print("B01 B02 B05 empty scope, expired grant and volume passed")
     for (name, count) in [
       ("archive.zip", 100000), ("notes.pdf", 45000), ("main.swift", 12000), ("image.jpg", 25000),
@@ -52,6 +65,7 @@ import SwiftUI
     store.add([b])
     store.remove(a.path)
     store.scan()
+    try capture(store, "Progress")
     store.stop()
     try await wait(store)
     precondition(store.snapshot == nil && store.message.contains("stopped"))
@@ -62,6 +76,9 @@ import SwiftUI
     precondition(
       first.report.category(at: 0) == "Archives & installers"
         && first.report.category(at: 110000) == "Documents")
+    precondition(first.report.ringCategory(CGPoint(x: 155, y: 85)) == "Archives & installers")
+    precondition(first.report.ringCategory(CGPoint(x: 15, y: 85)) == "Documents")
+    precondition(first.report.ringCategory(CGPoint(x: 85, y: 85)) == nil)
     try capture(store, "Overview")
     print("B03 B06 cancellation, retry and chart selection passed")
     try Data([1]).write(to: b.appendingPathComponent("new.txt"))
@@ -75,10 +92,12 @@ import SwiftUI
     precondition(
       store.stale && store.snapshot?.date == refreshed.date
         && store.message.contains("Refresh failed"))
+    try capture(store, "Stale", width: 760, height: 520)
     store.add([a])
     store.scan()
     try await wait(store)
     precondition(store.snapshot?.report.skipped == 1 && store.snapshot?.report.complete == false)
+    try capture(store, "Partial", width: 760, height: 520)
     try fm.moveItem(at: root.appendingPathComponent("Moved"), to: b)
     store.scan()
     try await wait(store)
