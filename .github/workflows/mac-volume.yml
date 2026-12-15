@@ -1,7 +1,7 @@
 name: Isolated Mac volume validation
 on:
   push:
-    branches: [validation/mac-planning-v06]
+    branches: [validation/mac-refresh-v060]
 permissions:
   contents: read
 jobs:
@@ -10,6 +10,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - order: candidate-first
+            image: macos-26
           - order: baseline-first
             image: macos-26
     runs-on: ${{ matrix.image }}
@@ -27,6 +29,7 @@ jobs:
       - name: Verify signed app and exercise startup volume
         env:
           BENCHMARK_ORDER: ${{ matrix.order }}
+          DISKARD_CACHE_BENCH: "1"
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
           sw_vers

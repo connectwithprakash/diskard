@@ -21,6 +21,38 @@ import SwiftUI
     try rep.representation(using: .png, properties: [:])!.write(
       to: URL(fileURLWithPath: "target/mac/" + name + ".png"))
   }
+  // Use the same files in both modes. Disable only candidate discovery, not
+  // the explorer, directory traversal or callback into Swift.
+  @MainActor static func compareSuggestions(_ root: URL) throws {
+    let home = root.appendingPathComponent("BenchmarkHome")
+    let cache = home.appendingPathComponent(".npm/_cacache/content-v2/sha512/aa/bb")
+    try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
+    let count = 2048
+    for i in 1...count {
+      let url = cache.appendingPathComponent(String(format: "%0124x", i))
+      try Data(repeating: 42, count: i).write(to: url)
+      var times = [
+        timeval(tv_sec: 1_000_000_000, tv_usec: 0), timeval(tv_sec: 1_000_000_000, tv_usec: 0),
+      ]
+      precondition(utimes(url.path, &times) == 0)
+    }
+    let paths = [home.path]
+    precondition(Worker().scan(paths, home: home.path)?.suggestions?.count == 100)
+    for enabled in [false, true, true, false] {
+      let worker = Worker()
+      let start = ProcessInfo.processInfo.systemUptime
+      let report = worker.scan(paths, home: enabled ? home.path : nil)!
+      let elapsed = ProcessInfo.processInfo.systemUptime - start
+      precondition(report.files == UInt64(count) && report.bytes == UInt64(count * (count + 1) / 2))
+      let expected: [UInt64] = enabled ? (1949...2048).reversed().map { UInt64($0) } : []
+      precondition(report.suggestions?.map(\.bytes) == expected)
+      print("CACHE enabled=\(enabled) files=\(count) elapsed_ms=\(Int(elapsed*1000))")
+    }
+    for i in 1...count {
+      let bytes = try Data(contentsOf: cache.appendingPathComponent(String(format: "%0124x", i)))
+      precondition(bytes == Data(repeating: 42, count: i))
+    }
+  }
   @MainActor static func planning(_ root: URL) async throws {
     let fm = FileManager.default
     let suite = "org.diskard.plan." + UUID().uuidString
@@ -145,6 +177,9 @@ import SwiftUI
     for url in [a, b] { try fm.createDirectory(at: url, withIntermediateDirectories: true) }
     defer { try? fm.removeItem(at: root) }
     try await planning(root)
+    if ProcessInfo.processInfo.environment["DISKARD_CACHE_BENCH"] == "1" {
+      try compareSuggestions(root)
+    }
     let key = "org.diskard.tests." + UUID().uuidString
     let defaults = UserDefaults(suiteName: key)!
     defer { defaults.removePersistentDomain(forName: key) }

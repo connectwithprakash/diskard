@@ -34,10 +34,14 @@ impl Suggestions {
         }
     }
     pub fn record(&mut self, path: &Path, m: &Metadata) {
-        if !path.file_name().is_some_and(|n| digest_part(n, 124)) {
+        let Some(base) = &self.base else { return };
+        // Reject unrelated paths before walking their components. The shortest
+        // possible suffix is /aa/bb/ followed by 124 hex characters.
+        if path.as_os_str().len() < base.as_os_str().len() + 131
+            || !path.file_name().is_some_and(|n| digest_part(n, 124))
+        {
             return;
         }
-        let Some(base) = &self.base else { return };
         let Ok(relative) = path.strip_prefix(base) else {
             return;
         };
@@ -58,6 +62,15 @@ impl Suggestions {
         {
             return;
         }
+        // The scanner already deduplicates paths. Only build an identity and
+        // own the path when the entry can displace the current smallest row.
+        if self.largest.len() == 100 {
+            let Reverse((bytes, existing, _, _)) = self.largest.peek().unwrap();
+            if (m.len(), path) <= (*bytes, existing.as_path()) {
+                return;
+            }
+            self.largest.pop();
+        }
         let token = format!(
             "{}:{}:{}:{}:{}",
             m.dev(),
@@ -68,9 +81,6 @@ impl Suggestions {
         );
         self.largest
             .push(Reverse((m.len(), path.into(), token, m.mtime())));
-        if self.largest.len() > 100 {
-            self.largest.pop();
-        }
     }
     pub fn entries(self) -> impl Iterator<Item = (u64, PathBuf, String, i64)> {
         self.largest.into_sorted_vec().into_iter().map(|v| v.0)
@@ -98,6 +108,15 @@ mod tests {
         for i in 0..101 {
             candidates.record(&path(i), &m);
         }
-        assert_eq!(candidates.entries().count(), 100);
+        let paths: Vec<_> = candidates.entries().map(|(_, p, _, _)| p).collect();
+        assert_eq!(paths, (1..=100).rev().map(path).collect::<Vec<_>>());
+        let mut reverse = Suggestions::new(Some(home), m.uid(), now);
+        for i in (0..101).rev() {
+            reverse.record(&path(i), &m);
+        }
+        assert_eq!(
+            reverse.entries().map(|(_, p, _, _)| p).collect::<Vec<_>>(),
+            paths
+        );
     }
 }
