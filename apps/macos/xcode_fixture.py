@@ -58,9 +58,14 @@ def build_fixture(home: Path):
     )
     source = sources / "main.swift"
     project = home / "Library/Developer/Xcode/DerivedData" / ("Twin-" + "a"*28)
+    # Ask Xcode to finalize a separate result bundle before exit. The
+    # acceptance checks still require its real DerivedData activity log.
     for attempt in range(3):
         source.write_text(f'print("fixture {attempt}")\n')
-        subprocess.run(["xcodebuild", "-scheme", "Twin", "-destination", "platform=macOS",
+        result_args = ["-resultBundlePath", home.parent / f"Run{attempt}.xcresult"]
+        if attempt == 2:
+            result_args = []
+        subprocess.run(["xcodebuild", *result_args, "-scheme", "Twin", "-destination", "platform=macOS",
                         "-derivedDataPath", project, "-disableAutomaticPackageResolution",
                         "CODE_SIGNING_ALLOWED=NO", "build"], cwd=package,
                        stdout=subprocess.DEVNULL, timeout=180, check=True)
