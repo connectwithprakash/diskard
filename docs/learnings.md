@@ -211,3 +211,7 @@ Check the icon resolved by NSWorkspace for a freshly extracted app. An icon file
 Two artifact checks passed out of 36. Normalizing by the two observed results alone would have produced 80/100 despite no exercised user journey. Keep evidence coverage independent of quality, withhold the total for incomplete categories and check release blockers separately. A single coordinator should reconcile overlapping reports against stable check IDs. Test a score reader with empty cells, duplicates, invalid values and altered weights as well as perfect scores.
 
 Proposal for agent-stack: trial the review with independent reviewers and a retest before extracting a reusable app-quality-review skill. Keep the scoring method, evidence contract and release gates separate from app-specific fixtures, platform assumptions and local vault paths.
+
+### Cross-device review
+
+Pin the release tag, build number and independent digest in reviewer instructions. Test an anonymous download in an empty directory. Keep the assignment and report template portable, and provide the discovery tester only the prepared fixture before revealing expected paths. Local vault verification cannot demonstrate remote sync or Gatekeeper acceptance.
