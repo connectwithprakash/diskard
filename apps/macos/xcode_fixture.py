@@ -2,6 +2,7 @@
 import datetime
 import gzip
 import time
+import zlib
 import os
 import plistlib
 from pathlib import Path
@@ -12,24 +13,38 @@ def completed_log(project: Path):
     # The build service may finish publishing records after xcodebuild exits.
     directory = project / "Logs/Build"
     manifest = directory / "LogStoreManifest.plist"
-    deadline = time.monotonic() + 30
+    deadline = time.monotonic() + 20
     previous = None
+    reason = "no complete registered build log"
     while time.monotonic() < deadline:
         try:
             entries = plistlib.loads(manifest.read_bytes())["logs"]
-            log, = directory.glob("*.xcactivitylog")
-            record = entries[log.stem]
-            if (record["fileName"] == log.name and record["timeStoppedRecording"] > 0
-                    and gzip.decompress(log.read_bytes())):
-                current = tuple(p.stat().st_mtime_ns for p in
-                                (manifest, log, project / "info.plist"))
+            candidates = []
+            for log in sorted(directory.glob("*.xcactivitylog")):
+                record = entries.get(log.stem, {})
+                if (record.get("fileName") != log.name
+                        or record.get("domainType") != "Xcode.IDEActivityLogDomainType.BuildLog"
+                        or record.get("timeStoppedRecording", 0) <= 0):
+                    continue
+                try:
+                    if gzip.decompress(log.read_bytes()):
+                        candidates.append(log)
+                except (OSError, EOFError, zlib.error):
+                    continue
+            reason = f"{len(entries)} records, {len(candidates)} complete logs"
+            if candidates:
+                log = candidates[0]
+                current = (log.name, manifest.stat().st_mtime_ns, log.stat().st_mtime_ns,
+                           (project / "info.plist").stat().st_mtime_ns)
                 if previous == current:
                     return log
                 previous = current
-        except (OSError, EOFError, KeyError, ValueError, plistlib.InvalidFileException):
+        except (OSError, KeyError, ValueError, plistlib.InvalidFileException) as exc:
+            reason = type(exc).__name__
             previous = None
         time.sleep(1)
-    raise TimeoutError("Xcode did not finish writing a matching activity log and manifest")
+    print("Incomplete Xcode fixture:", reason, flush=True)
+    return None
 
 
 def build_fixture(home: Path):
@@ -42,14 +57,19 @@ def build_fixture(home: Path):
         '.executableTarget(name:"Twin", path:"Sources")])\n'
     )
     source = sources / "main.swift"
-    source.write_text('print("fixture")\n')
     project = home / "Library/Developer/Xcode/DerivedData" / ("Twin-" + "a"*28)
-    subprocess.run(["xcodebuild", "-scheme", "Twin", "-destination", "platform=macOS",
-                    "-derivedDataPath", project, "-disableAutomaticPackageResolution",
-                    "CODE_SIGNING_ALLOWED=NO", "build"], cwd=package,
-                   stdout=subprocess.DEVNULL, timeout=180, check=True)
+    for attempt in range(3):
+        source.write_text(f'print("fixture {attempt}")\n')
+        subprocess.run(["xcodebuild", "-scheme", "Twin", "-destination", "platform=macOS",
+                        "-derivedDataPath", project, "-disableAutomaticPackageResolution",
+                        "CODE_SIGNING_ALLOWED=NO", "build"], cwd=package,
+                       stdout=subprocess.DEVNULL, timeout=180, check=True)
+        log = completed_log(project)
+        if log is not None:
+            break
+    else:
+        raise TimeoutError("No complete registered Xcode activity log after three builds")
     obj, = list(project.glob("Build/Intermediates.noindex/*/Debug/*/Objects-normal/*/main.o"))
-    log = completed_log(project)
     link, = list(obj.parent.glob("*.LinkFileList"))
     # Xcode abbreviates /private/tmp to /tmp. Normalize only the disposable
     # linker record, after proving there is just one object with that identity.

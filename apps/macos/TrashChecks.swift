@@ -109,6 +109,7 @@ import AppKit
       var q = ItemQuery(category: "Developer")
       q.search = suffix
       if suffix == ".xcactivitylog" {
+        q.before = 1_000_000_001
         q.group = store.snapshot!.report.artifacts!.first { $0.kind == "buildLogs" }!.path
       }
       return store.index!.page(q)!.rows.first { !$0.folder && $0.name.hasSuffix(suffix) }!
