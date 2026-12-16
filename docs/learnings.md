@@ -195,3 +195,9 @@ A disposable signed app tested a real security-scoped bookmark across two launch
 - Exercise real controls and render the detail pane independently. A full split-view bitmap missed text even though accessibility exposed the controls. Direct light and dark renders revealed identical labels on scans completed within one second.
 - Serialize local test and archive builds sharing the same Cargo target. Changing remap flags during Swift linking caused the static library to change beneath the linker.
 - [Repeat with the new code bypassed](https://github.com/connectwithprakash/diskard/actions/runs/49724395792) before attributing a stall to it. The largest refresh polling gap remained 250 ms with history scope checks skipped. Collect a timestamp and scan phase for each long gap in future benchmarks. Keep UI latency, worker traversal and history persistence as separate measurements.
+
+### v0.9.0 beta 1 responsiveness
+
+Use two independent clocks when diagnosing apparent UI stalls. In the [paired diagnostic run](https://github.com/connectwithprakash/diskard/actions/runs/49727600579), a Swift task resumed after 280 ms during traversal. The main dispatch timer had just run 10 ms earlier and its worst interval was 26 ms for that scan. A delayed task alone cannot establish UI starvation. Log the phase and progress at the delay. A dispatch timer also cannot measure a rendered frame.
+
+Check observable fan-out separately. Before the change, 1,000 progress updates produced 1,000 store notifications, including observers that read disk capacity. A dedicated progress object delivered 1,000 counter notifications and zero store notifications. Keep a positive control for lifecycle notifications. The hosted scan harness has no SwiftUI window and cannot establish the user-visible speedup.
