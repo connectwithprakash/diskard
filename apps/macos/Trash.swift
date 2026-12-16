@@ -134,7 +134,7 @@ extension Store {
       cleanup.available = capacityNow?.free
       cleanup.measured = Date()
       cleanup.running = false
-      scan()
+      scan(manual: false)
     }
   }
 

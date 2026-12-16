@@ -87,6 +87,10 @@ struct Planning {
   }
   func contains(_ row: ItemRow) -> Bool { items.contains { $0.id == row.key } }
   func hidden(_ row: ItemRow) -> Bool { excluded.contains(row.fingerprint) }
+  mutating func restoreSuggestions() {
+    excluded.removeAll()
+    defaults?.removeObject(forKey: "hidden.v1")
+  }
   mutating func hide(_ row: ItemRow, _ value: Bool) {
     if value { excluded.insert(row.fingerprint) } else { excluded.remove(row.fingerprint) }
     defaults?.set(Array(excluded), forKey: "hidden.v1")

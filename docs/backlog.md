@@ -157,3 +157,7 @@ Scan mixed homes with identical Xcode project names, verified object and activit
 ### F01 and F05 compact window regression
 
 At 800 by 560, expand Docker and then all groups with long paths. Keep the sidebar, filter and Overview visible. Filter two Xcode projects with the same name, inspect a locked source file and return by keyboard. Verify scoped file counts and sizes still match after grouping memory optimizations.
+
+### G01 through G06 beta acceptance fixture
+
+Use a disposable home and a per-test local history file. Start disabled, enable capture, then change one document and remove another category. Check actual 7, 30 and 90 day observations, the largest increase and current-only navigation. Reject partial results, changed roots, replacement directories, volume and classifier mismatches. Automatic refresh, cleanup reconciliation, cancelled work and scans spanning a privacy change cannot append history. Prune expired records, inspect persisted fields, cancel erasure, exercise a failed erase and confirm successful erasure across restart. Keep the separate launch summary, exclusions, preferences and live files intact. Verify a signed bookmark across launches.

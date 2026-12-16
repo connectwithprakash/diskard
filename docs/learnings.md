@@ -183,3 +183,7 @@ The [final comparisons](https://github.com/connectwithprakash/diskard/actions/ru
 A hosted Xcode run produced zero registered build logs after three builds. A readiness check must distinguish missing records from delayed files and multiple valid outputs. Require a complete registered log, bound the retries, and keep the retry outside the cleanup operation. A local mixed-log test accepted just the complete registered file.
 
 [Both platforms passed together](https://github.com/connectwithprakash/diskard/actions/runs/49716258090) after requesting explicit Xcode result bundles during fixture setup. Keep the exact manifest requirement and record which stage fails. This successful run does not guarantee that every Xcode environment will produce activity logs.
+
+## v0.9 | Validate identity across process boundaries
+
+A disposable signed app tested a real security-scoped bookmark across two launches. The volume UUID and directory inode stayed stable, a sibling differed, and an atomic write in container Application Support survived relaunch and could be removed. Use a separate aggregate schema with hashed identity. Never serialize a scan report to implement history because a report also contains paths and suggestions. Exercise privacy changes while work is in flight.

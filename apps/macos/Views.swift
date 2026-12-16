@@ -154,7 +154,9 @@ struct Content: View {
               Text("Users couldn’t be listed. Use Add folders to include specific locations.").font(
                 .callout)
             }
-            if let name = store.selected, let index = store.index {
+            if store.selected == "History" {
+              HistoryView(store: store)
+            } else if let name = store.selected, let index = store.index {
               if let page = ArtifactPage(rawValue: name) {
                 // Bound the detail pane independently of expanded path text.
                 GeometryReader { area in
@@ -440,6 +442,7 @@ struct StorageSidebar: View {
     VStack(spacing: 0) {
       List(selection: selection) {
         Label("Overview", systemImage: "chart.pie").tag("Overview")
+        Label("History", systemImage: "clock.arrow.circlepath").tag("History")
         if store.index != nil {
           Section("Investigate") {
             ForEach(ArtifactPage.allCases, id: \.rawValue) { page in
@@ -531,6 +534,47 @@ struct StorageSettings: View {
           "Adding access starts a read-only scan. Removing a location clears results and leaves files untouched."
         ).font(.callout).foregroundStyle(.secondary)
       }
+      Section("Appearance") {
+        Picker("Appearance", selection: $store.appearance) {
+          ForEach(Appearance.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+        }.pickerStyle(.segmented)
+      }
+      Section("Local history") {
+        Toggle("Keep scan history", isOn: $store.history.enabled)
+        Text(
+          "Save category totals from complete manual scans for up to 90 days. Turning this off stops new entries. Existing entries expire or can be erased below."
+        ).font(.callout).foregroundStyle(.secondary)
+        HStack {
+          Text("\(store.history.points.count) saved scans")
+          Spacer()
+          Button("Erase history…", role: .destructive) { store.history.confirming = true }
+            .disabled(store.history.points.isEmpty && store.history.failure == nil)
+        }.alert("Erase local scan history?", isPresented: $store.history.confirming) {
+          Button("Cancel", role: .cancel) {}
+          Button("Erase history", role: .destructive) { store.history.erase() }
+        } message: {
+          Text(
+            "This clears the history graph and saved comparisons. Your files, last summary and exclusions stay unchanged."
+          )
+        }
+        if let failure = store.history.failure { Text(failure).foregroundStyle(.orange) }
+      }
+      Section("Suggestion exclusions") {
+        Text("\(store.plan.excluded.count) hidden entries")
+        ForEach(store.suggestions.filter { store.plan.hidden($0) }) { row in
+          HStack {
+            Text(row.path).lineLimit(2).truncationMode(.middle).help(row.path)
+            Spacer()
+            Button("Restore") { store.plan.hide(row, false) }
+          }
+        }
+        if !store.plan.excluded.isEmpty {
+          Text(
+            "Only matches from the current scan show paths. Other entries are stored as fingerprints."
+          ).font(.callout)
+          Button("Restore all suggestions") { store.plan.restoreSuggestions() }
+        }
+      }
       Section("On launch") {
         Toggle(isOn: $store.remember) {
           Text("Remember last summary")
@@ -548,7 +592,7 @@ struct StorageSettings: View {
           "View the project on GitHub",
           destination: URL(string: "https://github.com/connectwithprakash/diskard")!)
       }
-    }.formStyle(.grouped).frame(width: 510, height: 530)
+    }.formStyle(.grouped).frame(width: 530, height: 560)
   }
 }
 

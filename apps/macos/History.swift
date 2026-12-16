@@ -1,0 +1,277 @@
+import Charts
+import CryptoKit
+import SwiftUI
+
+enum Appearance: String, CaseIterable {
+  case system = "System"
+  case light = "Light"
+  case dark = "Dark"
+  var scheme: ColorScheme? {
+    switch self {
+    case .system: nil
+    case .light: .light
+    case .dark: .dark
+    }
+  }
+}
+
+// Deliberately independent of Report, which also contains paths and item identities.
+struct ScanScope: Codable, Equatable {
+  let volume, roots: String
+  let classifier: Int
+  static func identify(_ paths: [String], generation: String) -> Self? {
+    guard !paths.isEmpty else { return nil }
+    var volumes = Set<String>()
+    var hash = SHA256()
+    hash.update(data: Data(generation.utf8))
+    for path in paths.sorted() {
+      var info = stat()
+      let url = URL(fileURLWithPath: path, isDirectory: true)
+      guard lstat(path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR,
+        let uuid = try? url.resourceValues(forKeys: [.volumeUUIDStringKey]).volumeUUIDString
+      else { return nil }
+      volumes.insert(uuid)
+      hash.update(data: Data("\u{0}\(uuid)\u{0}\(info.st_ino)\u{0}\(path)".utf8))
+    }
+    let volume = Data(SHA256.hash(data: Data(volumes.sorted().joined(separator: "|").utf8)))
+      .base64EncodedString()
+    return Self(volume: volume, roots: Data(hash.finalize()).base64EncodedString(), classifier: 1)
+  }
+  func mismatch(_ old: Self) -> String? {
+    if volume != old.volume { return "The storage volume changed." }
+    if roots != old.roots { return "Scan locations or permissions changed." }
+    if classifier != old.classifier { return "Category definitions changed." }
+    return nil
+  }
+}
+
+struct Observation: Codable, Identifiable {
+  let id: UUID
+  let date: Date
+  let scope: ScanScope
+  let bytes: [String: UInt64]
+  var total: UInt64 { bytes.values.reduce(0, +) }
+  func changes(from old: Self) -> [Change] {
+    guard date > old.date, scope == old.scope else { return [] }
+    return Set(bytes.keys).union(old.bytes.keys).map {
+      Change(id: $0, before: old.bytes[$0, default: 0], after: bytes[$0, default: 0])
+    }.sorted {
+      $0.delta == $1.delta ? $0.id < $1.id : $0.delta > $1.delta
+    }
+  }
+}
+
+struct Change: Identifiable {
+  let id: String
+  let before, after: UInt64
+  var delta: Int64 { Int64(clamping: after) - Int64(clamping: before) }
+  var label: String { delta == 0 ? "No change" : (delta > 0 ? "+" : "−") + size(delta.magnitude) }
+}
+
+struct ScanHistory {
+  static let lifetime: TimeInterval = 90 * 86400
+  let file: URL?
+  private(set) var points: [Observation] = []
+  private(set) var failure: String?
+  private(set) var epoch = UUID()
+  var confirming = false
+  var days = 30
+  var startID: UUID?
+  var endID: UUID?
+  var enabled: Bool { didSet { epoch = UUID() } }
+  init(file: URL?, enabled: Bool, now: Date = Date()) {
+    self.file = file
+    self.enabled = enabled
+    guard let file else { return }
+    do {
+      let data = try Data(contentsOf: file)
+      let decoded = try JSONDecoder().decode([Observation].self, from: data)
+      guard
+        decoded.allSatisfy({ entry in
+          var sum: UInt64 = 0
+          for n in entry.bytes.values {
+            let (next, overflow) = sum.addingReportingOverflow(n)
+            if overflow { return false }
+            sum = next
+          }
+          return true
+        }), Set(decoded.map(\.id)).count == decoded.count
+      else { throw CocoaError(.fileReadCorruptFile) }
+      points = decoded.sorted { $0.date < $1.date }
+      prune(now)
+    } catch CocoaError.fileReadNoSuchFile {} catch {
+      failure = "History couldn’t be read. Reopen Diskard to retry or erase history."
+    }
+  }
+  func window(scope: ScanScope, now: Date) -> [Observation] {
+    let earliest = now.addingTimeInterval(-Double(days) * 86400)
+    return points.filter { $0.scope == scope && $0.date >= earliest && $0.date <= now }
+  }
+  private mutating func save(_ next: [Observation]) {
+    guard let file else {
+      failure = "Local history storage is unavailable."
+      return
+    }
+    do {
+      try FileManager.default.createDirectory(
+        at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+      try JSONEncoder().encode(next).write(to: file, options: .atomic)
+      points = next
+      failure = nil
+    } catch { failure = "History couldn’t be saved. Check available storage and reopen Diskard." }
+  }
+  mutating func prune(_ now: Date) {
+    let recent = points.filter { now.timeIntervalSince($0.date) <= Self.lifetime }
+    if recent.count != points.count {
+      points = recent
+      save(recent)
+    }
+  }
+  mutating func record(_ report: Report, scope: ScanScope, date: Date, token: UUID) {
+    guard enabled, token == epoch, failure == nil, report.complete, !report.cancelled,
+      report.skipped == 0
+    else { return }
+    let point = Observation(
+      id: UUID(), date: date, scope: scope, bytes: report.categories.mapValues(\.bytes))
+    save(points.filter { date.timeIntervalSince($0.date) <= Self.lifetime } + [point])
+    startID = nil
+    endID = nil
+  }
+  mutating func erase() {
+    epoch = UUID()
+    confirming = false
+    // Only unlink the dedicated file. Never remove a directory or follow a link.
+    guard let file, unlink(file.path) == 0 || errno == ENOENT else {
+      failure = "History couldn’t be erased. Check access and try again."
+      return
+    }
+    points = []
+    failure = nil
+    startID = nil
+    endID = nil
+  }
+}
+
+struct HistoryView: View {
+  @ObservedObject var store: Store
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 16) {
+        Toggle("Keep scan history", isOn: $store.history.enabled).toggleStyle(.switch)
+        Text(
+          store.history.enabled
+            ? "Complete manual scans save category totals locally for 90 days."
+            : "Recording is off. Saved totals expire after 90 days. Manage or erase them in Settings."
+        ).foregroundStyle(.secondary)
+        if let error = store.history.failure { Text(error).foregroundStyle(.orange) }
+        if store.worker != nil {
+          Text("Waiting for scan results…")
+        } else if let scope = store.historyScope {
+          if store.snapshot?.report.complete == false || store.stale {
+            Text(
+              "Incomplete or outdated results can’t be compared. Scan a readable folder to start a new baseline."
+            ).foregroundStyle(.orange)
+          }
+          comparisons(scope)
+        } else {
+          Text("Choose accessible scan locations to establish a baseline.")
+          SettingsLink { Text("Review locations") }
+        }
+      }.frame(maxWidth: .infinity, alignment: .leading).padding(4)
+    }
+  }
+  @ViewBuilder func comparisons(_ scope: ScanScope) -> some View {
+    let points = store.history.window(scope: scope, now: Date())
+    Picker("Period", selection: $store.history.days) {
+      ForEach([7, 30, 90], id: \.self) { Text("\($0) days").tag($0) }
+    }.pickerStyle(.segmented).onChange(of: store.history.days) {
+      store.history.startID = nil
+      store.history.endID = nil
+    }
+    if let first = points.first, let last = points.last {
+      Chart(points) { point in
+        PointMark(x: .value("Scan", point.date), y: .value("Storage", Double(point.total)))
+          .accessibilityLabel(stamp(point)).accessibilityValue(size(point.total))
+      }.chartYAxis {
+        AxisMarks { value in
+          AxisGridLine()
+          AxisValueLabel {
+            if let y = value.as(Double.self), y >= 0, y < Double(UInt64.max) {
+              Text(size(UInt64(y)))
+            }
+          }
+        }
+      }.chartYScale(range: .plotDimension(padding: 10)).frame(height: 135)
+      if first.date < last.date {
+        let start = points.first { $0.id == store.history.startID && $0.date < last.date } ?? first
+        let end = points.first { $0.id == store.history.endID && $0.date > start.date } ?? last
+        dates("From", start, points.filter { $0.date < last.date }, true)
+        dates("To", end, points.filter { $0.date > start.date }, false)
+        let changes = end.changes(from: start)
+        if let top = changes.first, top.delta > 0 {
+          Text("Largest increase · \(top.id) \(top.label)").font(.headline)
+        } else {
+          Text("No category grew.")
+        }
+        let live =
+          store.canPlan && store.liveScope == scope && store.snapshot?.report.complete == true
+          && store.index != nil
+        if !live {
+          Text("Run a complete scan to inspect current files.").foregroundStyle(.secondary)
+        }
+        ForEach(changes) { change in
+          let present = store.snapshot?.report.categories[change.id]?.files ?? 0 > 0
+          Divider()
+          HStack {
+            VStack(alignment: .leading) {
+              Text(change.id).bold()
+              Text("\(size(change.before)) → \(size(change.after))").foregroundStyle(.secondary)
+            }
+            Spacer()
+            Text(change.label).monospacedDigit()
+            if live {
+              if present {
+                Button("Inspect") { store.selected = change.id }.accessibilityLabel(
+                  "Inspect \(change.id)")
+              } else {
+                Text("No current items").foregroundStyle(.secondary)
+              }
+            }
+          }
+        }
+      } else {
+        Text("Baseline · \(stamp(first)) · \(size(first.total))").bold()
+        Text("Save another complete scan of the same locations to see changes.")
+      }
+    } else {
+      if let previous = store.history.points.last, let reason = scope.mismatch(previous.scope) {
+        Text(reason).bold()
+      }
+      Text(
+        "No matching scans in this period. With history on, start a manual scan to set a new baseline."
+      )
+    }
+  }
+  func stamp(_ point: Observation) -> String {
+    point.date.formatted(date: .abbreviated, time: .standard)
+  }
+  func dates(_ label: String, _ current: Observation, _ options: [Observation], _ from: Bool)
+    -> some View
+  {
+    HStack {
+      Text(label).frame(width: 40, alignment: .leading)
+      Menu("\(stamp(current)) · \(size(current.total))") {
+        ForEach(options) { p in
+          Button("\(stamp(p)) · \(size(p.total))") {
+            if from {
+              store.history.startID = p.id
+              store.history.endID = nil
+            } else {
+              store.history.endID = p.id
+            }
+          }
+        }
+      }
+    }
+  }
+}

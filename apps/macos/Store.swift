@@ -144,9 +144,34 @@ struct Location: Identifiable {
   }
   @Published var restored = false
   private var launched = false
+  @Published var appearance: Appearance {
+    didSet { defaults?.set(appearance.rawValue, forKey: "appearance") }
+  }
+  @Published var history: ScanHistory {
+    didSet {
+      if oldValue.enabled != history.enabled {
+        defaults?.set(history.enabled, forKey: "history.enabled")
+      }
+    }
+  }
+  private var grantEpoch: String
+  var historyScope: ScanScope? {
+    guard expired.isEmpty else { return nil }
+    return ScanScope.identify(scanPaths, generation: grantEpoch)
+  }
+  private(set) var liveScope: ScanScope?
   private let defaults: UserDefaults?
   private var saved: [String: Data] = [:]
-  init(defaults: UserDefaults? = .standard, home: String? = Planning.home) {
+  init(defaults: UserDefaults? = .standard, home: String? = Planning.home, historyFile: URL? = nil)
+  {
+    appearance = Appearance(rawValue: defaults?.string(forKey: "appearance") ?? "") ?? .system
+    grantEpoch = defaults?.string(forKey: "grantEpoch") ?? ""
+    let file =
+      historyFile
+      ?? (defaults === UserDefaults.standard
+        ? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+          .appendingPathComponent("Diskard/history-v1.json") : nil)
+    history = ScanHistory(file: file, enabled: defaults?.bool(forKey: "history.enabled") ?? false)
     plan = Planning(home: home, defaults: defaults)
     self.defaults = defaults
     saved = defaults?.dictionary(forKey: "folders") as? [String: Data] ?? [:]
@@ -182,7 +207,7 @@ struct Location: Identifiable {
       message = "Cleanup may have been interrupted. Check Trash and rescan. No moves will resume."
       return
     }
-    if autoRefresh && (snapshot == nil || stale) && expired.isEmpty { scan() }
+    if autoRefresh && (snapshot == nil || stale) && expired.isEmpty { scan(manual: false) }
   }
   private func saveSummary() {
     guard !stale, !cleanup.running, remember, !restored, let snap = snapshot,
@@ -295,6 +320,8 @@ struct Location: Identifiable {
   func remove(_ path: String) {
     guard !cleanup.running, worker == nil else { return }
     invalidate()
+    grantEpoch = UUID().uuidString
+    defaults?.set(grantEpoch, forKey: "grantEpoch")
     if let loc = locations.first(where: { $0.id == path }), loc.scoped {
       loc.url.stopAccessingSecurityScopedResource()
     }
@@ -304,6 +331,7 @@ struct Location: Identifiable {
     defaults?.set(saved, forKey: "folders")
   }
   private func invalidate() {
+    liveScope = nil
     plan.clear()
     sessions.values.forEach { $0.cancel() }
     sessions.removeAll()
@@ -316,12 +344,14 @@ struct Location: Identifiable {
     selected = nil
     message = ""
   }
-  func scan() {
+  func scan(manual: Bool = true) {
     guard !cleanup.running, worker == nil, !locations.isEmpty else { return }
     let task = Worker()
     plan.invalidate()
     let home = plan.root
     let paths = scanPaths
+    let scope = historyScope
+    let token = manual && history.enabled ? history.epoch : nil
     reviewing = false
     worker = task
     visited = 0
@@ -337,6 +367,13 @@ struct Location: Identifiable {
       DispatchQueue.main.async { [weak self] in
         guard let self, self.worker === task else { return }
         self.finish(result, paths: paths, index: task.index)
+        guard !self.stale, let report = result, !report.cancelled, !task.isStopped, let scope,
+          self.scanPaths == paths, scope == self.historyScope, let snapshot = self.snapshot
+        else { return }
+        self.liveScope = scope
+        if let token {
+          self.history.record(snapshot.report, scope: scope, date: snapshot.date, token: token)
+        }
       }
     }
   }
@@ -345,6 +382,7 @@ struct Location: Identifiable {
     message = "Stopping…"
   }
   func finish(_ report: Report?, paths: [String], index: ScanIndex? = nil) {
+    liveScope = nil
     let stopped = worker?.isStopped == true
     worker = nil
     stale = snapshot != nil
@@ -379,7 +417,9 @@ struct Location: Identifiable {
     stale = false
     restored = false
     self.index = index
-    if let selected, ArtifactPage(rawValue: selected) == nil, report.categories[selected] == nil {
+    if let selected, selected != "History", ArtifactPage(rawValue: selected) == nil,
+      report.categories[selected] == nil
+    {
       self.selected = nil
     }
     snapshot = Snapshot(report: report, date: Date(), paths: paths)
