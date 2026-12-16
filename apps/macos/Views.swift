@@ -60,6 +60,13 @@ extension Report {
     return nil
   }
 }
+private struct ScanCounter: View {
+  @ObservedObject var progress: ScanProgress
+  var body: some View {
+    Text("\(progress.visited) entries examined").monospacedDigit()
+  }
+}
+
 struct Content: View {
   @ObservedObject var store: Store
   var body: some View {
@@ -128,7 +135,7 @@ struct Content: View {
                 ProgressView().controlSize(.small)
                 Text(store.snapshot == nil ? "Scanning…" : "Refreshing · Previous results shown")
                 Spacer()
-                Text("\(store.visited) entries examined").monospacedDigit()
+                ScanCounter(progress: store.progress)
               }
             }
             if let report = store.snapshot?.report, report.skipped > 0 {

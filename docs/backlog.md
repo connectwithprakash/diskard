@@ -165,3 +165,5 @@ Use a disposable home and a per-test local history file. Start disabled, enable 
 ### Beta responsiveness regression
 
 Compare initial and refresh scans in both orders on isolated Macs. Keep the old index usable until replacement, recheck category totals and cancellation, and distinguish a late Swift task from a blocked main queue. Record elapsed time, progress and phase for long intervals without logging user paths.
+
+While a refresh runs, publish 1,000 progress changes. The counter must receive all changes without invalidating the store observed by the sidebar and results. A scan lifecycle change must still notify the store.

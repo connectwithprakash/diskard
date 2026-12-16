@@ -83,6 +83,11 @@ struct Location: Identifiable {
   var id: String { url.path }
 }
 
+// The sidebar and results should not recalculate disk capacity on each progress tick.
+@MainActor final class ScanProgress: ObservableObject {
+  @Published var visited: UInt64 = 0
+}
+
 @MainActor final class Store: ObservableObject {
   @Published var locations: [Location] = []
   @Published var expired: [String] = []
@@ -116,7 +121,8 @@ struct Location: Identifiable {
   }
   @Published var snapshot: Snapshot?
   @Published var worker: Worker?
-  @Published var visited: UInt64 = 0
+  let progress = ScanProgress()
+  var visited: UInt64 { progress.visited }
   @Published var message = ""
   @Published var started = false
   @Published var stale = false
@@ -355,12 +361,12 @@ struct Location: Identifiable {
     let token = manual && history.enabled ? history.epoch : nil
     reviewing = false
     worker = task
-    visited = 0
+    progress.visited = 0
     message = ""
 
     task.notify = { [weak self, weak task] n in
       DispatchQueue.main.async { [weak self, weak task] in
-        if let task, self?.worker === task { self?.visited = n }
+        if let task, self?.worker === task { self?.progress.visited = n }
       }
     }
     DispatchQueue.global(qos: .userInitiated).async { [weak self] in

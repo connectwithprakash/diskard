@@ -414,6 +414,17 @@ import SwiftUI
     let b = root.appendingPathComponent("Samples")
     for url in [a, b] { try fm.createDirectory(at: url, withIntermediateDirectories: true) }
     defer { try? fm.removeItem(at: root) }
+    let probe = Store(defaults: nil)
+    var refreshes = 0
+    let observer = probe.objectWillChange.sink { refreshes += 1 }
+    var ticks = 0
+    let counter = probe.progress.objectWillChange.sink { ticks += 1 }
+    for value in 1...1000 { probe.progress.visited = UInt64(value) }
+    precondition(probe.visited == 1000 && ticks == 1000 && refreshes == 0)
+    print("Progress updates triggered", refreshes, "store changes")
+    probe.worker = Worker()
+    precondition(refreshes == 1)
+    withExtendedLifetime((observer, counter)) {}
     try await planning(root)
     try await artifacts(root)
     try await history(root)
