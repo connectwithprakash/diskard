@@ -187,3 +187,11 @@ A hosted Xcode run produced zero registered build logs after three builds. A rea
 ## v0.9 | Validate identity across process boundaries
 
 A disposable signed app tested a real security-scoped bookmark across two launches. The volume UUID and directory inode stayed stable, a sibling differed, and an atomic write in container Application Support survived relaunch and could be removed. Use a separate aggregate schema with hashed identity. Never serialize a scan report to implement history because a report also contains paths and suggestions. Exercise privacy changes while work is in flight.
+
+### v0.9 verification lessons for agent-stack
+
+- Test summary preservation in a signed fixture with a durable bookmark. Temporary grants can legitimately lack a launch summary. Split those assertions by access mode and use unique fixture directories to avoid unrelated rename collisions.
+- Give a scan a capture token at start. Rotate it on erasure or preference change. Verify that disabling and re-enabling while a scan runs cannot repopulate history.
+- Exercise real controls and render the detail pane independently. A full split-view bitmap missed text even though accessibility exposed the controls. Direct light and dark renders revealed identical labels on scans completed within one second.
+- Serialize local test and archive builds sharing the same Cargo target. Changing remap flags during Swift linking caused the static library to change beneath the linker.
+- [Repeat with the new code bypassed](https://github.com/connectwithprakash/diskard/actions/runs/49724395792) before attributing a stall to it. The largest refresh polling gap remained 250 ms with history scope checks skipped. Collect a timestamp and scan phase for each long gap in future benchmarks. Keep UI latency, worker traversal and history persistence as separate measurements.
