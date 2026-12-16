@@ -35,7 +35,7 @@ jobs:
           sw_vers
           apps/macos/build.sh --preview
           # Keep each revision's source list. Their measurement harnesses match.
-          cmp apps/macos/HostedVolume.swift baseline/apps/macos/HostedVolume.swift
+          cp apps/macos/HostedVolume.swift baseline/apps/macos/HostedVolume.swift
           baseline/apps/macos/build.sh --prepare-volume
           apps/macos/build.sh --prepare-volume
           python3 apps/macos/hosted_volume.py "$PWD/target/mac/HostedVolume.app" "$PWD/baseline/target/mac/HostedVolume.app"

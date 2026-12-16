@@ -79,6 +79,8 @@ import AppKit
       func seconds(_ value: timeval) -> Double {
         Double(value.tv_sec) + Double(value.tv_usec) / 1_000_000
       }
+      // A sleeping Swift task can resume late even when the main queue is responsive.
+      // Sample that queue independently using a dispatch timer.
       @MainActor func measure(_ phase: String, previous: ScanIndex? = nil) async {
         let before = usage()
         let start = now()
@@ -86,11 +88,33 @@ import AppKit
         var gap = 0.0
         var checkpoint: UInt64 = 250000
         var milestones: [Int] = []
+        var mainLast = start
+        var mainGap = 0.0
+        let timer = DispatchSource.makeTimerSource(queue: .main)
+        timer.schedule(deadline: .now(), repeating: .milliseconds(20), leeway: .milliseconds(1))
+        timer.setEventHandler {
+          let tick = now()
+          let interval = tick - mainLast
+          mainLast = tick
+          mainGap = max(mainGap, interval)
+          if interval > 0.1 {
+            self.log(
+              "late=main phase=\(phase) at_ms=\(Int((tick-start)*1000)) gap_ms=\(Int(interval*1000)) visited=\(store.visited) active=\(store.worker != nil)"
+            )
+          }
+        }
+        timer.resume()
         store.scan()
+        let launch = now() - start
         while store.worker != nil {
           if let previous, store.index !== previous { exit(1) }
           try? await Task.sleep(nanoseconds: 20_000_000)
           let tick = now()
+          if tick - last > 0.1 {
+            log(
+              "late=task phase=\(phase) at_ms=\(Int((tick-start)*1000)) gap_ms=\(Int((tick-last)*1000)) main_age_ms=\(Int((tick-mainLast)*1000)) visited=\(store.visited) active=\(store.worker != nil)"
+            )
+          }
           gap = max(gap, tick - last)
           last = tick
           if store.visited >= checkpoint {
@@ -99,6 +123,9 @@ import AppKit
           }
         }
         let elapsed = now() - start
+        timer.cancel()
+        mainGap = max(mainGap, now() - mainLast)
+        log("dispatch=\(phase) launch_ms=\(Int(launch*1000)) max_main_ms=\(Int(mainGap*1000))")
         let after = usage()
         let user = seconds(after.ru_utime) - seconds(before.ru_utime)
         let kernel = seconds(after.ru_stime) - seconds(before.ru_stime)

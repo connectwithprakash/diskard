@@ -161,3 +161,7 @@ At 800 by 560, expand Docker and then all groups with long paths. Keep the sideb
 ### G01 through G06 beta acceptance fixture
 
 Use a disposable home and a per-test local history file. Start disabled, enable capture, then change one document and remove another category. Check actual 7, 30 and 90 day observations, the largest increase and current-only navigation. Reject partial results, changed roots, replacement directories, volume and classifier mismatches. Automatic refresh, cleanup reconciliation, cancelled work and scans spanning a privacy change cannot append history. Prune expired records, inspect persisted fields, cancel erasure, exercise a failed erase and confirm successful erasure across restart. Keep the separate launch summary, exclusions, preferences and live files intact. Verify a signed bookmark across launches.
+
+### Beta responsiveness regression
+
+Compare initial and refresh scans in both orders on isolated Macs. Keep the old index usable until replacement, recheck category totals and cancellation, and distinguish a late Swift task from a blocked main queue. Record elapsed time, progress and phase for long intervals without logging user paths.
