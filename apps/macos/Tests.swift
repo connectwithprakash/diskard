@@ -331,7 +331,19 @@ import SwiftUI
     for text in ["Secret", "PrivateHome", "Install.zip", root.path] {
       precondition(!raw.contains(text))
     }
-    try capture(store, "History09", width: 800, height: 560)
+    for dark in [true, false] {
+      let panel = NSHostingView(
+        rootView: HistoryView(store: store).frame(width: 510, height: 450).padding().background(
+          dark ? Color.black : Color.white
+        ).environment(\.colorScheme, dark ? .dark : .light))
+      panel.frame = NSRect(origin: .zero, size: panel.fittingSize)
+      panel.layoutSubtreeIfNeeded()
+      let bitmap = panel.bitmapImageRepForCachingDisplay(in: panel.bounds)!
+      panel.cacheDisplay(in: panel.bounds, to: bitmap)
+      try bitmap.representation(using: .png, properties: [:])!.write(
+        to: URL(
+          fileURLWithPath: dark ? "target/mac/HistoryDark09.png" : "target/mac/HistoryLight09.png"))
+    }
     let report = store.snapshot!.report
     let scope = first.scope
     for wrong in [

@@ -10,11 +10,32 @@ import AppKit
 
   func application(_ application: NSApplication, open urls: [URL]) {
     guard let root = urls.first else { exit(1) }
+    if root.lastPathComponent == "after-erasure" {
+      let reopened = Store()
+      precondition(
+        reopened.history.enabled && reopened.history.failure == nil
+          && reopened.history.points.isEmpty)
+      precondition(!FileManager.default.fileExists(atPath: reopened.history.file!.path))
+      precondition(reopened.restored && reopened.snapshot?.report.files == 2050)
+      precondition(reopened.plan.excluded == ["fixture"])
+      reopened.plan.restoreSuggestions()
+      reopened.history.enabled = false
+      reopened.appearance = .system
+      for location in reopened.locations { reopened.remove(location.id) }
+      precondition(UserDefaults.standard.data(forKey: "summary.v1") == nil)
+      reopened.remember = false
+      reopened.autoRefresh = false
+      UserDefaults.standard.synchronize()
+      print("Erasure persisted across restart with summary and exclusions intact")
+      print("PASS")
+      exit(0)
+    }
     let parent = root.deletingLastPathComponent()
     let first = root.lastPathComponent == "granted"
     let sibling = parent.appendingPathComponent(first ? "denied" : "granted")
     if first {
       UserDefaults.standard.removeObject(forKey: "folders")
+      UserDefaults.standard.set(["fixture"], forKey: "hidden.v1")
       let mixed = Worker().scan([root.path, sibling.path])
       guard mixed?.files == 1025, mixed?.skipped == 1, mixed?.complete == false else {
         print("Unexpected sandbox coverage", mixed as Any)
@@ -66,19 +87,11 @@ import AppKit
         precondition(
           store.history.failure == nil
             && ScanHistory(file: store.history.file, enabled: true).points.isEmpty)
-        store.history.enabled = false
-        store.appearance = .system
         print("History persisted through sandbox restart, split by grant and erased")
         let savedFile = sibling.appendingPathComponent("load/0")
         precondition(FileManager.default.isReadableFile(atPath: savedFile.path))
         precondition(open(savedFile.path, O_WRONLY) == -1 && (errno == EPERM || errno == EACCES))
         print("Saved read grant denied write access")
-      }
-      if !first { for location in store.locations { store.remove(location.id) } }
-      if !first {
-        precondition(UserDefaults.standard.data(forKey: "summary.v1") == nil)
-        store.remember = false
-        store.autoRefresh = false
       }
       UserDefaults.standard.synchronize()
       print("PASS")

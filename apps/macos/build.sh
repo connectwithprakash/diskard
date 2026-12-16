@@ -41,7 +41,7 @@ if [[ "${1:-}" == --sandbox-test ]]; then
  sed 's/ScopeProbe/DiskardChecks/g;s/Editor/Viewer/g' probes/macos/Info.plist > "$check/Contents/Info.plist"
  compile "$src/Sandbox.swift" -o "$check/Contents/MacOS/DiskardChecks"
  codesign --force --sign - --entitlements "$src/sandbox.plist" "$check"
- python3 probes/macos/fixture.py "$check"
+ python3 probes/macos/fixture.py "$check" --check-erasure
 fi
 if [[ "${1:-}" == --volume-probe ]]; then
  check="$out/VolumeProbe.app"

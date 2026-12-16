@@ -71,7 +71,17 @@ struct Change: Identifiable {
 struct ScanHistory {
   static let lifetime: TimeInterval = 90 * 86400
   let file: URL?
-  private(set) var points: [Observation] = []
+  private(set) var denseSeconds = Set<Double>()
+  private(set) var points: [Observation] = [] {
+    didSet {
+      var seen = Set<Double>()
+      denseSeconds.removeAll()
+      for point in points {
+        let second = floor(point.date.timeIntervalSinceReferenceDate)
+        if !seen.insert(second).inserted { denseSeconds.insert(second) }
+      }
+    }
+  }
   private(set) var failure: String?
   private(set) var epoch = UUID()
   var confirming = false
@@ -97,12 +107,13 @@ struct ScanHistory {
           return true
         }), Set(decoded.map(\.id)).count == decoded.count
       else { throw CocoaError(.fileReadCorruptFile) }
-      points = decoded.sorted { $0.date < $1.date }
+      self.replaceLoaded(decoded.sorted { $0.date < $1.date })
       prune(now)
     } catch CocoaError.fileReadNoSuchFile {} catch {
       failure = "History couldn’t be read. Reopen Diskard to retry or erase history."
     }
   }
+  private mutating func replaceLoaded(_ records: [Observation]) { points = records }
   func window(scope: ScanScope, now: Date) -> [Observation] {
     let earliest = now.addingTimeInterval(-Double(days) * 86400)
     return points.filter { $0.scope == scope && $0.date >= earliest && $0.date <= now }
@@ -201,7 +212,9 @@ struct HistoryView: View {
             }
           }
         }
-      }.chartYScale(range: .plotDimension(padding: 10)).frame(height: 135)
+      }.chartXScale(range: .plotDimension(padding: 10)).chartYScale(
+        range: .plotDimension(padding: 10)
+      ).frame(height: 135)
       if first.date < last.date {
         let start = points.first { $0.id == store.history.startID && $0.date < last.date } ?? first
         let end = points.first { $0.id == store.history.endID && $0.date > start.date } ?? last
@@ -253,7 +266,11 @@ struct HistoryView: View {
     }
   }
   func stamp(_ point: Observation) -> String {
-    point.date.formatted(date: .abbreviated, time: .standard)
+    if store.history.denseSeconds.contains(floor(point.date.timeIntervalSinceReferenceDate)) {
+      return point.date.formatted(
+        .dateTime.year().month().day().hour().minute().second().secondFraction(.fractional(3)))
+    }
+    return point.date.formatted(date: .abbreviated, time: .standard)
   }
   func dates(_ label: String, _ current: Observation, _ options: [Observation], _ from: Bool)
     -> some View
