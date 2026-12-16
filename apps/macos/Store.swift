@@ -333,7 +333,7 @@ struct Location: Identifiable {
   private func invalidate() {
     liveScope = nil
     plan.clear()
-    sessions.values.forEach { $0.cancel() }
+    for session in sessions.values { session.cancel() }
     sessions.removeAll()
     investigations.removeAll()
     index = nil
@@ -350,7 +350,8 @@ struct Location: Identifiable {
     plan.invalidate()
     let home = plan.root
     let paths = scanPaths
-    let scope = historyScope
+    let generation = grantEpoch
+    let checkScope = expired.isEmpty && (history.enabled || !history.points.isEmpty)
     let token = manual && history.enabled ? history.epoch : nil
     reviewing = false
     worker = task
@@ -363,12 +364,16 @@ struct Location: Identifiable {
       }
     }
     DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+      let scope = checkScope ? ScanScope.identify(paths, generation: generation) : nil
       let result = task.scan(paths, home: home)
+      let stable =
+        scope != nil && !task.isStopped && result?.complete == true
+        && scope == ScanScope.identify(paths, generation: generation)
       DispatchQueue.main.async { [weak self] in
         guard let self, self.worker === task else { return }
         self.finish(result, paths: paths, index: task.index)
-        guard !self.stale, let report = result, !report.cancelled, !task.isStopped, let scope,
-          self.scanPaths == paths, scope == self.historyScope, let snapshot = self.snapshot
+        guard stable, !self.stale, !task.isStopped, let scope, self.expired.isEmpty,
+          self.scanPaths == paths, generation == self.grantEpoch, let snapshot = self.snapshot
         else { return }
         self.liveScope = scope
         if let token {

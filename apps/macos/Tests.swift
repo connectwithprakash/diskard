@@ -287,6 +287,112 @@ import SwiftUI
       "F01-F07 group reconciliation, ownership hints, scoped pages, source, lookalikes and managed locks passed"
     )
   }
+  @MainActor static func history(_ root: URL) async throws {
+    let home = root.appendingPathComponent("PrivateHome")
+    let fm = FileManager.default
+    try fm.createDirectory(at: home, withIntermediateDirectories: true)
+    let doc = home.appendingPathComponent("Secret.pdf")
+    let archive = home.appendingPathComponent("Install.zip")
+    try Data(count: 100).write(to: doc)
+    try Data(count: 300).write(to: archive)
+    let suite = UUID().uuidString
+    let prefs = UserDefaults(suiteName: suite)!
+    defer { prefs.removePersistentDomain(forName: suite) }
+    prefs.set(["fixture"], forKey: "hidden.v1")
+    let file = root.appendingPathComponent("history.json")
+    let store = Store(defaults: prefs, home: home.path, historyFile: file)
+    store.add([home])
+    store.scan()
+    try await wait(store)
+    precondition(!store.history.enabled && !fm.fileExists(atPath: file.path))
+    store.history.enabled = true
+    store.remember = true
+    store.scan()
+    try await wait(store)
+    let first = store.history.points.first!
+    try Data(count: 20000).write(to: doc)
+    try fm.removeItem(at: archive)
+    store.scan(manual: false)
+    try await wait(store)
+    precondition(store.history.points.count == 1)
+    store.selected = "History"
+    store.scan()
+    try await wait(store)
+    precondition(store.history.points.count == 2 && store.selected == "History")
+    let last = store.history.points.last!
+    let changes = last.changes(from: first)
+    precondition(
+      changes.first?.id == "Documents" && changes.first!.delta > 0 && changes.last!.delta < 0)
+    precondition(changes.last?.after == 0 && last.scope == store.liveScope)
+    let data = try Data(contentsOf: file)
+    let objects = try JSONSerialization.jsonObject(with: data) as! [[String: Any]]
+    precondition(objects.allSatisfy { Set($0.keys) == ["id", "date", "scope", "bytes"] })
+    let raw = String(decoding: data, as: UTF8.self)
+    for text in ["Secret", "PrivateHome", "Install.zip", root.path] {
+      precondition(!raw.contains(text))
+    }
+    try capture(store, "History09", width: 800, height: 560)
+    let report = store.snapshot!.report
+    let scope = first.scope
+    for wrong in [
+      ScanScope(volume: "other", roots: scope.roots, classifier: 1),
+      ScanScope(volume: scope.volume, roots: scope.roots, classifier: 2),
+    ] {
+      precondition(
+        scope.mismatch(wrong) != nil && store.history.window(scope: wrong, now: Date()).isEmpty)
+    }
+    var partial = report
+    partial.complete = false
+    store.history.record(partial, scope: scope, date: Date(), token: store.history.epoch)
+    store.scan()
+    store.history.enabled = false
+    store.history.enabled = true
+    try await wait(store)
+    store.scan()
+    store.stop()
+    try await wait(store)
+    precondition(store.history.points.count == 2)
+    let now = Date()
+    let dates = root.appendingPathComponent("dates.json")
+    var series = ScanHistory(file: dates, enabled: true)
+    for day in [89, 25, 6] {
+      series.record(
+        report, scope: scope, date: now.addingTimeInterval(-Double(day) * 86400),
+        token: series.epoch)
+    }
+    for (days, count) in [(7, 1), (30, 2), (90, 3)] {
+      series.days = days
+      precondition(series.window(scope: scope, now: now).count == count)
+    }
+    let later = now.addingTimeInterval(2 * 86400)
+    precondition(ScanHistory(file: dates, enabled: false, now: later).points.count == 2)
+    precondition(ScanHistory(file: dates, enabled: false).points.count == 2)
+    try Data("bad".utf8).write(to: dates)
+    precondition(ScanHistory(file: dates, enabled: true).failure != nil)
+    var bad = ScanHistory(file: home, enabled: true)
+    bad.erase()
+    precondition(bad.failure != nil && fm.fileExists(atPath: doc.path))
+    store.history.confirming = true
+    store.history.confirming = false
+    precondition(store.history.points.count == 2)
+    store.scan()
+    store.history.erase()
+    try await wait(store)
+    precondition(store.history.points.isEmpty && !fm.fileExists(atPath: file.path))
+    let restart = Store(defaults: prefs, home: home.path, historyFile: file)
+    precondition(
+      restart.history.enabled && restart.history.points.isEmpty
+        && restart.plan.excluded == ["fixture"])
+    precondition(store.canPlan && store.snapshot?.report.files == 1)
+    store.remove(home.path)
+    store.add([home])
+    precondition(scope != store.historyScope && store.liveScope == nil)
+    let old = store.historyScope
+    try fm.moveItem(at: home, to: root.appendingPathComponent("HistoryMoved"))
+    try fm.createDirectory(at: home, withIntermediateDirectories: true)
+    precondition(old != store.historyScope)
+    print("G01-G06 history privacy, comparisons, retention, erasure and scope passed")
+  }
   @MainActor static func main() async throws {
     _ = NSApplication.shared
     let fm = FileManager.default
@@ -298,6 +404,7 @@ import SwiftUI
     defer { try? fm.removeItem(at: root) }
     try await planning(root)
     try await artifacts(root)
+    try await history(root)
     if ProcessInfo.processInfo.environment["DISKARD_CACHE_BENCH"] == "1" {
       try compareSuggestions(root)
     }

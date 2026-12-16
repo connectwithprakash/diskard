@@ -28,9 +28,15 @@ import AppKit
     }
     let store = Store()
     if first {
+      store.history.erase()
+      store.history.enabled = true
+      store.appearance = .dark
       store.remember = true
       store.autoRefresh = true
     } else {
+      precondition(store.history.enabled && store.appearance == .dark)
+      precondition(
+        store.history.points.count == 1 && store.history.points.first?.scope == store.historyScope)
       store.launch()
       precondition(store.restored && !store.stale && store.worker == nil)
       precondition(
@@ -52,6 +58,17 @@ import AppKit
         exit(1)
       }
       if !first {
+        precondition(
+          store.history.points.count == 2 && store.history.points.first?.scope != store.historyScope
+        )
+        store.history.erase()
+        precondition(UserDefaults.standard.data(forKey: "summary.v1") != nil)
+        precondition(
+          store.history.failure == nil
+            && ScanHistory(file: store.history.file, enabled: true).points.isEmpty)
+        store.history.enabled = false
+        store.appearance = .system
+        print("History persisted through sandbox restart, split by grant and erased")
         let savedFile = sibling.appendingPathComponent("load/0")
         precondition(FileManager.default.isReadableFile(atPath: savedFile.path))
         precondition(open(savedFile.path, O_WRONLY) == -1 && (errno == EPERM || errno == EACCES))
