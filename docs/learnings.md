@@ -205,3 +205,9 @@ Check observable fan-out separately. Before the change, 1,000 progress updates p
 ### Native icon testing and agent feedback
 
 Check the icon resolved by NSWorkspace for a freshly extracted app. An icon file inside a signed ZIP alone does not prove the system selects it. A sandboxed query returned a blank image here. A query with access to macOS icon services returned the segmented D. Use distinct archive names for builds sharing the same marketing version. For parallel testers, verify the setup commands in a disposable directory and keep one linked report per run to avoid competing edits to a synced note.
+
+### Quality review pilot · build 9
+
+Two artifact checks passed out of 36. Normalizing by the two observed results alone would have produced 80/100 despite no exercised user journey. Keep evidence coverage independent of quality, withhold the total for incomplete categories and check release blockers separately. A single coordinator should reconcile overlapping reports against stable check IDs. Test a score reader with empty cells, duplicates, invalid values and altered weights as well as perfect scores.
+
+Proposal for agent-stack: trial the review with independent reviewers and a retest before extracting a reusable app-quality-review skill. Keep the scoring method, evidence contract and release gates separate from app-specific fixtures, platform assumptions and local vault paths.
