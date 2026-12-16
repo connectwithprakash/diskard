@@ -153,3 +153,7 @@ Use disposable signed sandbox grants on a hosted Mac. Confirm two named files on
 ### F01 through F07 native acceptance fixture
 
 Scan mixed homes with identical Xcode project names, verified object and activity log records, unrelated source and changed build records. Compare the scoped explorer with its parent group and unchanged category totals. Exercise the same files through normal search. Check app cache hints, ambiguous owners, device backups, system files, Docker and Ollama. No inferred snapshot bytes. Verify both newly eligible types through the signed hosted Trash fixture, including stale evidence, recovery, Stop, retry and neighboring bytes.
+
+### F01 and F05 compact window regression
+
+At 800 by 560, expand Docker and then all groups with long paths. Keep the sidebar, filter and Overview visible. Filter two Xcode projects with the same name, inspect a locked source file and return by keyboard. Verify scoped file counts and sizes still match after grouping memory optimizations.

@@ -156,7 +156,12 @@ struct Content: View {
             }
             if let name = store.selected, let index = store.index {
               if let page = ArtifactPage(rawValue: name) {
-                ArtifactBrowser(store: store, page: page, index: index).id(name)
+                // Bound the detail pane independently of expanded path text.
+                GeometryReader { area in
+                  VStack(alignment: .leading, spacing: 10) {
+                    ArtifactBrowser(store: store, page: page, index: index).id(name)
+                  }.frame(width: area.size.width, height: area.size.height, alignment: .topLeading)
+                }
               } else {
                 ExplorerView(store: store, model: store.session(for: name), index: index).id(name)
               }
