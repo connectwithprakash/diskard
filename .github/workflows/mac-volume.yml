@@ -1,7 +1,7 @@
 name: Isolated Mac volume validation
 on:
   push:
-    branches: [validation/mac-refresh-v060]
+    branches: [validation/mac-refresh-v080]
 permissions:
   contents: read
 jobs:
@@ -22,7 +22,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v6
         with:
-          ref: c76dba8374d0a762aa8f6c5ea63cdfd9b00ef878
+          ref: f1d5663c521657a65d1fd94fea2e24d727fa4bc0
           path: baseline
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
@@ -34,10 +34,8 @@ jobs:
         run: |
           sw_vers
           apps/macos/build.sh --preview
-          # Use the same compiler options and launch driver for both revisions.
-          cp apps/macos/build.sh baseline/apps/macos/build.sh
-          touch baseline/apps/macos/Planning.swift
-          cp apps/macos/HostedVolume.swift baseline/apps/macos/HostedVolume.swift
+          # Keep each revision's source list. Their measurement harnesses match.
+          cmp apps/macos/HostedVolume.swift baseline/apps/macos/HostedVolume.swift
           baseline/apps/macos/build.sh --prepare-volume
           apps/macos/build.sh --prepare-volume
           python3 apps/macos/hosted_volume.py "$PWD/target/mac/HostedVolume.app" "$PWD/baseline/target/mac/HostedVolume.app"
