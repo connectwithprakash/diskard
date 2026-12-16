@@ -94,6 +94,13 @@ struct Location: Identifiable {
   }
   @Published var plan: Planning
   private(set) var index: ScanIndex?
+  private var investigations: [ArtifactPage: ArtifactSelection] = [:]
+  func investigation(_ page: ArtifactPage) -> ArtifactSelection {
+    if let existing = investigations[page] { return existing }
+    let selection = ArtifactSelection()
+    investigations[page] = selection
+    return selection
+  }
   private var sessions: [String: Investigation] = [:]
   func session(for category: String, group: String? = nil) -> Investigation {
     let key = category + (group.map { "\u{0}" + $0 } ?? "")
@@ -300,6 +307,7 @@ struct Location: Identifiable {
     plan.clear()
     sessions.values.forEach { $0.cancel() }
     sessions.removeAll()
+    investigations.removeAll()
     index = nil
     defaults?.removeObject(forKey: "summary.v1")
     restored = false

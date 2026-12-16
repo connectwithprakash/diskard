@@ -190,7 +190,13 @@ struct ArtifactBrowser: View {
   @ObservedObject var store: Store
   let page: ArtifactPage
   let index: ScanIndex
-  @StateObject private var selection = ArtifactSelection()
+  @ObservedObject private var selection: ArtifactSelection
+  init(store: Store, page: ArtifactPage, index: ScanIndex) {
+    self.store = store
+    self.page = page
+    self.index = index
+    self.selection = store.investigation(page)
+  }
   var body: some View {
     let groups = (store.snapshot?.report.artifacts ?? []).filter {
       $0.developer == (page == .tools)
@@ -204,6 +210,7 @@ struct ArtifactBrowser: View {
           selection.bucket = nil
         }
         Text(group.title).fontWeight(.semibold).lineLimit(1).truncationMode(.middle).help(path)
+          .accessibilityHint(path)
         Spacer()
         Text(category).foregroundStyle(.secondary)
       }
@@ -221,7 +228,17 @@ struct ArtifactBrowser: View {
             : "Grouped by tool and location. Modification dates alone cannot tell you whether a project is still in use."
         )
         .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        TextField("Filter groups or paths", text: $selection.search).textFieldStyle(.roundedBorder)
+        HStack {
+          TextField("Filter groups or paths", text: $selection.search).textFieldStyle(
+            .roundedBorder)
+          if !visible.isEmpty {
+            let ids = Set(visible.map(\.id))
+            let all = ids.isSubset(of: selection.expanded)
+            Button(all ? "Collapse all" : "Expand all") {
+              if all { selection.expanded.subtract(ids) } else { selection.expanded.formUnion(ids) }
+            }
+          }
+        }
         ScrollView {
           LazyVStack(alignment: .leading, spacing: 12) {
             if visible.isEmpty {
@@ -254,9 +271,9 @@ struct ArtifactBrowser: View {
                       selection.groupPath = group.id
                     } label: {
                       HStack {
-                        Text("Inspect " + key)
+                        Text(group.categories.count == 1 ? "Browse files" : "Inspect " + key)
                         Spacer()
-                        Text(size(group.categories[key]!)).monospacedDigit()
+                        Text(size(group.categories[key, default: 0])).monospacedDigit()
                         Image(systemName: "chevron.right")
                       }.contentShape(Rectangle())
                     }.buttonStyle(.plain).foregroundStyle(Color.accentColor)

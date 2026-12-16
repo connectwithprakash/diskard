@@ -267,6 +267,8 @@ import SwiftUI
     for page in ArtifactPage.allCases {
       store.selected = page.rawValue
       try capture(store, page == .system ? "System08" : "Developer08", width: 780, height: 560)
+      let selection = store.investigation(page)
+      selection.expanded = Set(groups.map(\.id))
       let panel = NSHostingView(
         rootView: ArtifactBrowser(store: store, page: page, index: store.index!).frame(
           width: 510, height: 430
@@ -278,6 +280,9 @@ import SwiftUI
       try bitmap.representation(using: .png, properties: [:])!.write(
         to: URL(fileURLWithPath: "target/mac/" + page.rawValue + ".png"))
     }
+    let previous = store.investigation(.system)
+    store.remove(home.path)
+    precondition(store.investigation(.system) !== previous && store.snapshot == nil)
     print(
       "F01-F07 group reconciliation, ownership hints, scoped pages, source, lookalikes and managed locks passed"
     )

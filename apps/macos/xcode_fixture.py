@@ -1,9 +1,35 @@
 """Build a disposable Swift package. Age only its test outputs and records."""
 import datetime
+import gzip
+import time
 import os
 import plistlib
 from pathlib import Path
 import subprocess
+
+
+def completed_log(project: Path):
+    # The build service may finish publishing records after xcodebuild exits.
+    directory = project / "Logs/Build"
+    manifest = directory / "LogStoreManifest.plist"
+    deadline = time.monotonic() + 30
+    previous = None
+    while time.monotonic() < deadline:
+        try:
+            entries = plistlib.loads(manifest.read_bytes())["logs"]
+            log, = directory.glob("*.xcactivitylog")
+            record = entries[log.stem]
+            if (record["fileName"] == log.name and record["timeStoppedRecording"] > 0
+                    and gzip.decompress(log.read_bytes())):
+                current = tuple(p.stat().st_mtime_ns for p in
+                                (manifest, log, project / "info.plist"))
+                if previous == current:
+                    return log
+                previous = current
+        except (OSError, EOFError, KeyError, ValueError, plistlib.InvalidFileException):
+            previous = None
+        time.sleep(1)
+    raise TimeoutError("Xcode did not finish writing a matching activity log and manifest")
 
 
 def build_fixture(home: Path):
@@ -23,7 +49,7 @@ def build_fixture(home: Path):
                     "CODE_SIGNING_ALLOWED=NO", "build"], cwd=package,
                    stdout=subprocess.DEVNULL, timeout=180, check=True)
     obj, = list(project.glob("Build/Intermediates.noindex/*/Debug/*/Objects-normal/*/main.o"))
-    log, = list(project.glob("Logs/Build/*.xcactivitylog"))
+    log = completed_log(project)
     link, = list(obj.parent.glob("*.LinkFileList"))
     # Xcode abbreviates /private/tmp to /tmp. Normalize only the disposable
     # linker record, after proving there is just one object with that identity.
