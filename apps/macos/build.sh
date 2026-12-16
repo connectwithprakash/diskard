@@ -12,7 +12,8 @@ fi
 # Optimize the inventory and its monomorphized callback even in local previews.
 cargo build --config 'profile.dev.package.diskard-core.opt-level=2' \
  --config 'profile.dev.package.diskard-mac.opt-level=2' --locked --target-dir "$PWD/target" -p diskard-mac
-mkdir -p "$app/Contents/MacOS"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp "$src/Diskard.icns" "$app/Contents/Resources/"
 cp "$src/Info.plist" "$app/Contents/"
 compile() {
  swiftc -target "$(uname -m)-apple-macosx$MACOSX_DEPLOYMENT_TARGET" -parse-as-library -module-cache-path "$out/swift-cache" -import-objc-header "$src/bridge.h" "$src/History.swift" "$src/Store.swift" "$src/Explorer.swift" "$src/Artifacts.swift" "$src/Planning.swift" "$src/Trash.swift" "$src/Views.swift" "$PWD/target/debug/libdiskard_mac.a" "$@"
@@ -80,7 +81,7 @@ if [[ "${1:-}" == --preview ]]; then
    exit 1
  fi
  version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
- archive="Diskard-$version-macOS-$(uname -m).zip"
+ archive="Diskard-$version-build$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")-macOS-$(uname -m).zip"
  ditto -c -k --norsrc --keepParent "$app" "$out/$archive"
  (cd "$out" && shasum -a 256 "$archive" > "$archive.sha256")
 fi

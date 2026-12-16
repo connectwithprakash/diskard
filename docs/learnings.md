@@ -201,3 +201,7 @@ A disposable signed app tested a real security-scoped bookmark across two launch
 Use two independent clocks when diagnosing apparent UI stalls. In the [paired diagnostic run](https://github.com/connectwithprakash/diskard/actions/runs/49727600579), a Swift task resumed after 280 ms during traversal. The main dispatch timer had just run 10 ms earlier and its worst interval was 26 ms for that scan. A delayed task alone cannot establish UI starvation. Log the phase and progress at the delay. A dispatch timer also cannot measure a rendered frame.
 
 Check observable fan-out separately. Before the change, 1,000 progress updates produced 1,000 store notifications, including observers that read disk capacity. A dedicated progress object delivered 1,000 counter notifications and zero store notifications. Keep a positive control for lifecycle notifications. The hosted scan harness has no SwiftUI window and cannot establish the user-visible speedup.
+
+### Native icon testing and agent feedback
+
+Check the icon resolved by NSWorkspace for a freshly extracted app. An icon file inside a signed ZIP alone does not prove the system selects it. A sandboxed query returned a blank image here. A query with access to macOS icon services returned the segmented D. Use distinct archive names for builds sharing the same marketing version. For parallel testers, verify the setup commands in a disposable directory and keep one linked report per run to avoid competing edits to a synced note.
