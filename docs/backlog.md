@@ -173,3 +173,8 @@ While a refresh runs, publish 1,000 progress changes. The counter must receive a
 - DM01. Open a separate sandboxed demo without grants, network, personal bookmarks or real storage measurements. Start, stop and retry a synthetic scan. Exercise a complete sample Mac, a smaller scope, an empty folder and skipped access. Never expose a live picker.
 - DM02. Inspect categories, same-name files, multi-page results, developer artifacts, simulated preview and location. Select eligible items, cancel review, check the plan and simulate Trash. Verify changed totals, receipt, partial failure, retry, restore and reset. Real Trash and Finder remain unreachable.
 - DM03. Compare complete samples after adding exactly 1 MB to Notes.txt. Preserve demo preferences and history separately across relaunch. Ignore partial and automatic refreshes. Reset only the demo. Keep live filesystem, permission, energy and recovery claims out of demo scores.
+
+### Beta 4 distribution
+
+- DIST01. A reviewer can open build 11 without a security override. Require a timestamped Developer ID signature, hardened runtime, matching team, accepted notarization and stapled ticket. Missing credentials or a rejected submission must stop packaging.
+- DIST02. A separate Mac verifies the downloaded ZIP, Gatekeeper assessment and launch in Demo Mode. Keep the previous build active until the new artifact passes. Record first-open consent separately from a security block.

@@ -223,3 +223,7 @@ A design reviewer stopped before launch because all work required a disposable a
 Choose the data source before constructing any service that can restore a grant or start a refresh. Test a cold demo launch between two live launches with a saved grant and automatic refresh already enabled. Prove both that the demo cannot read the fixture through that saved grant and that the later live session can restore it. A fresh profile alone misses this failure. Shared entitlements make this a regression test for application behavior, not a second OS sandbox.
 
 Use one tagged artifact with a visible mode label and a deterministic launch argument. Include a reset, partial results, a known signed delta and a recoverable failure. Verify the unassisted welcome route separately from automated launch. Pin the digest in the assignment and archive prior scores before distributing new prompts.
+
+### Developer ID distribution
+
+The build 11 local preview passed its own designated requirement but failed the explicit Apple Developer ID Application requirement. Check certificate type and team before submission. Keep preview and stapled artifacts in distinct directories, compute the release digest after stapling, and reject the ad hoc preview as a regression test. A successful negative test does not qualify a release. Track public-download assessment and a Finder first launch as separate evidence.
