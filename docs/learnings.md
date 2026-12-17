@@ -215,3 +215,11 @@ Proposal for agent-stack: trial the review with independent reviewers and a rete
 ### Cross-device review
 
 Pin the release tag, build number and independent digest in reviewer instructions. Test an anonymous download in an empty directory. Keep the assignment and report template portable, and provide the discovery tester only the prepared fixture before revealing expected paths. Local vault verification cannot demonstrate remote sync or Gatekeeper acceptance.
+
+### Demo reviews across devices
+
+A design reviewer stopped before launch because all work required a disposable account. Separate the evidence needed for UI tasks from evidence that requires real file operations. Provide a no-grant sample session for the former and retain isolated machines for the latter. Mark simulated outcomes in each report. A successful rehearsal leaves real performance, permission and recovery claims open.
+
+Choose the data source before constructing any service that can restore a grant or start a refresh. Test a cold demo launch between two live launches with a saved grant and automatic refresh already enabled. Prove both that the demo cannot read the fixture through that saved grant and that the later live session can restore it. A fresh profile alone misses this failure. Shared entitlements make this a regression test for application behavior, not a second OS sandbox.
+
+Use one tagged artifact with a visible mode label and a deterministic launch argument. Include a reset, partial results, a known signed delta and a recoverable failure. Verify the unassisted welcome route separately from automated launch. Pin the digest in the assignment and archive prior scores before distributing new prompts.
