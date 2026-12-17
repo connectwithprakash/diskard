@@ -167,3 +167,9 @@ Use a disposable home and a per-test local history file. Start disabled, enable 
 Compare initial and refresh scans in both orders on isolated Macs. Keep the old index usable until replacement, recheck category totals and cancellation, and distinguish a late Swift task from a blocked main queue. Record elapsed time, progress and phase for long intervals without logging user paths.
 
 While a refresh runs, publish 1,000 progress changes. The counter must receive all changes without invalidating the store observed by the sidebar and results. A scan lifecycle change must still notify the store.
+
+### Beta 3 · Demo Mode
+
+- DM01. Open a separate sandboxed demo without grants, network, personal bookmarks or real storage measurements. Start, stop and retry a synthetic scan. Exercise a complete sample Mac, a smaller scope, an empty folder and skipped access. Never expose a live picker.
+- DM02. Inspect categories, same-name files, multi-page results, developer artifacts, simulated preview and location. Select eligible items, cancel review, check the plan and simulate Trash. Verify changed totals, receipt, partial failure, retry, restore and reset. Real Trash and Finder remain unreachable.
+- DM03. Compare complete samples after adding exactly 1 MB to Notes.txt. Preserve demo preferences and history separately across relaunch. Ignore partial and automatic refreshes. Reset only the demo. Keep live filesystem, permission, energy and recovery claims out of demo scores.

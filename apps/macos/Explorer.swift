@@ -102,6 +102,7 @@ struct ItemRow: Codable, Identifiable, Sendable {
         status: v.ubiquitousItemDownloadingStatus)
     else { return .unavailable }
     return .local
+
   }
 }
 enum ItemAccess { case local, changed, unavailable }
@@ -141,6 +142,7 @@ private actor Reader {
   @Published var notice = ""
   @Published var inspected: ItemRow?
   @Published var preview: URL?
+  @Published var demoPanel: String?
   var offset: CGFloat = 0
   @Published var anchor: String?
   @Published var focused: String?
@@ -148,7 +150,11 @@ private actor Reader {
   @Published var access: ItemAccess = .unavailable
   private var job: Task<Void, Never>?
   private weak var generation: ScanIndex?
-  init(_ name: String) { query = ItemQuery(category: name) }
+  let isDemo: Bool
+  init(_ name: String, isDemo: Bool = false) {
+    self.isDemo = isDemo
+    query = ItemQuery(category: name)
+  }
   func resume(_ index: ScanIndex) { if generation !== index || result == nil { load(index) } }
   func load(_ index: ScanIndex, delay: Bool = false) {
     job?.cancel()
@@ -197,17 +203,22 @@ private actor Reader {
   func inspect(_ row: ItemRow) {
     focused = row.path
     inspected = row
-    access = row.access()
+    access = isDemo ? .local : row.access()
   }
   func open(_ row: ItemRow, quickLook: Bool) {
     guard inspected?.identity == row.identity, inspected?.path == row.path else { return }
-    access = row.access()
+    access = isDemo ? .local : row.access()
     guard access == .local else { return }
+    if isDemo {
+      demoPanel = quickLook ? "Sample preview" : "Sample location"
+      return
+    }
     if quickLook {
       if row.previewType { preview = row.url }
     } else {
       NSWorkspace.shared.activateFileViewerSelecting([row.url])
     }
+
   }
   func cancel() {
     job?.cancel()
@@ -337,9 +348,13 @@ struct ExplorerView: View {
           Text("Metadata only")
         }
         Spacer()
-        Button("Quick Look") { model.open(row, quickLook: true) }.disabled(
+        Button(store.copyForMode("Quick Look", "Sample preview")) {
+          model.open(row, quickLook: true)
+        }.disabled(
           model.access != .local || !row.previewType)
-        Button("Reveal in Finder") { model.open(row, quickLook: false) }.disabled(
+        Button(store.copyForMode("Reveal in Finder", "Sample location")) {
+          model.open(row, quickLook: false)
+        }.disabled(
           model.access != .local)
       }
     }
@@ -390,14 +405,32 @@ struct ExplorerView: View {
           }
         }
       }
-    }.quickLookPreview($model.preview)
-      .onAppear {
-        model.resume(index)
-        focus = model.focused
-      }
-      .onChange(of: ObjectIdentifier(index)) { model.load(index) }
-      .onChange(of: model.busy) { if !model.busy, let target = model.focused { focus = target } }
-      .onChange(of: model.preview) { if model.preview == nil { focus = model.focused } }
+    }
+    .sheet(
+      isPresented: Binding(
+        get: { model.demoPanel != nil }, set: { if !$0 { model.demoPanel = nil } })
+    ) {
+      VStack(alignment: .leading, spacing: 16) {
+        Text(model.demoPanel ?? "Demo").font(.title2.bold())
+        if let row = model.inspected {
+          Label(row.name, systemImage: "doc.text").bold()
+          Text(row.path)
+          if model.demoPanel == "Sample preview" {
+            Text("Field notes · A quiet morning by the lake.").padding().background(.quaternary)
+          }
+          Text("Simulation only. No files or Finder windows opened.").foregroundStyle(.secondary)
+        }
+        Button("Done") { model.demoPanel = nil }.keyboardShortcut(.cancelAction)
+      }.padding(22).frame(width: 440)
+    }
+    .quickLookPreview($model.preview)
+    .onAppear {
+      model.resume(index)
+      focus = model.focused
+    }
+    .onChange(of: ObjectIdentifier(index)) { model.load(index) }
+    .onChange(of: model.busy) { if !model.busy, let target = model.focused { focus = target } }
+    .onChange(of: model.preview) { if model.preview == nil { focus = model.focused } }
   }
   func move(_ delta: Int) {
     model.inspected = nil

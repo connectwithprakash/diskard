@@ -43,6 +43,7 @@ struct MoveRecord: Identifiable {
       return row.access() == .local ? .failed : .uncertain
     }
   }
+
 }
 
 struct Cleanup {
@@ -58,6 +59,20 @@ struct Cleanup {
 }
 
 extension Store {
+  private func simulateMove() {
+    guard plan.reviewing, plan.checked, canPlan else { return }
+    runReviewed { [weak self] item, _, _ in
+      try? await Task.sleep(nanoseconds: 450_000_000)
+      guard let self else { return .skipped }
+      if demo.failNext {
+        demo.failNext = false
+        return .failed
+      }
+      guard demo.removed.insert(item.row.path).inserted else { return .skipped }
+      return .moved(nil)
+    }
+  }
+
   var requiredFolders: [URL] {
     let fresh = locations.filter(\.fresh)
     return Set(
@@ -75,6 +90,10 @@ extension Store {
   }
 
   func confirmMove() {
+    if isDemo {
+      simulateMove()
+      return
+    }
     guard plan.reviewing, plan.checked, canPlan else { return }
     let reviewed = plan.items.map(\.id)
     var grants: [URL] = []
@@ -159,14 +178,22 @@ struct Receipt: View {
   var body: some View {
     let run = store.cleanup
     VStack(alignment: .leading, spacing: 12) {
-      Text(run.running ? "Moving to Trash" : "Cleanup receipt").font(.title.bold())
-      Text("\(run.moved.count) of \(run.records.count) moved to Trash · \(size(run.bytes))").bold()
+      Text(
+        store.copyForMode(
+          run.running ? "Moving to Trash" : "Cleanup receipt",
+          run.running ? "Simulating cleanup" : "Demo receipt")
+      ).font(.title.bold())
+      Text(
+        "\(run.moved.count) of \(run.records.count) moved to \(store.copyForMode("Trash","Demo Trash")) · \(size(run.bytes))"
+      ).bold()
       if let time = run.measured {
         Text(
           (run.available.map { size($0) + " available" } ?? "Available space unknown") + " · "
             + time.formatted())
         Text(
-          "Items in Trash may still use space. Restore in Finder by dragging back to the original folder. Keep both if a name is taken, then rescan."
+          store.copyForMode(
+            "Items in Trash may still use space. Restore in Finder by dragging back to the original folder. Keep both if a name is taken, then rescan.",
+            "No personal files moved. Use Demo → Restore sample items to undo simulated moves.")
         ).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       }
       ScrollView {
@@ -179,6 +206,7 @@ struct Receipt: View {
               if case .moved(let url) = entry.result, let url {
                 Button("Show in Trash") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
               }
+
             }
             Text(entry.item.row.path).textSelection(.enabled).font(.callout).fixedSize(
               horizontal: false, vertical: true)

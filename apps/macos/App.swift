@@ -1,26 +1,72 @@
 import Combine
 import SwiftUI
 
-@main struct DiskardApp: App {
-  @StateObject private var store = Store()
-  var body: some Scene {
-    Window("Diskard", id: "main") {
-      Content(store: store).preferredColorScheme(store.appearance.scheme).onAppear {
-        store.launch()
-      }.onReceive(Timer.publish(every: 3600, on: .main, in: .common).autoconnect()) {
-        store.history.prune($0)
-      }.onDisappear {
+struct StartScreen: View {
+  @ObservedObject var session: Session
+  var body: some View {
+    VStack(spacing: 18) {
+      Image(nsImage: NSApplication.shared.applicationIconImage).resizable().frame(
+        width: 100, height: 100)
+      Text("Welcome to Diskard").font(.largeTitle.bold())
+      Text("Explore storage, review large files and decide what to keep.").foregroundStyle(
+        .secondary)
+      VStack(spacing: 8) {
+        Button("Try Demo") { session.start(demo: true) }.scanAction().controlSize(.large)
+          .keyboardShortcut(.defaultAction)
+        Text("Sample files and simulated cleanup. No folder access needed.").font(.callout)
+        Divider().padding(.vertical, 10)
+        Button("Use My Mac") { session.start(demo: false) }.controlSize(.large)
+        Text("Use your saved locations and refresh settings, or choose folders.").font(.callout)
+      }.padding(24).frame(width: 480).background(
+        .quaternary, in: RoundedRectangle(cornerRadius: 18))
+      Text("Quit and reopen Diskard to switch modes.").font(.caption).foregroundStyle(.secondary)
+    }.frame(minWidth: 760, maxWidth: .infinity, minHeight: 520, maxHeight: .infinity)
+  }
+}
+struct SessionContent: View {
+  @ObservedObject var store: Store
+  var body: some View {
+    Content(store: store).preferredColorScheme(store.appearance.scheme)
+      .navigationTitle(store.isDemo ? "Diskard · Demo Mode" : "Diskard")
+      .onAppear { store.launch() }.onReceive(
+        Timer.publish(every: 3600, on: .main, in: .common).autoconnect()
+      ) { store.history.prune($0) }
+      .onDisappear {
         store.cleanup.stopping = true
         store.plan.clear()
       }
-    }
-    .defaultSize(width: 940, height: 640)
-    .commands {
-      CommandGroup(replacing: .newItem) {
-        Button("Add Folders…") { store.choose() }
-          .keyboardShortcut("o").disabled(store.worker != nil || store.cleanup.running)
+  }
+}
+struct SessionSettings: View {
+  @ObservedObject var store: Store
+  var body: some View {
+    StorageSettings(store: store).preferredColorScheme(store.appearance.scheme)
+  }
+}
+@main struct DiskardApp: App {
+  @StateObject private var session = Session()
+  var body: some Scene {
+    Window("Diskard", id: "main") {
+      if let store = session.store {
+        SessionContent(store: store)
+      } else {
+        StartScreen(session: session)
+      }
+    }.defaultSize(width: 940, height: 640)
+      .commands {
+        CommandGroup(replacing: .newItem) {
+          if let store = session.store {
+            Button(store.copyForMode("Add Folders…", "Scan sample Downloads")) { store.choose() }
+              .keyboardShortcut("o")
+          }
+        }
+      }
+    Settings {
+      if let store = session.store {
+        SessionSettings(store: store)
+      } else {
+        Text("Choose a mode in Diskard to see its settings.").padding(30)
       }
     }
-    Settings { StorageSettings(store: store).preferredColorScheme(store.appearance.scheme) }
   }
 }

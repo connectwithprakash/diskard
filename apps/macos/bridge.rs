@@ -125,3 +125,5 @@ pub unsafe extern "C" fn diskard_drop_index(index: *mut Index) {
         drop(unsafe { Box::from_raw(index) })
     }
 }
+
+mod demo;

@@ -405,6 +405,118 @@ import SwiftUI
     precondition(old != store.historyScope)
     print("G01-G06 history privacy, comparisons, retention, erasure and scope passed")
   }
+  @MainActor static func demoMode(_ root: URL) async throws {
+    let suite = "org.diskard.demo.tests." + UUID().uuidString
+    let prefs = UserDefaults(suiteName: suite)!
+    defer { prefs.removePersistentDomain(forName: suite) }
+    let file = root.appendingPathComponent("sample.json")
+    let real = root.appendingPathComponent("Real.txt")
+    let marker = Data("preserve".utf8)
+    try marker.write(to: real)
+    prefs.set([root.path: marker], forKey: "folders")
+    prefs.set(true, forKey: "refreshOnLaunch")
+    prefs.set(true, forKey: "needsReconciliation")
+    prefs.set(marker, forKey: "summary.v1")
+    prefs.set(["private"], forKey: "hidden.v1")
+    let session = Session(arguments: [], defaults: prefs, historyFile: file)
+    precondition(session.store == nil)
+    session.start(demo: true)
+    let store = session.store!
+    session.start(demo: false)
+    precondition(session.store === store && store.isDemo)
+    store.launch()
+    store.add([root])
+    precondition(!store.accept([root], replacing: nil, startup: false))
+    precondition(
+      store.locations.isEmpty && store.expired.isEmpty && store.worker == nil
+        && store.plan.excluded.isEmpty && store.message.isEmpty)
+    store.history.enabled = true
+    store.remember = true
+    store.scanMac()
+    store.stop()
+    try await wait(store)
+    precondition(store.history.points.isEmpty && store.index == nil)
+    store.scanMac()
+    try await wait(store)
+    let base = store.snapshot!.report
+    precondition(
+      base.files > 200 && base.categories.count == 8 && base.complete
+        && store.suggestions.count == 2)
+    precondition(
+      base.artifacts!.contains { $0.kind == "xcode" }
+        && base.artifacts!.contains { $0.kind == "backup" })
+    precondition(base.categories.values.reduce(UInt64(0)) { $0 + $1.bytes } == base.bytes)
+    var query = ItemQuery(category: "Documents")
+    query.search = "Notes.txt"
+    let rows = store.index!.page(query)!.rows.filter { !$0.folder }
+    precondition(rows.count == 2)
+    let sample = rows.first { $0.path.hasPrefix(DemoLibrary.downloads) }!
+    let sessionModel = store.session(for: "Documents")
+    sessionModel.inspect(sample)
+    sessionModel.open(sample, quickLook: true)
+    precondition(sessionModel.demoPanel == "Sample preview" && sessionModel.preview == nil)
+    sessionModel.open(sample, quickLook: false)
+    precondition(sessionModel.demoPanel == "Sample location" && sessionModel.preview == nil)
+    query.search = "Field notes"
+    query.page = 1
+    precondition(store.index!.page(query)!.page == 1)
+    store.growSample()
+    try await wait(store)
+    precondition(
+      store.history.points.count == 2 && store.snapshot!.report.bytes == base.bytes + 1_000_000)
+    let before = store.snapshot!.report.bytes
+    let entries = store.suggestions
+    for row in entries { store.chooseItem(row, true) }
+    store.reviewPlan()
+    store.plan.reviewing = false
+    store.confirmMove()
+    precondition(store.demo.removed.isEmpty && store.plan.items.count == 2)
+    store.demo.failNext = true
+    store.reviewPlan()
+    store.plan.validate()
+    store.confirmMove()
+    precondition(store.cleanup.running)
+    for _ in 0..<200 where store.cleanup.running { try await Task.sleep(nanoseconds: 10_000_000) }
+    try await wait(store)
+    precondition(
+      store.cleanup.retryable.count == 1 && store.cleanup.moved.count == 1
+        && store.history.points.count == 2)
+    precondition(store.snapshot!.report.bytes + store.cleanup.bytes == before)
+    store.retryFailures()
+    store.plan.validate()
+    store.confirmMove()
+    for _ in 0..<200 where store.cleanup.running { try await Task.sleep(nanoseconds: 10_000_000) }
+    try await wait(store)
+    precondition(store.demo.removed.count == 2 && store.suggestions.isEmpty)
+    let reopened = Session(arguments: ["--demo"], defaults: prefs, historyFile: file).store!
+    precondition(
+      reopened.isDemo && reopened.restored && reopened.demo.removed.count == 2
+        && reopened.history.points.count == 2)
+    reopened.restoreDemo()
+    try await wait(reopened)
+    precondition(reopened.snapshot!.report.bytes == before && reopened.suggestions.count == 2)
+    reopened.useSample(DemoLibrary.mac, partial: true)
+    try await wait(reopened)
+    precondition(
+      !reopened.canPlan && reopened.history.points.count == 2
+        && reopened.snapshot!.report.skipped == 1)
+    reopened.useSample(DemoLibrary.empty)
+    try await wait(reopened)
+    precondition(reopened.snapshot!.report.files == 0)
+    reopened.resetDemo()
+    precondition(
+      !reopened.started && reopened.history.points.isEmpty && !reopened.history.enabled
+        && reopened.demo.growth == 0)
+    let unchanged = try Data(contentsOf: real)
+    precondition(
+      unchanged == marker && prefs.bool(forKey: "needsReconciliation")
+        && prefs.data(forKey: "summary.v1") == marker && prefs.bool(forKey: "refreshOnLaunch")
+        && prefs.stringArray(forKey: "hidden.v1") == ["private"]
+        && prefs.dictionary(forKey: "folders")?[root.path] as? Data == marker)
+    print(
+      "DM01-DM03 demo isolation, navigation, change, history, failure, retry, restore and reset passed"
+    )
+  }
   @MainActor static func main() async throws {
     _ = NSApplication.shared
     let fm = FileManager.default
@@ -425,6 +537,7 @@ import SwiftUI
     probe.worker = Worker()
     precondition(refreshes == 1)
     withExtendedLifetime((observer, counter)) {}
+    try await demoMode(root)
     try await planning(root)
     try await artifacts(root)
     try await history(root)

@@ -74,21 +74,28 @@ struct Content: View {
       if !store.started {
         VStack(spacing: 20) {
           Image(systemName: "folder.badge.gearshape").font(.system(size: 60)).foregroundStyle(.blue)
-          Text("Where’s my space going?").font(.largeTitle.bold())
+          if store.isDemo { DemoMenu(store: store) }
+          Text(store.copyForMode("Where’s my space going?", "Explore a sample Mac")).font(
+            .largeTitle.bold())
           if let summary = store.volumeSummary { Text(summary).monospacedDigit() }
           VStack(alignment: .leading, spacing: 14) {
             Label("Names and sizes stay on this Mac.", systemImage: "lock")
             Label("Read-only scan. Stop at any time.", systemImage: "hand.raised")
             Label("Protected locations may be skipped.", systemImage: "folder")
           }.padding(22).background(.quaternary, in: RoundedRectangle(cornerRadius: 14))
-          Button("Scan my Mac…") { store.scanMac() }.scanAction()
+          Button(store.copyForMode("Scan my Mac…", "Scan sample Mac")) { store.scanMac() }
+            .scanAction()
             .controlSize(.large).keyboardShortcut(.defaultAction)
           Text(
-            "Choose your startup disk or specific folders. You can manage access in Settings."
+            store.copyForMode(
+              "Choose your startup disk or specific folders. You can manage access in Settings.",
+              "Demo Mode uses fictional files. Moves and previews are simulated.")
           ).font(
             .callout
           ).foregroundStyle(.secondary)
-          Button("Choose specific folders…") { store.choose() }
+          Button(store.copyForMode("Choose specific folders…", "Scan sample Downloads")) {
+            store.choose()
+          }
         }.padding(30).frame(maxWidth: .infinity, maxHeight: .infinity)
       } else {
         NavigationSplitView {
@@ -214,8 +221,12 @@ struct Content: View {
                       ).foregroundStyle(.secondary)
                       if store.locations.isEmpty && store.worker == nil {
                         HStack {
-                          Button("Scan my Mac…") { store.scanMac() }.scanAction()
-                          Button("Add folders…") { store.choose() }
+                          Button(store.copyForMode("Scan my Mac…", "Scan sample Mac")) {
+                            store.scanMac()
+                          }.scanAction()
+                          Button(store.copyForMode("Add folders…", "Sample Downloads")) {
+                            store.choose()
+                          }
                         }
                       }
                       Label(
@@ -250,9 +261,11 @@ struct Content: View {
             }
             .sheet(isPresented: $store.reviewing) {
               if let report = store.snapshot?.report {
-                AccessReview(report: report, canAdd: store.worker == nil) {
+                AccessReview(report: report, canAdd: store.worker == nil, isDemo: store.isDemo) {
                   store.reviewing = false
-                  DispatchQueue.main.async { store.choose() }
+                  DispatchQueue.main.async {
+                    if store.isDemo { store.scanMac() } else { store.choose() }
+                  }
                 }
               }
             }
@@ -397,12 +410,15 @@ struct AccessReview: View {
   @Environment(\.dismiss) var dismiss
   let report: Report
   let canAdd: Bool
+  var isDemo = false
   let add: () -> Void
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
       Text("Review access").font(.title.bold())
       Text(
-        "Skipped sizes are unknown. Grant specific folders to include them. Some locations stay protected."
+        isDemo
+          ? "Simulated access limits. Retry with full sample coverage. No permissions are requested."
+          : "Skipped sizes are unknown. Grant specific folders to include them. Some locations stay protected."
       )
       ForEach(report.reasons.keys.sorted(), id: \.self) { key in
         HStack {
@@ -425,7 +441,8 @@ struct AccessReview: View {
         }.frame(maxWidth: .infinity, alignment: .leading)
       }
       HStack {
-        Button("Add folders and scan…", action: add).disabled(!canAdd)
+        Button(isDemo ? "Retry sample scan" : "Add folders and scan…", action: add).disabled(
+          !canAdd)
         Spacer()
         Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
       }
@@ -447,6 +464,9 @@ struct StorageSidebar: View {
 
   var body: some View {
     VStack(spacing: 0) {
+      if store.isDemo {
+        DemoMenu(store: store).padding(.top, 10).help("Demo Mode · Sample data only")
+      }
       List(selection: selection) {
         Label("Overview", systemImage: "chart.pie").tag("Overview")
         Label("History", systemImage: "clock.arrow.circlepath").tag("History")
@@ -497,13 +517,15 @@ struct StorageSettings: View {
   @ObservedObject var store: Store
   var body: some View {
     Form {
-      Section("Storage Access") {
+      Section(store.copyForMode("Storage Access", "Demo Mode · Sample locations")) {
         if store.worker != nil {
           Label("Scan in progress. Stop the scan to change locations.", systemImage: "info.circle")
         }
         HStack {
-          if !store.hasStartup { Button("Scan my Mac…") { store.scanMac() } }
-          Button("Add folders…") { store.choose() }
+          if !store.hasStartup {
+            Button(store.copyForMode("Scan my Mac…", "Scan sample Mac")) { store.scanMac() }
+          }
+          Button(store.copyForMode("Add folders…", "Sample Downloads")) { store.choose() }
         }.disabled(store.worker != nil || store.cleanup.running)
         if store.locations.isEmpty && store.expired.isEmpty { Text("No locations selected.") }
         ForEach(store.locations) { location in
@@ -538,7 +560,10 @@ struct StorageSettings: View {
           }
         }
         Text(
-          "Adding access starts a read-only scan. Removing a location clears results and leaves files untouched."
+          store.copyForMode(
+            "Adding access starts a read-only scan. Removing a location clears results and leaves files untouched.",
+            "Switching samples replaces the current scope. Only demo settings and sample data are stored."
+          )
         ).font(.callout).foregroundStyle(.secondary)
       }
       Section("Appearance") {
@@ -604,7 +629,7 @@ struct StorageSettings: View {
 }
 
 extension View {
-  @ViewBuilder fileprivate func scanAction() -> some View {
+  @ViewBuilder func scanAction() -> some View {
     #if compiler(>=6.2)
       if #available(macOS 26.0, *) {
         buttonStyle(.glassProminent)

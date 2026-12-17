@@ -47,6 +47,19 @@ import AppKit
       print("Resolved account home independently of container")
       print("Denied sibling excluded")
     }
+    if !first {
+      // The real bookmark exists, but launching a demo must not redeem it.
+      let session = Session(arguments: ["--demo"])
+      let demo = session.store!
+      demo.launch()
+      precondition(
+        demo.isDemo && demo.locations.isEmpty && demo.expired.isEmpty && demo.snapshot == nil
+          && demo.worker == nil)
+      precondition(
+        !FileManager.default.isReadableFile(atPath: sibling.appendingPathComponent("load/0").path))
+      demo.resetDemo()
+      print("Demo ignored the live bookmark and automatic refresh before live launch")
+    }
     let store = Store()
     if first {
       store.history.erase()

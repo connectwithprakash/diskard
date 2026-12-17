@@ -45,6 +45,7 @@ struct Planning {
       let path = user.pw_dir
     else { return nil }
     return String(validatingCString: path)
+
   }()
   let root: String?
   private let defaults: UserDefaults?
@@ -55,12 +56,20 @@ struct Planning {
   var showingExcluded = false
   var expanded = false
   var checked = false
-  init(home: String?, defaults: UserDefaults?) {
+  let isDemo: Bool
+  init(home: String?, defaults: UserDefaults?, isDemo: Bool = false) {
+    self.isDemo = isDemo
     root = home
     self.defaults = defaults
-    excluded = Set(defaults?.stringArray(forKey: "hidden.v1") ?? [])
+    excluded = Set(defaults?.stringArray(forKey: isDemo ? "sample.hidden.v1" : "hidden.v1") ?? [])
   }
-  static func allowed(_ row: ItemRow, home: String?, cache: Bool) -> Bool {
+  static func allowed(_ row: ItemRow, home: String?, cache: Bool, isDemo: Bool = false) -> Bool {
+    if isDemo {
+      guard !row.folder, row.identity?.hasPrefix("0:") == true else { return false }
+      if cache { return row.path.hasPrefix(DemoLibrary.mac + "/.npm/") }
+      return row.url.deletingLastPathComponent().path == DemoLibrary.downloads
+        && ["pdf", "txt", "dmg", "zip"].contains(row.url.pathExtension)
+    }
     guard let home, !row.folder, row.identity != nil else { return false }
     if cache {
       guard row.path.hasPrefix(home + "/.npm/_cacache/content-v2/sha512/") else { return false }
@@ -84,16 +93,17 @@ struct Planning {
       else { return false }
     }
     return true
+
   }
   func contains(_ row: ItemRow) -> Bool { items.contains { $0.id == row.key } }
   func hidden(_ row: ItemRow) -> Bool { excluded.contains(row.fingerprint) }
   mutating func restoreSuggestions() {
     excluded.removeAll()
-    defaults?.removeObject(forKey: "hidden.v1")
+    defaults?.removeObject(forKey: isDemo ? "sample.hidden.v1" : "hidden.v1")
   }
   mutating func hide(_ row: ItemRow, _ value: Bool) {
     if value { excluded.insert(row.fingerprint) } else { excluded.remove(row.fingerprint) }
-    defaults?.set(Array(excluded), forKey: "hidden.v1")
+    defaults?.set(Array(excluded), forKey: isDemo ? "sample.hidden.v1" : "hidden.v1")
   }
   var estimate: String {
     if !items.isEmpty && items.count == invalid.count { return "Review required" }
@@ -128,7 +138,7 @@ struct Planning {
     checked = false
   }
   mutating func validate() {
-    for item in items where !Self.allowed(item.row, home: root, cache: item.cache) {
+    for item in items where !Self.allowed(item.row, home: root, cache: item.cache, isDemo: isDemo) {
       invalid.insert(item.id)
     }
     checked = invalid.isEmpty && !items.isEmpty
@@ -137,7 +147,8 @@ struct Planning {
 
 extension Store {
   var canPlan: Bool {
-    !cleanup.running && index != nil && worker == nil && !restored && !stale
+    if isDemo && snapshot?.report.complete != true { return false }
+    return !cleanup.running && index != nil && worker == nil && !restored && !stale
       && snapshot?.report.cancelled == false
   }
   var suggestions: [ItemRow] { snapshot?.report.suggestions ?? [] }
@@ -150,7 +161,7 @@ extension Store {
     guard canPlan, !plan.items.contains(where: { $0.row.path == row.path && $0.id != row.key })
     else { return nil }
     let cache = suggestions.contains { $0.key == row.key }
-    guard Planning.allowed(row, home: plan.root, cache: cache) else { return nil }
+    guard Planning.allowed(row, home: plan.root, cache: cache, isDemo: isDemo) else { return nil }
     return PlannedItem(row: row, cache: cache)
   }
   func lockReason(_ row: ItemRow) -> String {
@@ -233,9 +244,13 @@ struct PlanReview: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
       Text("Review cleanup plan").font(.title.bold())
-      Text("Check the files below. Only these files will move to Trash after confirmation.")
-        .foregroundStyle(
-          .secondary)
+      Text(
+        store.copyForMode(
+          "Check the files below. Only these files will move to Trash after confirmation.",
+          "Only sample items will move to Demo Trash. Your files stay untouched.")
+      )
+      .foregroundStyle(
+        .secondary)
       ScrollView {
         LazyVStack(alignment: .leading, spacing: 12) {
           ForEach(store.plan.items) { item in
@@ -273,7 +288,9 @@ struct PlanReview: View {
         Button("Cancel") { store.plan.reviewing = false }.keyboardShortcut(.cancelAction).focused(
           $cancel)
         if store.plan.checked {
-          Button("Move to Trash", role: .destructive) { store.confirmMove() }
+          Button(store.copyForMode("Move to Trash", "Simulate Move to Trash"), role: .destructive) {
+            store.confirmMove()
+          }
         } else {
           Button("Check plan") { store.plan.validate() }.disabled(
             !store.plan.invalid.isEmpty || !store.canPlan)

@@ -46,6 +46,15 @@ final class Worker: @unchecked Sendable {
     }
     return true
   }
+  func sample(_ data: Data) -> Report? {
+    var pointer: UnsafeMutableRawPointer?
+    guard let raw = diskard_demo(String(decoding: data, as: UTF8.self), &pointer) else {
+      return nil
+    }
+    defer { diskard_free(raw) }
+    index = pointer.map(ScanIndex.init)
+    return try? JSONDecoder().decode(Report.self, from: Data(bytes: raw, count: strlen(raw)))
+  }
   struct Request: Encodable {
     let roots: [String]
     let home: String?
@@ -75,6 +84,7 @@ final class Worker: @unchecked Sendable {
       return report
     }
   }
+
 }
 struct Location: Identifiable {
   let url: URL
@@ -94,8 +104,8 @@ struct Location: Identifiable {
   @Published var cleanup = Cleanup()
   func beginMutation() {
     stale = true
-    defaults?.removeObject(forKey: "summary.v1")
-    defaults?.set(true, forKey: "needsReconciliation")
+    defaults?.removeObject(forKey: isDemo ? "sample.summary.v1" : "summary.v1")
+    defaults?.set(true, forKey: isDemo ? "sample.needsReconciliation" : "needsReconciliation")
   }
   @Published var plan: Planning
   private(set) var index: ScanIndex?
@@ -110,7 +120,7 @@ struct Location: Identifiable {
   func session(for category: String, group: String? = nil) -> Investigation {
     let key = category + (group.map { "\u{0}" + $0 } ?? "")
     if let current = sessions[key] { return current }
-    let current = Investigation(category)
+    let current = Investigation(category, isDemo: isDemo)
     if category != "Applications" { current.query.expanded = Set(snapshot?.paths ?? []) }
     if let group {
       current.query.group = group
@@ -130,11 +140,11 @@ struct Location: Identifiable {
   @Published var selected: String?
   @Published var remember = false {
     didSet {
-      defaults?.set(remember, forKey: "rememberSummary")
+      defaults?.set(remember, forKey: isDemo ? "sample.rememberSummary" : "rememberSummary")
       if remember {
         saveSummary()
       } else {
-        defaults?.removeObject(forKey: "summary.v1")
+        defaults?.removeObject(forKey: isDemo ? "sample.summary.v1" : "summary.v1")
         if restored {
           snapshot = nil
           restored = false
@@ -146,58 +156,93 @@ struct Location: Identifiable {
     }
   }
   @Published var autoRefresh = false {
-    didSet { defaults?.set(autoRefresh, forKey: "refreshOnLaunch") }
+    didSet {
+      defaults?.set(autoRefresh, forKey: isDemo ? "sample.refreshOnLaunch" : "refreshOnLaunch")
+    }
   }
   @Published var restored = false
   private var launched = false
   @Published var appearance: Appearance {
-    didSet { defaults?.set(appearance.rawValue, forKey: "appearance") }
+    didSet {
+      defaults?.set(appearance.rawValue, forKey: isDemo ? "sample.appearance" : "appearance")
+    }
   }
   @Published var history: ScanHistory {
     didSet {
       if oldValue.enabled != history.enabled {
-        defaults?.set(history.enabled, forKey: "history.enabled")
+        defaults?.set(
+          history.enabled, forKey: isDemo ? "sample.history.enabled" : "history.enabled")
       }
     }
   }
   private var grantEpoch: String
   var historyScope: ScanScope? {
     guard expired.isEmpty else { return nil }
+    if isDemo {
+      return scanPaths.isEmpty
+        ? nil : ScanScope(volume: "Demo", roots: scanPaths.joined() + grantEpoch, classifier: 1)
+    }
     return ScanScope.identify(scanPaths, generation: grantEpoch)
   }
   private(set) var liveScope: ScanScope?
   private let defaults: UserDefaults?
   private var saved: [String: Data] = [:]
-  init(defaults: UserDefaults? = .standard, home: String? = Planning.home, historyFile: URL? = nil)
-  {
-    appearance = Appearance(rawValue: defaults?.string(forKey: "appearance") ?? "") ?? .system
-    grantEpoch = defaults?.string(forKey: "grantEpoch") ?? ""
+  let isDemo: Bool
+  init(
+    defaults: UserDefaults? = .standard, home: @autoclosure () -> String? = Planning.home,
+    historyFile: URL? = nil, isDemo: Bool = false
+  ) {
+    self.isDemo = isDemo
+    appearance =
+      Appearance(
+        rawValue: defaults?.string(forKey: isDemo ? "sample.appearance" : "appearance") ?? "")
+      ?? .system
+    grantEpoch = defaults?.string(forKey: isDemo ? "sample.grantEpoch" : "grantEpoch") ?? ""
     let file =
       historyFile
       ?? (defaults === UserDefaults.standard
         ? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
-          .appendingPathComponent("Diskard/history-v1.json") : nil)
-    history = ScanHistory(file: file, enabled: defaults?.bool(forKey: "history.enabled") ?? false)
-    plan = Planning(home: home, defaults: defaults)
+          .appendingPathComponent(
+            isDemo ? "Diskard/demo-history-v1.json" : "Diskard/history-v1.json") : nil)
+    history = ScanHistory(
+      file: file,
+      enabled: defaults?.bool(forKey: isDemo ? "sample.history.enabled" : "history.enabled")
+        ?? false)
+    plan = Planning(home: isDemo ? DemoLibrary.mac : home(), defaults: defaults, isDemo: isDemo)
     self.defaults = defaults
-    saved = defaults?.dictionary(forKey: "folders") as? [String: Data] ?? [:]
-    for (path, bookmark) in saved.sorted(by: { $0.key < $1.key }) {
-      var stale = false
-      guard
-        let url = try? URL(
-          resolvingBookmarkData: bookmark, options: [.withSecurityScope, .withoutUI],
-          relativeTo: nil, bookmarkDataIsStale: &stale), !stale, url.path == path,
-        url.startAccessingSecurityScopedResource()
-      else {
-        expired.append(path)
-        continue
+    if isDemo {
+      demo = DemoLibrary(defaults: defaults)
+      if let scope = defaults?.string(forKey: "demoScope"), DemoLibrary.scopes.contains(scope) {
+        locations = [
+          Location(url: URL(fileURLWithPath: scope, isDirectory: true), scoped: false, fresh: true)
+        ]
+        saved[scope] = Data()
+        started = true
       }
-      locations.append(Location(url: url, scoped: true))
+    } else {
+      saved = defaults?.dictionary(forKey: "folders") as? [String: Data] ?? [:]
+      for (path, bookmark) in saved.sorted(by: { $0.key < $1.key }) {
+        var stale = false
+        guard
+          let url = try? URL(
+            resolvingBookmarkData: bookmark, options: [.withSecurityScope, .withoutUI],
+            relativeTo: nil, bookmarkDataIsStale: &stale), !stale, url.path == path,
+          url.startAccessingSecurityScopedResource()
+        else {
+          expired.append(path)
+          continue
+        }
+        locations.append(Location(url: url, scoped: true))
+      }
+      started = !saved.isEmpty
+
     }
-    started = !saved.isEmpty
-    remember = defaults?.bool(forKey: "rememberSummary") ?? false
-    autoRefresh = defaults?.bool(forKey: "refreshOnLaunch") ?? false
-    if started, remember, let data = defaults?.data(forKey: "summary.v1"),
+    remember =
+      defaults?.bool(forKey: isDemo ? "sample.rememberSummary" : "rememberSummary") ?? false
+    autoRefresh =
+      defaults?.bool(forKey: isDemo ? "sample.refreshOnLaunch" : "refreshOnLaunch") ?? false
+    if started, remember,
+      let data = defaults?.data(forKey: isDemo ? "sample.summary.v1" : "summary.v1"),
       let previous = try? JSONDecoder().decode(LastSummary.self, from: data)
     {
       snapshot = Snapshot(report: previous.report, date: previous.date, paths: scanPaths)
@@ -209,7 +254,8 @@ struct Location: Identifiable {
   func launch() {
     guard !launched else { return }
     launched = true
-    if defaults?.bool(forKey: "needsReconciliation") == true {
+    if defaults?.bool(forKey: isDemo ? "sample.needsReconciliation" : "needsReconciliation") == true
+    {
       message = "Cleanup may have been interrupted. Check Trash and rescan. No moves will resume."
       return
     }
@@ -226,12 +272,15 @@ struct Location: Identifiable {
     summary.breakdown = [:]
     summary.issues = []
     defaults?.set(
-      try? JSONEncoder().encode(LastSummary(date: snap.date, report: summary)), forKey: "summary.v1"
+      try? JSONEncoder().encode(LastSummary(date: snap.date, report: summary)),
+      forKey: isDemo ? "sample.summary.v1" : "summary.v1"
     )
   }
-  let diskName =
+  private static let liveDiskName =
     (try? URL(fileURLWithPath: "/").resourceValues(forKeys: [.volumeNameKey]).volumeName)
     ?? "Startup disk"
+  var diskName: String { isDemo ? "Sample Mac" : Self.liveDiskName }
+
   var scopeLabel: String {
     if hasStartup {
       return locations.count == 1 ? diskName : "\(diskName) + \(locations.count-1) extra"
@@ -246,20 +295,66 @@ struct Location: Identifiable {
     (hasStartup ? ["/"] : []) + locations.map(\.id).filter { $0 != "/" }
   }
   var capacityNow: (total: UInt64, free: UInt64)? {
+    if isDemo {
+      return (100_000_000_000, 40_000_000_000)
+    }
     guard let info = try? FileManager.default.attributesOfFileSystem(forPath: NSHomeDirectory()),
       let total = info[.systemSize] as? NSNumber, let free = info[.systemFreeSize] as? NSNumber,
       total.uint64Value >= free.uint64Value
     else { return nil }
     return (total.uint64Value, free.uint64Value)
+
   }
   var volumeSummary: String? {
     guard let v = capacityNow else { return nil }
     return "\(size(v.free)) available · \(size(v.total - v.free)) used of \(size(v.total))"
   }
 
+  @Published var demo = DemoLibrary()
+  func useSample(_ scope: String, partial: Bool = false) {
+    guard isDemo, worker == nil, !cleanup.running, !plan.reviewing, !cleanup.showing,
+      DemoLibrary.scopes.contains(scope)
+    else { return }
+    if scanPaths != [scope] { invalidate() }
+    demo.partial = partial
+    saved = [scope: Data()]
+    locations = [
+      Location(url: URL(fileURLWithPath: scope, isDirectory: true), scoped: false, fresh: true)
+    ]
+    defaults?.set(scope, forKey: "demoScope")
+    started = true
+    scan()
+  }
+  func resetDemo() {
+    guard isDemo, worker == nil, !cleanup.running, !cleanup.showing, !plan.reviewing else { return }
+    remove("")
+    demo = DemoLibrary(defaults: defaults, reset: true)
+    cleanup = Cleanup()
+    defaults?.removeObject(forKey: "sample.needsReconciliation")
+    history.erase()
+    history.enabled = false
+    history.days = 30
+    plan.restoreSuggestions()
+    remember = false
+    autoRefresh = false
+    appearance = .system
+    started = false
+  }
+  func restoreDemo() {
+    guard isDemo, worker == nil, !cleanup.running else { return }
+    demo.removed = []
+    cleanup = Cleanup()
+    invalidate()
+    if locations.isEmpty { scanMac() } else { scan(manual: false) }
+  }
+
   @discardableResult
   func choose(replacing: String? = nil, startup: Bool = false) -> Bool {
     guard !cleanup.running, worker == nil else { return false }
+    if isDemo {
+      useSample(startup ? DemoLibrary.mac : DemoLibrary.downloads)
+      return true
+    }
     let volume = startup || replacing == "/"
     let panel = NSOpenPanel()
     panel.canChooseDirectories = true
@@ -278,10 +373,14 @@ struct Location: Identifiable {
     return accepted
   }
   func scanMac() {
+    if isDemo {
+      useSample(DemoLibrary.mac)
+      return
+    }
     if choose(startup: true) && hasStartup { scan() }
   }
   func accept(_ urls: [URL], replacing: String?, startup: Bool) -> Bool {
-    guard !urls.isEmpty, worker == nil else { return false }
+    guard !isDemo, !urls.isEmpty, worker == nil else { return false }
     if startup && urls.map(\.path) != ["/"] {
       message = "Select the startup disk itself, or use Add folders for a smaller scan."
       return false
@@ -300,6 +399,7 @@ struct Location: Identifiable {
   }
   func add(_ urls: [URL]) {
     guard !cleanup.running, worker == nil else { return }
+    guard !isDemo else { return }
     started = true
     for url in urls where !locations.contains(where: { $0.id == url.path }) {
       guard (try? url.resourceValues(forKeys: [.volumeIsLocalKey]).volumeIsLocal) == true,
@@ -327,7 +427,13 @@ struct Location: Identifiable {
     guard !cleanup.running, worker == nil else { return }
     invalidate()
     grantEpoch = UUID().uuidString
-    defaults?.set(grantEpoch, forKey: "grantEpoch")
+    defaults?.set(grantEpoch, forKey: isDemo ? "sample.grantEpoch" : "grantEpoch")
+    if isDemo {
+      locations = []
+      saved = [:]
+      defaults?.removeObject(forKey: "demoScope")
+      return
+    }
     if let loc = locations.first(where: { $0.id == path }), loc.scoped {
       loc.url.stopAccessingSecurityScopedResource()
     }
@@ -336,6 +442,7 @@ struct Location: Identifiable {
     saved.removeValue(forKey: path)
     defaults?.set(saved, forKey: "folders")
   }
+
   private func invalidate() {
     liveScope = nil
     plan.clear()
@@ -343,7 +450,7 @@ struct Location: Identifiable {
     sessions.removeAll()
     investigations.removeAll()
     index = nil
-    defaults?.removeObject(forKey: "summary.v1")
+    defaults?.removeObject(forKey: isDemo ? "sample.summary.v1" : "summary.v1")
     restored = false
     stale = false
     snapshot = nil
@@ -357,7 +464,8 @@ struct Location: Identifiable {
     let home = plan.root
     let paths = scanPaths
     let generation = grantEpoch
-    let checkScope = expired.isEmpty && (history.enabled || !history.points.isEmpty)
+    let checkScope = !isDemo && expired.isEmpty && (history.enabled || !history.points.isEmpty)
+
     let token = manual && history.enabled ? history.epoch : nil
     reviewing = false
     worker = task
@@ -368,6 +476,27 @@ struct Location: Identifiable {
       DispatchQueue.main.async { [weak self, weak task] in
         if let task, self?.worker === task { self?.progress.visited = n }
       }
+    }
+    if isDemo {
+      let scope = historyScope
+      let data = try? JSONEncoder().encode(demo.request(paths[0]))
+      Task {
+        for step in 1...32 {
+          try? await Task.sleep(nanoseconds: 80_000_000)
+          guard self.worker === task else { return }
+          if task.isStopped {
+            finish(nil, paths: paths)
+            return
+          }
+          progress.visited = UInt64(step)
+        }
+        let result = data.flatMap(task.sample)
+        finish(result, paths: paths, index: task.index)
+        guard !stale, let result, result.complete, let scope, let snapshot else { return }
+        liveScope = scope
+        if let token { history.record(result, scope: scope, date: snapshot.date, token: token) }
+      }
+      return
     }
     DispatchQueue.global(qos: .userInitiated).async { [weak self] in
       let scope = checkScope ? ScanScope.identify(paths, generation: generation) : nil
@@ -387,6 +516,7 @@ struct Location: Identifiable {
         }
       }
     }
+
   }
   func stop() {
     worker?.stop()
@@ -434,7 +564,7 @@ struct Location: Identifiable {
       self.selected = nil
     }
     snapshot = Snapshot(report: report, date: Date(), paths: paths)
-    defaults?.removeObject(forKey: "needsReconciliation")
+    defaults?.removeObject(forKey: isDemo ? "sample.needsReconciliation" : "needsReconciliation")
     saveSummary()
     message =
       report.usersSkipped

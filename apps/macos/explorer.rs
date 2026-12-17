@@ -119,6 +119,46 @@ impl Tree {
 
 impl Index {
     pub fn record(&mut self, category: &'static str, root: &Path, path: &Path, m: &Metadata) {
+        self.insert(
+            category,
+            root,
+            path,
+            File {
+                name: 0..0,
+                bytes: m.len(),
+                modified: m.modified().ok().map(|_| m.mtime()),
+                nanos: m.mtime_nsec(),
+                device: m.dev(),
+                inode: m.ino(),
+            },
+        );
+    }
+
+    pub fn sample(
+        &mut self,
+        category: &'static str,
+        root: &Path,
+        path: &Path,
+        bytes: u64,
+        modified: i64,
+        inode: u64,
+    ) {
+        self.insert(
+            category,
+            root,
+            path,
+            File {
+                name: 0..0,
+                bytes,
+                modified: Some(modified),
+                nanos: 0,
+                device: 0,
+                inode,
+            },
+        );
+    }
+
+    fn insert(&mut self, category: &'static str, root: &Path, path: &Path, mut file: File) {
         let Some(name) = path.file_name() else { return };
         let tree = self.0.entry(category).or_default();
         let parent = path.parent().unwrap_or(path);
@@ -150,14 +190,8 @@ impl Index {
         tree.switch_to(Some(i));
         let start = tree.names.len();
         tree.names.extend_from_slice(name.as_bytes());
-        tree.dirs[i].files.push(File {
-            name: start..tree.names.len(),
-            bytes: m.len(),
-            modified: m.modified().ok().map(|_| m.mtime()),
-            nanos: m.mtime_nsec(),
-            device: m.dev(),
-            inode: m.ino(),
-        });
+        file.name = start..tree.names.len();
+        tree.dirs[i].files.push(file);
     }
 
     // Borrow paths while aggregating. Each regular file still belongs
