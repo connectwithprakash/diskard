@@ -18,7 +18,7 @@ check_app() {
   details=$(codesign -dv --verbose=4 "$app" 2>&1)
   grep -q '^Timestamp=' <<<"$details" || fail "Missing timestamp"
   grep -q 'flags=.*runtime' <<<"$details" || fail "Missing hardened runtime"
-  codesign -d --entitlements - "$app" 2>/dev/null | python3 -c 'import plistlib,sys
+  codesign -d --entitlements - --xml "$app" 2>/dev/null | python3 -c 'import plistlib,sys
 with open(sys.argv[1],"rb") as f:
     if plistlib.load(f) != plistlib.loads(sys.stdin.buffer.read()): sys.exit("Unexpected entitlements")' "$src/sandbox.plist"
 }
