@@ -24,7 +24,7 @@ xattr -p com.apple.quarantine "$zip" | grep Safari
 if [[ ! -d "$app" ]]; then open -a 'Archive Utility' "$zip"; sleep 5; fi
 xattr -p com.apple.quarantine "$app"
 codesign --verify --strict "$app"
-test "$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")" = 11
+test "$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")" = "$(plutil -extract CFBundleVersion raw apps/macos/Info.plist)"
 osascript -e 'with timeout of 45 seconds' -e 'tell application "Finder" to open (POSIX file "'"$app"'" as alias)' -e 'end timeout' &
 for i in {1..12}; do
   sleep 3
