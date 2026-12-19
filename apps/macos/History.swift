@@ -64,6 +64,12 @@ struct Observation: Codable, Identifiable {
 struct Change: Identifiable {
   let id: String
   let before, after: UInt64
+  var endpoints: String {
+    if before != after && size(before) == size(after) {
+      return "\(before.formatted()) → \(after.formatted()) bytes"
+    }
+    return size(before) + " → " + size(after)
+  }
   var delta: Int64 { Int64(clamping: after) - Int64(clamping: before) }
   var label: String { delta == 0 ? "No change" : (delta > 0 ? "+" : "−") + size(delta.magnitude) }
 }
@@ -202,7 +208,7 @@ struct HistoryView: View {
     if let first = points.first, let last = points.last {
       Chart(points) { point in
         PointMark(x: .value("Scan", point.date), y: .value("Storage", Double(point.total)))
-          .accessibilityLabel(stamp(point)).accessibilityValue(size(point.total))
+          .accessibilityLabel(stamp(point)).accessibilityValue("\(point.total.formatted()) bytes")
       }.chartYAxis {
         AxisMarks { value in
           AxisGridLine()
@@ -220,6 +226,10 @@ struct HistoryView: View {
         let end = points.first { $0.id == store.history.endID && $0.date > start.date } ?? last
         dates("From", start, points.filter { $0.date < last.date }, true)
         dates("To", end, points.filter { $0.date > start.date }, false)
+        if start.total != end.total && size(start.total) == size(end.total) {
+          let total = Change(id: "Total", before: start.total, after: end.total)
+          Text("Total · " + total.endpoints).monospacedDigit()
+        }
         let changes = end.changes(from: start)
         if let top = changes.first, top.delta > 0 {
           Text("Largest increase · \(top.id) \(top.label)").font(.headline)
@@ -238,7 +248,7 @@ struct HistoryView: View {
           HStack {
             VStack(alignment: .leading) {
               Text(change.id).bold()
-              Text("\(size(change.before)) → \(size(change.after))").foregroundStyle(.secondary)
+              Text(change.endpoints).monospacedDigit().foregroundStyle(.secondary)
             }
             Spacer()
             Text(change.label).monospacedDigit()

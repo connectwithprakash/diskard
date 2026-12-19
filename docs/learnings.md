@@ -237,3 +237,7 @@ Use plutil to normalize entitlements before signing. Request XML explicitly when
 ### Browser and Finder first open
 
 [Beta 4 build 11 passed](https://github.com/connectwithprakash/diskard/actions/runs/50512258486) on a clean hosted macOS 26.7.3 Mac with assessments enabled. Safari asked for download permission on the GitHub asset host, extracted the app and moved the ZIP to Trash. Compare the original digest and preserve quarantine on both artifacts. Finder displayed ordinary Open consent and both welcome actions appeared. Check SwiftUI accessibility descriptions as well as titles and values. Limit automated consent to the expected host and ordinary download prompt. Report security blocks separately. This run ends before mode selection.
+
+### Build 12 review loop
+
+Equalize file sizes in identity tests so that labels distinguished only by size fail. Check the field editor and page after navigation. Seeding a requested page before initial index load can silently test page one. Restoring on every load risks stealing focus from paging controls. Inspect both category and total rounding. A cached AppKit view can omit sidebar material even when the content pane renders. Treat those areas as unverified.

@@ -145,6 +145,12 @@ private actor Reader {
   @Published var demoPanel: String?
   var offset: CGFloat = 0
   @Published var anchor: String?
+  // Input focus is independent of the inspected file and scroll anchor.
+  var lastControl: String?
+  func returningControl(_ paths: [String]) -> String? {
+    guard let target = lastControl else { return nil }
+    return target == "extension" || paths.contains(target) ? target : "search"
+  }
   @Published var focused: String?
   @Published var days = 0
   @Published var access: ItemAccess = .unavailable
@@ -230,6 +236,7 @@ struct ExplorerView: View {
   @ObservedObject var store: Store
   @ObservedObject var model: Investigation
   let index: ScanIndex
+  @State private var restoreOnEntry = true
   @FocusState private var focus: String?
   func update(_ delay: Bool = false) {
     model.query.page = 0
@@ -252,11 +259,19 @@ struct ExplorerView: View {
   }
   var filters: some View {
     HStack {
-      TextField("Search names or paths", text: field(\.search)).textFieldStyle(.roundedBorder)
+      TextField("Search names or paths", text: field(\.search)).focused($focus, equals: "search")
+        .textFieldStyle(.roundedBorder)
       if !model.query.search.isEmpty {
-        Button("Clear search") { field(\.search).wrappedValue = "" }
+        Button {
+          field(\.search).wrappedValue = ""
+          focus = "search"
+        } label: {
+          Image(systemName: "xmark.circle.fill")
+        }.buttonStyle(.plain).accessibilityLabel("Clear search").help("Clear search")
       }
-      TextField("Extension", text: field(\.extension)).frame(width: 82).textFieldStyle(
+      TextField("Extension", text: field(\.extension)).focused($focus, equals: "extension").frame(
+        width: 82
+      ).textFieldStyle(
         .roundedBorder)
       Menu(model.query.minimum == 0 ? "Any size" : "≥ " + size(model.query.minimum)) {
         ForEach([UInt64(0), 1000, 1_000_000, 100_000_000, 1_000_000_000], id: \.self) { n in
@@ -322,7 +337,8 @@ struct ExplorerView: View {
           model.focused == row.path ? Color.accentColor.opacity(0.13) : .clear,
           in: RoundedRectangle(cornerRadius: 7)
         ).contentShape(Rectangle())
-    }.buttonStyle(.plain).focused($focus, equals: row.path).help(row.path)
+    }.buttonStyle(.plain).focused($focus, equals: row.path).accessibilityHint(row.path).help(
+      row.path)
   }
   @ViewBuilder var inspector: some View {
     if let row = model.inspected {
@@ -339,7 +355,8 @@ struct ExplorerView: View {
       }
       HStack {
         if store.plan.invalid.contains(row.key) {
-          Button("Remove stale item") { store.plan.remove(row.key) }
+          Button("Remove stale item") { store.plan.remove(row.key) }.accessibilityLabel(
+            "Remove stale " + row.actionName)
         } else if item != nil {
           SelectionControl(store: store, row: row)
         } else if model.access == .changed {
@@ -379,7 +396,7 @@ struct ExplorerView: View {
         }
         ScrollView {
           LazyVStack(spacing: 2) { ForEach(page.rows) { row in line(row) } }
-            .background(ScrollMemory(model: model, page: page.page))
+            .padding(.bottom, 12).background(ScrollMemory(model: model, page: page.page))
             .scrollTargetLayout()
         }.scrollPosition(id: $model.anchor).id(page.page).disabled(model.busy)
         inspector
@@ -426,10 +443,18 @@ struct ExplorerView: View {
     .quickLookPreview($model.preview)
     .onAppear {
       model.resume(index)
-      focus = model.focused
+    }
+    .onChange(of: focus) { if let focus { model.lastControl = focus } }
+    .task(id: model.busy) {
+      guard restoreOnEntry, !model.busy else { return }
+      await Task.yield()
+      guard !Task.isCancelled, !model.busy else { return }
+      restoreOnEntry = false
+      guard focus == nil else { return }
+      focus = model.returningControl(model.result?.rows.map(\.path) ?? [])
     }
     .onChange(of: ObjectIdentifier(index)) { model.load(index) }
-    .onChange(of: model.busy) { if !model.busy, let target = model.focused { focus = target } }
+    .onChange(of: model.demoPanel) { if model.demoPanel == nil { focus = model.focused } }
     .onChange(of: model.preview) { if model.preview == nil { focus = model.focused } }
   }
   func move(_ delta: Int) {

@@ -5,6 +5,13 @@ enum Outcome: Equatable {
   case moved(URL?)
   case skipped, failed, uncertain
 
+  func description(demo: Bool) -> String {
+    if demo && self == .failed {
+      return "Simulated failure. After refresh, choose Review remaining to retry."
+    }
+    if demo, case .moved = self { return "Moved to Demo Trash" }
+    return label
+  }
   var label: String {
     switch self {
     case .pending: "Not started"
@@ -193,18 +200,22 @@ struct Receipt: View {
         Text(
           store.copyForMode(
             "Items in Trash may still use space. Restore in Finder by dragging back to the original folder. Keep both if a name is taken, then rescan.",
-            "No personal files moved. Use Demo → Restore sample items to undo simulated moves.")
+            "No personal files moved or disk space freed. Use Demo → Restore sample items to undo simulated moves."
+          )
         ).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       }
       ScrollView {
         LazyVStack(alignment: .leading, spacing: 8) {
           ForEach(run.records) { entry in
             HStack {
-              Text(entry.result.label).fontWeight(.medium)
+              let status = entry.result.description(demo: store.isDemo)
+              Text(status).fontWeight(.medium).accessibilityLabel(
+                status + ", " + entry.item.row.actionName)
               Spacer()
               Text(size(entry.item.row.bytes))
               if case .moved(let url) = entry.result, let url {
                 Button("Show in Trash") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+                  .accessibilityLabel("Show in Trash: " + entry.item.row.actionName)
               }
 
             }

@@ -8,6 +8,10 @@ extension ItemRow {
     }
     return name
   }
+  var actionName: String {
+    let location = planName == name ? url.deletingLastPathComponent().path : path
+    return "\(planName), \(size(bytes)), \(location)"
+  }
   var key: String { path + "\u{0}" + (identity ?? "") }
   var fingerprint: String {
     SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
@@ -107,7 +111,7 @@ struct Planning {
   }
   var estimate: String {
     if !items.isEmpty && items.count == invalid.count { return "Review required" }
-    return size(bytes) + " estimated"
+    return size(bytes) + (isDemo ? " to Demo Trash" : " to move to Trash")
   }
   var bytes: UInt64 { items.filter { !invalid.contains($0.id) }.reduce(0) { $0 + $1.row.bytes } }
   mutating func remove(_ id: String) {
@@ -152,6 +156,7 @@ extension Store {
       && snapshot?.report.cancelled == false
   }
   var suggestions: [ItemRow] { snapshot?.report.suggestions ?? [] }
+  var offersSuggestions: Bool { canPlan && !suggestions.isEmpty }
   var visibleSuggestions: Set<String> {
     guard canPlan else { return [] }
     let shown = suggestions.filter { !plan.hidden($0) }
@@ -211,7 +216,7 @@ struct SelectionControl: View {
       "Include in plan",
       isOn: Binding(get: { store.plan.contains(row) }, set: { store.chooseItem(row, $0) })
     )
-    .toggleStyle(.checkbox).accessibilityLabel("Include " + row.planName + " in plan")
+    .toggleStyle(.checkbox).accessibilityLabel("Include " + row.actionName + " in plan")
   }
 }
 
@@ -260,7 +265,7 @@ struct PlanReview: View {
                 Spacer()
                 Text(size(item.row.bytes)).monospacedDigit()
                 Button("Remove") { store.plan.remove(item.id) }.accessibilityLabel(
-                  "Remove " + item.row.planName + " from plan")
+                  "Remove " + item.row.actionName + " from plan")
               }
               Text(item.row.path).font(.callout).textSelection(.enabled).fixedSize(
                 horizontal: false, vertical: true)
@@ -277,6 +282,11 @@ struct PlanReview: View {
           }
         }
       }
+      Text(
+        store.isDemo
+          ? "Simulation only. No disk space will be freed."
+          : "Moving files to Trash does not guarantee more free space."
+      ).font(.callout).foregroundStyle(.secondary)
       if store.plan.checked {
         Label("Checks passed. No files changed.", systemImage: "checkmark.circle").foregroundStyle(
           .green)
@@ -317,7 +327,8 @@ struct SuggestionList: View {
         ).font(.headline)
         Spacer()
         if shown.count > 1 {
-          Text(size(shown.reduce(0) { $0 + $1.bytes }) + " estimated").foregroundStyle(.secondary)
+          Text(size(shown.reduce(0) { $0 + $1.bytes }) + " in suggestions").foregroundStyle(
+            .secondary)
         }
         if !excluded && store.suggestions.count > shown.count {
           Button("Hidden (\(store.suggestions.count-shown.count))") {
@@ -329,7 +340,7 @@ struct SuggestionList: View {
         Text(
           excluded
             ? "No hidden suggestions in this scan."
-            : "No suggestions in this scan. Inspect individual downloads to start a plan."
+            : "No suggestions for this scan."
         ).foregroundStyle(.secondary)
       } else {
         ForEach(expanded || excluded ? shown : Array(shown.prefix(2))) { row in
@@ -344,17 +355,20 @@ struct SuggestionList: View {
               "No recorded access or changes in 30 days. npm may need to download this file again, which requires an internet connection."
             )
             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            DisclosureGroup("File details") {
+            DisclosureGroup {
               VStack(alignment: .leading, spacing: 5) {
                 Text("Modified " + row.date).foregroundStyle(.secondary)
                 Text(row.path).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
               }.font(.caption).frame(maxWidth: .infinity, alignment: .leading)
+            } label: {
+              Text("File details").accessibilityLabel("File details for " + row.actionName)
             }
             HStack {
               if !excluded { SelectionControl(store: store, row: row) }
               Spacer()
               Button(excluded ? "Restore suggestion" : "Hide") { store.plan.hide(row, !excluded) }
-                .buttonStyle(.link)
+                .buttonStyle(.link).accessibilityLabel(
+                  (excluded ? "Restore suggestion for " : "Hide ") + row.actionName)
             }
           }.padding(12).background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
         }

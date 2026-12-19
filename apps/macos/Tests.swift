@@ -14,6 +14,12 @@ import SwiftUI
     let view = NSHostingView(
       rootView: Content(store: store).frame(width: width, height: height).background(
         Color(nsColor: .windowBackgroundColor)))
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: width, height: height),
+      styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+    window.appearance = NSAppearance(named: name.hasSuffix("Dark") ? .darkAqua : .aqua)
+    window.contentView = view
+    defer { window.contentView = nil }
     view.frame = NSRect(x: 0, y: 0, width: width, height: height)
     view.layoutSubtreeIfNeeded()
     let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
@@ -405,6 +411,62 @@ import SwiftUI
     precondition(old != store.historyScope)
     print("G01-G06 history privacy, comparisons, retention, erasure and scope passed")
   }
+  @MainActor static func renderedDemo(_ store: Store) async throws {
+    precondition(store.isDemo)
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 940, height: 640), styleMask: [.titled, .resizable],
+      backing: .buffered, defer: false)
+    window.contentView = NSHostingView(rootView: Content(store: store))
+    window.title = "Diskard · Demo fixture"
+    window.center()
+    window.makeKeyAndOrderFront(nil)
+    NSApp.activate(ignoringOtherApps: true)
+    defer { window.orderOut(nil) }
+    func settle() async throws { try await Task.sleep(for: .milliseconds(650)) }
+    func snap(_ name: String) throws {
+      let view = window.contentView!
+      view.layoutSubtreeIfNeeded()
+      let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+      view.cacheDisplay(in: view.bounds, to: rep)
+      try rep.representation(using: .png, properties: [:])!.write(
+        to: URL(fileURLWithPath: "target/mac/" + name + ".png"))
+    }
+    for (suffix, width, height) in [("Standard", 940, 640), ("Compact", 760, 520)] {
+      window.setContentSize(NSSize(width: width, height: height))
+      for dark in [false, true] {
+        window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        try await settle()
+        try snap("Window" + suffix + (dark ? "Dark" : "Light"))
+      }
+    }
+    let model = store.session(for: "Documents")
+    model.query.search = "Field notes"
+    model.query.sort = "Name"
+    model.load(store.index!)
+    try await settle()
+    model.query.page = 1
+    model.load(store.index!)
+    try await settle()
+    model.lastControl = "search"
+    store.selected = "Documents"
+    try await settle()
+    try snap("WindowSearch")
+    func checkFocus() {
+      let editor = window.firstResponder as? NSTextView
+      precondition(editor?.string == "Field notes" && model.result?.page == 1)
+      print(
+        "Search restoration", editor?.string == "Field notes", model.result?.page as Any,
+        model.lastControl as Any)
+    }
+    checkFocus()
+    store.selected = nil
+    try await settle()
+    store.selected = "Documents"
+    try await settle()
+    checkFocus()
+    try snap("WindowReturn")
+    store.selected = nil
+  }
   @MainActor static func demoMode(_ root: URL) async throws {
     let suite = "org.diskard.demo.tests." + UUID().uuidString
     let prefs = UserDefaults(suiteName: suite)!
@@ -450,8 +512,30 @@ import SwiftUI
     query.search = "Notes.txt"
     let rows = store.index!.page(query)!.rows.filter { !$0.folder }
     precondition(rows.count == 2)
+    precondition(Set(rows.map(\.actionName)).count == 2)
+    precondition(store.offersSuggestions)
+    precondition(Set(store.suggestions.map(\.actionName)).count == 2)
+    for pair in [rows, store.suggestions] {
+      let equal = pair.map {
+        ItemRow(
+          path: $0.path, depth: 0, folder: false, expanded: false, files: 1, bytes: 100,
+          modified: nil, identity: nil)
+      }
+      precondition(
+        equal[0].planName == equal[1].planName && equal[0].actionName != equal[1].actionName)
+    }
+    let collision = Change(id: "Documents", before: 3_860_000_000, after: 3_861_000_000)
+    precondition(collision.endpoints.contains("bytes"))
+    precondition(Outcome.failed.description(demo: true).contains("Review remaining"))
+    precondition(!Outcome.failed.description(demo: true).contains("access"))
+    precondition(Outcome.failed.description(demo: false).contains("access"))
     let sample = rows.first { $0.path.hasPrefix(DemoLibrary.downloads) }!
     let sessionModel = store.session(for: "Documents")
+    for control in ["search", "extension", sample.path] {
+      sessionModel.lastControl = control
+      precondition(sessionModel.returningControl([sample.path]) == control)
+    }
+    precondition(sessionModel.returningControl([]) == "search")
     sessionModel.inspect(sample)
     sessionModel.open(sample, quickLook: true)
     precondition(sessionModel.demoPanel == "Sample preview" && sessionModel.preview == nil)
@@ -467,6 +551,14 @@ import SwiftUI
     let before = store.snapshot!.report.bytes
     let entries = store.suggestions
     for row in entries { store.chooseItem(row, true) }
+    precondition(store.plan.estimate.contains("to Demo Trash"))
+    if ProcessInfo.processInfo.environment["DISKARD_WINDOW_QA"] == "1" {
+      try await renderedDemo(store)
+    }
+    for style in ["Light", "Dark"] {
+      try capture(store, "B5Compact" + style, width: 760, height: 520)
+      try capture(store, "B5Standard" + style)
+    }
     store.reviewPlan()
     store.plan.reviewing = false
     store.confirmMove()
@@ -503,6 +595,8 @@ import SwiftUI
     reopened.useSample(DemoLibrary.empty)
     try await wait(reopened)
     precondition(reopened.snapshot!.report.files == 0)
+    precondition(!reopened.offersSuggestions)
+    print("B5A-E identity, focus, empty, move semantics, retry and precision passed")
     reopened.resetDemo()
     precondition(
       !reopened.started && reopened.history.points.isEmpty && !reopened.history.enabled

@@ -202,14 +202,20 @@ struct Content: View {
                     }
                     Divider()
                     if let snap = store.snapshot {
-                      if store.canPlan {
-                        SuggestionList(
-                          store: store, excluded: false, expanded: $store.plan.expanded)
-                      }
                       Overview(
                         snap: snap, refreshing: store.worker != nil, stale: store.stale,
                         restored: store.restored,
                         selected: $store.selected)
+                      if store.offersSuggestions {
+                        Divider()
+                        SuggestionList(
+                          store: store, excluded: false, expanded: $store.plan.expanded)
+                      } else if store.isDemo && snap.report.complete && snap.report.files == 0
+                        && store.worker == nil
+                      {
+                        Button("Scan sample Mac") { store.scanMac() }
+                      }
+
                     } else {
                       Label("Storage by category", systemImage: "chart.pie").font(.title2.bold())
                       Text(
@@ -234,7 +240,7 @@ struct Content: View {
                       )
                       .font(.callout)
                     }
-                  }.padding(4).frame(maxWidth: .infinity, alignment: .leading)
+                  }.padding(4).padding(.bottom, 12).frame(maxWidth: .infinity, alignment: .leading)
                 }
               }.id(store.selected ?? "overview")
               PlanTray(store: store, visible: store.visibleSuggestions)
@@ -322,6 +328,10 @@ struct Overview: View {
             Text(r.complete ? "No files found in the selected folders." : "Scanned size unknown")
           } else {
             Text("\(size(r.bytes)) in \(fileCount(r.files))")
+            if let largest = r.slices.first {
+              Text("Largest · \(largest.id) · \(size(largest.group.bytes))").font(.headline)
+                .monospacedDigit()
+            }
           }
           Text(snap.date.formatted(date: .abbreviated, time: .standard))
           Text(
@@ -402,7 +412,7 @@ struct Breakdown: View {
           }
         }
       }
-    }.padding(4).frame(maxWidth: .infinity, alignment: .leading)
+    }.padding(4).padding(.bottom, 12).frame(maxWidth: .infinity, alignment: .leading)
   }
 }
 

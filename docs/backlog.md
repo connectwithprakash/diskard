@@ -179,3 +179,10 @@ While a refresh runs, publish 1,000 progress changes. The counter must receive a
 - DIST01. A reviewer can open build 11 without a security override. Require a timestamped Developer ID signature, hardened runtime, matching team, accepted notarization and stapled ticket. Missing credentials or a rejected submission must stop packaging.
 - DIST02. A separate Mac verifies the downloaded ZIP, Gatekeeper assessment and launch in Demo Mode. Keep the previous build active until the new artifact passes. Record first-open consent separately from a security block.
 - DIST03. On a fresh Mac download the public archive with Safari and open through Finder. Preserve quarantine, verify build and digest, record first-open consent, and require visible welcome controls. Fail separately on missing UI access or security blocks.
+
+### Beta 5 review regressions
+- B5A. Identify same-name and same-size items from each action alone, including review and receipt.
+- B5B. Return from Overview to the same page and type immediately in the last active filter. Fall back to search for vanished rows.
+- B5C. Empty results offer no unavailable cleanup. Show storage before suggestions and keep the final row scrollable above the tray.
+- B5D. Separate proposed moves from recovered space and show simulated failure recovery without permission guidance.
+- B5E. Distinguish unequal history endpoints even when rounded totals coincide.
