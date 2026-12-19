@@ -52,7 +52,7 @@ struct SessionSettings: View {
       } else {
         StartScreen(session: session)
       }
-    }.defaultSize(width: 940, height: 640)
+    }.windowResizability(.contentMinSize).defaultSize(width: 940, height: 640)
       .commands {
         CommandGroup(replacing: .newItem) {
           if let store = session.store {

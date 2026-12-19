@@ -27,6 +27,9 @@ struct MoveRecord: Identifiable {
   let item: PlannedItem
   var result = Outcome.pending
   var id: String { item.id }
+  func spokenOutcome(demo: Bool) -> String {
+    [result.description(demo: demo), size(item.row.bytes), item.row.path].joined(separator: ", ")
+  }
   var moved: Bool {
     if case .moved = result { return true }
     return false
@@ -207,21 +210,24 @@ struct Receipt: View {
       ScrollView {
         LazyVStack(alignment: .leading, spacing: 8) {
           ForEach(run.records) { entry in
-            HStack {
-              let status = entry.result.description(demo: store.isDemo)
-              Text(status).fontWeight(.medium).accessibilityLabel(
-                status + ", " + entry.item.row.actionName)
-              Spacer()
-              Text(size(entry.item.row.bytes))
-              if case .moved(let url) = entry.result, let url {
-                Button("Show in Trash") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
-                  .accessibilityLabel("Show in Trash: " + entry.item.row.actionName)
+            VStack(alignment: .leading, spacing: 4) {
+              HStack(alignment: .top) {
+                Text(entry.result.description(demo: store.isDemo)).fontWeight(.medium)
+                Spacer()
+                Text(size(entry.item.row.bytes)).monospacedDigit()
               }
-
+              Text(entry.item.row.path).textSelection(.enabled).font(.callout).fixedSize(
+                horizontal: false, vertical: true)
+            }.accessibilityElement(children: .ignore).accessibilityLabel(
+              entry.spokenOutcome(demo: store.isDemo)
+            )
+            .accessibilityIdentifier("receipt-outcome")
+            if case .moved(let url) = entry.result, let url {
+              Button("Show in Trash") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+                .accessibilityLabel("Show in Trash: " + entry.item.row.actionName)
             }
-            Text(entry.item.row.path).textSelection(.enabled).font(.callout).fixedSize(
-              horizontal: false, vertical: true)
-            Divider()
+
+            Divider().accessibilityHidden(true)
           }
         }
       }

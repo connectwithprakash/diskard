@@ -41,6 +41,13 @@ struct ItemRow: Codable, Identifiable, Sendable {
   let files, bytes: UInt64
   let modified: Int64?
   let identity: String?
+  var sampleExcerpt: String {
+    if path == DemoLibrary.downloads + "/Notes.txt" && bytes == 7 { return "Packing" }
+    let line =
+      path.hasPrefix(DemoLibrary.downloads + "/")
+      ? "Packing list for the lake trip" : "Project notes · " + name
+    return String(decoding: line.utf8.prefix(Int(clamping: bytes)), as: UTF8.self)
+  }
   var id: String { path }
   var url: URL { URL(fileURLWithPath: path, isDirectory: folder) }
   var name: String { path == "/" ? "Startup disk" : url.lastPathComponent }
@@ -147,6 +154,14 @@ private actor Reader {
   @Published var anchor: String?
   // Input focus is independent of the inspected file and scroll anchor.
   var lastControl: String?
+  weak var editorWindow: NSWindow?
+  var editRanges: [String: (String, NSRange)] = [:]
+  func range(for field: String, text: String) -> NSRange? {
+    guard let (saved, range) = editRanges[field], saved == text,
+      Range(range, in: text) != nil
+    else { return nil }
+    return range
+  }
   func returningControl(_ paths: [String]) -> String? {
     guard let target = lastControl else { return nil }
     return target == "extension" || paths.contains(target) ? target : "search"
@@ -257,7 +272,25 @@ struct ExplorerView: View {
         update(true)
       })
   }
-  var filters: some View {
+  var sortMenu: some View {
+    Menu("Sort by " + model.query.sort, systemImage: "arrow.up.arrow.down") {
+      ForEach(["Size", "Name", "Modified"], id: \.self) { key in
+        Button(key) {
+          model.query.sort = key
+          model.query.focus = model.focused
+          model.load(index)
+        }
+      }
+      Divider()
+      Button(model.query.ascending ? "Sort descending" : "Sort ascending") {
+        model.query.ascending.toggle()
+        model.query.focus = model.focused
+        model.load(index)
+      }
+    }
+    .fixedSize()
+  }
+  @ViewBuilder var filters: some View {
     HStack {
       TextField("Search names or paths", text: field(\.search)).focused($focus, equals: "search")
         .textFieldStyle(.roundedBorder)
@@ -273,6 +306,10 @@ struct ExplorerView: View {
         width: 82
       ).textFieldStyle(
         .roundedBorder)
+    }
+    HStack {
+      sortMenu
+      Spacer()
       Menu(model.query.minimum == 0 ? "Any size" : "≥ " + size(model.query.minimum)) {
         ForEach([UInt64(0), 1000, 1_000_000, 100_000_000, 1_000_000_000], id: \.self) { n in
           Button(n == 0 ? "Any size" : size(n) + " or larger") {
@@ -343,16 +380,20 @@ struct ExplorerView: View {
   @ViewBuilder var inspector: some View {
     if let row = model.inspected {
       Divider()
-      Text(row.path).textSelection(.enabled).lineLimit(2).truncationMode(.middle)
       let item = store.candidate(row)
-      if let item {
-        Text(item.risk).font(.callout).foregroundStyle(.secondary).fixedSize(
-          horizontal: false, vertical: true)
-      } else if model.access == .local {
-        Label(
-          store.lockReason(row), systemImage: "lock"
-        ).font(.caption)
-      }
+      ScrollView {
+        VStack(alignment: .leading, spacing: 4) {
+          Text(row.path).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+          if let item {
+            Text(item.risk).font(.callout).foregroundStyle(.secondary).fixedSize(
+              horizontal: false, vertical: true)
+          } else if model.access == .local {
+            Label(
+              store.lockReason(row), systemImage: "lock"
+            ).font(.caption)
+          }
+        }.frame(maxWidth: .infinity, alignment: .leading)
+      }.frame(maxHeight: 68)
       HStack {
         if store.plan.invalid.contains(row.key) {
           Button("Remove stale item") { store.plan.remove(row.key) }.accessibilityLabel(
@@ -377,7 +418,7 @@ struct ExplorerView: View {
     }
   }
   var body: some View {
-    VStack(alignment: .leading, spacing: 10) {
+    VStack(alignment: .leading, spacing: 7) {
       filters
       if !model.notice.isEmpty { Text(model.notice) }
       if let page = model.result {
@@ -392,7 +433,7 @@ struct ExplorerView: View {
         }
         Divider()
         if page.rows.isEmpty {
-          ContentUnavailableView("No matching files", systemImage: "magnifyingglass")
+          Label("No matching files", systemImage: "magnifyingglass")
         }
         ScrollView {
           LazyVStack(spacing: 2) { ForEach(page.rows) { row in line(row) } }
@@ -402,26 +443,7 @@ struct ExplorerView: View {
         inspector
       }
       if model.busy { ProgressView().controlSize(.small) }
-      Spacer(minLength: 0)
       PlanTray(store: store, visible: Set((model.result?.rows ?? []).map(\.key)))
-    }.toolbar {
-      ToolbarItemGroup(placement: .primaryAction) {
-        Menu("Sort by " + model.query.sort, systemImage: "arrow.up.arrow.down") {
-          ForEach(["Size", "Name", "Modified"], id: \.self) { key in
-            Button(key) {
-              model.query.sort = key
-              model.query.focus = model.focused
-              model.load(index)
-            }
-          }
-          Divider()
-          Button(model.query.ascending ? "Sort descending" : "Sort ascending") {
-            model.query.ascending.toggle()
-            model.query.focus = model.focused
-            model.load(index)
-          }
-        }
-      }
     }
     .sheet(
       isPresented: Binding(
@@ -433,7 +455,7 @@ struct ExplorerView: View {
           Label(row.name, systemImage: "doc.text").bold()
           Text(row.path)
           if model.demoPanel == "Sample preview" {
-            Text("Field notes · A quiet morning by the lake.").padding().background(.quaternary)
+            Text(row.sampleExcerpt).padding().background(.quaternary)
           }
           Text("Simulation only. No files or Finder windows opened.").foregroundStyle(.secondary)
         }
@@ -444,6 +466,16 @@ struct ExplorerView: View {
     .onAppear {
       model.resume(index)
     }
+    .background(EditorWindow(model: model))
+    .onReceive(NotificationCenter.default.publisher(for: NSTextView.didChangeSelectionNotification))
+    { note in
+      guard let key = focus, key == "search" || key == "extension",
+        let editor = note.object as? NSTextView, editor.isFieldEditor,
+        editor.window === model.editorWindow, editor === editor.window?.firstResponder,
+        editor.string == (key == "search" ? model.query.search : model.query.extension)
+      else { return }
+      model.editRanges[key] = (editor.string, editor.selectedRange())
+    }
     .onChange(of: focus) { if let focus { model.lastControl = focus } }
     .task(id: model.busy) {
       guard restoreOnEntry, !model.busy else { return }
@@ -451,7 +483,26 @@ struct ExplorerView: View {
       guard !Task.isCancelled, !model.busy else { return }
       restoreOnEntry = false
       guard focus == nil else { return }
-      focus = model.returningControl(model.result?.rows.map(\.path) ?? [])
+      let target = model.returningControl(model.result?.rows.map(\.path) ?? [])
+      let saved = target.flatMap { key in
+        model.range(for: key, text: key == "search" ? model.query.search : model.query.extension)
+      }
+      focus = target
+      guard let range = saved else { return }
+      let text = target == "search" ? model.query.search : model.query.extension
+      for _ in 0..<20 {
+        await Task.yield()
+        guard !Task.isCancelled else { return }
+        if let editor = model.editorWindow?.firstResponder as? NSTextView,
+          editor.isFieldEditor, editor.string == text
+        {
+          if editor.selectedRange() == NSRange(location: 0, length: text.utf16.count) {
+            editor.setSelectedRange(range)
+          }
+          return
+        }
+        try? await Task.sleep(for: .milliseconds(5))
+      }
     }
     .onChange(of: ObjectIdentifier(index)) { model.load(index) }
     .onChange(of: model.demoPanel) { if model.demoPanel == nil { focus = model.focused } }
@@ -507,4 +558,21 @@ private struct ScrollMemory: NSViewRepresentable {
       session.offset = max(0, clip.bounds.minY)
     }
   }
+}
+
+private struct EditorWindow: NSViewRepresentable {
+  let model: Investigation
+  final class Probe: NSView {
+    weak var session: Investigation?
+    override func viewDidMoveToWindow() {
+      super.viewDidMoveToWindow()
+      if let window { session?.editorWindow = window }
+    }
+  }
+  func makeNSView(context: Context) -> Probe {
+    let view = Probe()
+    view.session = model
+    return view
+  }
+  func updateNSView(_ nsView: Probe, context: Context) {}
 }

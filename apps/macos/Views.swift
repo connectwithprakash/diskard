@@ -179,68 +179,77 @@ struct Content: View {
                   }.frame(width: area.size.width, height: area.size.height, alignment: .topLeading)
                 }
               } else {
-                ExplorerView(store: store, model: store.session(for: name), index: index).id(name)
+                GeometryReader { area in
+                  ExplorerView(store: store, model: store.session(for: name), index: index)
+                    .frame(width: area.size.width, height: area.size.height, alignment: .topLeading)
+                }.id(name)
               }
             } else {
-              ScrollView {
-                if let name = store.selected, let snap = store.snapshot {
-                  Breakdown(name: name, snap: snap, restored: store.restored)
-                } else {
-                  VStack(alignment: .leading, spacing: 18) {
-                    if let v = store.capacityNow, v.total > 0 {
-                      HStack {
-                        Label("Startup disk", systemImage: "internaldrive").font(.headline)
-                        Spacer()
-                        Text("\(size(v.free)) available").font(.title3.bold()).monospacedDigit()
-                      }
-                      ProgressView(value: Double(v.total - v.free), total: Double(v.total))
-                        .accessibilityLabel("Used storage")
-                      Text("\(size(v.total-v.free)) used of \(size(v.total))").foregroundStyle(
-                        .secondary)
-                    } else {
-                      Text("Volume capacity unavailable")
-                    }
-                    Divider()
-                    if let snap = store.snapshot {
-                      Overview(
-                        snap: snap, refreshing: store.worker != nil, stale: store.stale,
-                        restored: store.restored,
-                        selected: $store.selected)
-                      if store.offersSuggestions {
-                        Divider()
-                        SuggestionList(
-                          store: store, excluded: false, expanded: $store.plan.expanded)
-                      } else if store.isDemo && snap.report.complete && snap.report.files == 0
-                        && store.worker == nil
-                      {
-                        Button("Scan sample Mac") { store.scanMac() }
-                      }
-
-                    } else {
-                      Label("Storage by category", systemImage: "chart.pie").font(.title2.bold())
-                      Text(
-                        store.worker != nil
-                          ? "Results will appear here when the scan finishes."
-                          : store.locations.isEmpty
-                            ? "Choose Scan my Mac or Add folders to see what takes up space."
-                            : "Start a scan to compare categories and inspect the largest folders."
-                      ).foregroundStyle(.secondary)
-                      if store.locations.isEmpty && store.worker == nil {
+              ScrollViewReader { proxy in
+                ScrollView {
+                  if let name = store.selected, let snap = store.snapshot {
+                    Breakdown(name: name, snap: snap, restored: store.restored)
+                  } else {
+                    VStack(alignment: .leading, spacing: 18) {
+                      if let v = store.capacityNow, v.total > 0 {
                         HStack {
-                          Button(store.copyForMode("Scan my Mac…", "Scan sample Mac")) {
-                            store.scanMac()
-                          }.scanAction()
-                          Button(store.copyForMode("Add folders…", "Sample Downloads")) {
-                            store.choose()
+                          Label("Startup disk", systemImage: "internaldrive").font(.headline)
+                          Spacer()
+                          Text("\(size(v.free)) available").font(.title3.bold()).monospacedDigit()
+                        }
+                        ProgressView(value: Double(v.total - v.free), total: Double(v.total))
+                          .accessibilityLabel("Used storage")
+                        Text("\(size(v.total-v.free)) used of \(size(v.total))").foregroundStyle(
+                          .secondary)
+                      } else {
+                        Text("Volume capacity unavailable")
+                      }
+                      Divider()
+                      if let snap = store.snapshot {
+                        Overview(
+                          snap: snap, refreshing: store.worker != nil, stale: store.stale,
+                          restored: store.restored,
+                          selected: $store.selected,
+                          suggestionLink: store.suggestionLink,
+                          revealSuggestions: { proxy.scrollTo("suggestions", anchor: .top) })
+                        if store.offersSuggestions {
+                          Divider()
+                          SuggestionList(
+                            store: store, excluded: false, expanded: $store.plan.expanded
+                          ).id("suggestions")
+                        } else if store.isDemo && snap.report.complete && snap.report.files == 0
+                          && store.worker == nil
+                        {
+                          Button("Scan sample Mac") { store.scanMac() }
+                        }
+
+                      } else {
+                        Label("Storage by category", systemImage: "chart.pie").font(.title2.bold())
+                        Text(
+                          store.worker != nil
+                            ? "Results will appear here when the scan finishes."
+                            : store.locations.isEmpty
+                              ? "Choose Scan my Mac or Add folders to see what takes up space."
+                              : "Start a scan to compare categories and inspect the largest folders."
+                        ).foregroundStyle(.secondary)
+                        if store.locations.isEmpty && store.worker == nil {
+                          HStack {
+                            Button(store.copyForMode("Scan my Mac…", "Scan sample Mac")) {
+                              store.scanMac()
+                            }.scanAction()
+                            Button(store.copyForMode("Add folders…", "Sample Downloads")) {
+                              store.choose()
+                            }
                           }
                         }
+                        Label(
+                          "Read-only scan · Protected locations may be skipped", systemImage: "lock"
+                        )
+                        .font(.callout)
                       }
-                      Label(
-                        "Read-only scan · Protected locations may be skipped", systemImage: "lock"
-                      )
-                      .font(.callout)
-                    }
-                  }.padding(4).padding(.bottom, 12).frame(maxWidth: .infinity, alignment: .leading)
+                    }.padding(4).padding(.bottom, 12).frame(
+                      maxWidth: .infinity, alignment: .leading)
+                  }
                 }
               }.id(store.selected ?? "overview")
               PlanTray(store: store, visible: store.visibleSuggestions)
@@ -293,6 +302,8 @@ struct Overview: View {
   let stale: Bool
   let restored: Bool
   @Binding var selected: String?
+  var suggestionLink: String? = nil
+  var revealSuggestions: () -> Void = {}
   var body: some View {
     let r = snap.report
     VStack(alignment: .leading, spacing: 14) {
@@ -338,6 +349,11 @@ struct Overview: View {
             "Categories show readable file sizes. Capacity covers the whole volume."
           ).font(.callout)
             .foregroundStyle(.secondary)
+          if let suggestionLink {
+            Button(action: revealSuggestions) {
+              Label(suggestionLink, systemImage: "lightbulb")
+            }.buttonStyle(.link)
+          }
           if r.links > 0 { Text("\(r.links) symbolic links excluded").font(.caption) }
         }
       }

@@ -416,7 +416,8 @@ import SwiftUI
     let window = NSWindow(
       contentRect: NSRect(x: 0, y: 0, width: 940, height: 640), styleMask: [.titled, .resizable],
       backing: .buffered, defer: false)
-    window.contentView = NSHostingView(rootView: Content(store: store))
+    window.contentView = NSHostingView(
+      rootView: Content(store: store).background(Color(nsColor: .windowBackgroundColor)))
     window.title = "Diskard · Demo fixture"
     window.center()
     window.makeKeyAndOrderFront(nil)
@@ -431,15 +432,35 @@ import SwiftUI
       try rep.representation(using: .png, properties: [:])!.write(
         to: URL(fileURLWithPath: "target/mac/" + name + ".png"))
     }
+    precondition(store.plan.items.count == 2)
+    let model = store.session(for: "Documents")
+    let guide = store.index!.page(ItemQuery(category: "Documents", search: "Field guide.pdf"))!.rows
+      .first { $0.name == "Field guide.pdf" }!
+    model.query.search = "Field guide"
+    model.load(store.index!)
+    try await settle()
+    model.notice = ""
+    model.inspect(guide)
     for (suffix, width, height) in [("Standard", 940, 640), ("Compact", 760, 520)] {
       window.setContentSize(NSSize(width: width, height: height))
       for dark in [false, true] {
         window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         try await settle()
-        try snap("Window" + suffix + (dark ? "Dark" : "Light"))
+        let sizeName = suffix + (dark ? "Dark" : "Light")
+        let bounds = window.contentView!.bounds.size
+        print("B6 matrix", sizeName, bounds)
+        precondition(bounds == NSSize(width: width, height: height))
+        try snap("Window" + sizeName)
+        store.selected = "Documents"
+        try await settle()
+        precondition(model.inspected?.path == guide.path)
+        try snap("Inspector" + sizeName)
+        store.selected = nil
+        try await settle()
       }
     }
-    let model = store.session(for: "Documents")
+    model.focused = nil
+    model.inspected = nil
     model.query.search = "Field notes"
     model.query.sort = "Name"
     model.load(store.index!)
@@ -450,6 +471,8 @@ import SwiftUI
     model.lastControl = "search"
     store.selected = "Documents"
     try await settle()
+    model.anchor = model.result!.rows[12].id
+    try await settle()
     try snap("WindowSearch")
     func checkFocus() {
       let editor = window.firstResponder as? NSTextView
@@ -458,12 +481,21 @@ import SwiftUI
         "Search restoration", editor?.string == "Field notes", model.result?.page as Any,
         model.lastControl as Any)
     }
-    checkFocus()
-    store.selected = nil
-    try await settle()
-    store.selected = "Documents"
-    try await settle()
-    checkFocus()
+    for range in [NSRange(location: 5, length: 0), NSRange(location: 6, length: 5)] {
+      checkFocus()
+      (window.firstResponder as! NSTextView).setSelectedRange(range)
+      try await settle()
+      print("offset", model.offset, "memory", model.editRanges, "window", model.editorWindow != nil)
+      let offset = model.offset
+      store.selected = nil
+      try await settle()
+      store.selected = "Documents"
+      try await settle()
+      checkFocus()
+      let actual = (window.firstResponder as! NSTextView).selectedRange()
+      print("B6 editor", range, actual, offset, model.offset)
+      precondition(actual == range && offset > 0 && abs(offset - model.offset) < 2)
+    }
     try snap("WindowReturn")
     store.selected = nil
   }
@@ -529,6 +561,8 @@ import SwiftUI
     precondition(Outcome.failed.description(demo: true).contains("Review remaining"))
     precondition(!Outcome.failed.description(demo: true).contains("access"))
     precondition(Outcome.failed.description(demo: false).contains("access"))
+    precondition(Set(rows.map(\.sampleExcerpt)).count == 2)
+    precondition(rows.first { $0.bytes == 7 }!.sampleExcerpt.utf8.count == 7)
     let sample = rows.first { $0.path.hasPrefix(DemoLibrary.downloads) }!
     let sessionModel = store.session(for: "Documents")
     for control in ["search", "extension", sample.path] {
@@ -550,6 +584,10 @@ import SwiftUI
       store.history.points.count == 2 && store.snapshot!.report.bytes == base.bytes + 1_000_000)
     let before = store.snapshot!.report.bytes
     let entries = store.suggestions
+    for row in entries { store.plan.hide(row, true) }
+    precondition(store.offersSuggestions && store.suggestionStatus == "All suggestions are hidden.")
+    precondition(store.suggestionLink == "Review hidden (2)")
+    store.plan.restoreSuggestions()
     for row in entries { store.chooseItem(row, true) }
     precondition(store.plan.estimate.contains("to Demo Trash"))
     if ProcessInfo.processInfo.environment["DISKARD_WINDOW_QA"] == "1" {
@@ -574,6 +612,11 @@ import SwiftUI
       store.cleanup.retryable.count == 1 && store.cleanup.moved.count == 1
         && store.history.points.count == 2)
     precondition(store.snapshot!.report.bytes + store.cleanup.bytes == before)
+    for record in store.cleanup.records {
+      let label = record.spokenOutcome(demo: true)
+      precondition(label.components(separatedBy: record.item.row.path).count == 2)
+      precondition(label.components(separatedBy: size(record.item.row.bytes)).count == 2)
+    }
     store.retryFailures()
     store.plan.validate()
     store.confirmMove()

@@ -156,6 +156,14 @@ extension Store {
       && snapshot?.report.cancelled == false
   }
   var suggestions: [ItemRow] { snapshot?.report.suggestions ?? [] }
+  var suggestionStatus: String {
+    suggestions.isEmpty ? "No suggestions for this scan." : "All suggestions are hidden."
+  }
+  var suggestionLink: String? {
+    guard offersSuggestions else { return nil }
+    let count = suggestions.filter { !plan.hidden($0) }.count
+    return count == 0 ? "Review hidden (\(suggestions.count))" : "View suggestions (\(count))"
+  }
   var offersSuggestions: Bool { canPlan && !suggestions.isEmpty }
   var visibleSuggestions: Set<String> {
     guard canPlan else { return [] }
@@ -264,7 +272,7 @@ struct PlanReview: View {
                 Text(item.row.planName).fontWeight(.semibold).lineLimit(1).truncationMode(.middle)
                 Spacer()
                 Text(size(item.row.bytes)).monospacedDigit()
-                Button("Remove") { store.plan.remove(item.id) }.accessibilityLabel(
+                Button("Remove from plan") { store.plan.remove(item.id) }.accessibilityLabel(
                   "Remove " + item.row.actionName + " from plan")
               }
               Text(item.row.path).font(.callout).textSelection(.enabled).fixedSize(
@@ -331,7 +339,7 @@ struct SuggestionList: View {
             .secondary)
         }
         if !excluded && store.suggestions.count > shown.count {
-          Button("Hidden (\(store.suggestions.count-shown.count))") {
+          Button("Review hidden (\(store.suggestions.count-shown.count))") {
             store.plan.showingExcluded = true
           }
         }
@@ -340,7 +348,7 @@ struct SuggestionList: View {
         Text(
           excluded
             ? "No hidden suggestions in this scan."
-            : "No suggestions for this scan."
+            : store.suggestionStatus
         ).foregroundStyle(.secondary)
       } else {
         ForEach(expanded || excluded ? shown : Array(shown.prefix(2))) { row in

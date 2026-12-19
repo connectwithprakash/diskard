@@ -186,3 +186,9 @@ While a refresh runs, publish 1,000 progress changes. The counter must receive a
 - B5C. Empty results offer no unavailable cleanup. Show storage before suggestions and keep the final row scrollable above the tray.
 - B5D. Separate proposed moves from recovered space and show simulated failure recovery without permission guidance.
 - B5E. Distinguish unequal history endpoints even when rounded totals coincide.
+
+### Beta 6 regression requirements
+- B6A. At 760 × 520 and 940 × 640 content sizes, keep sorting separate from scan actions and the document inspector reachable with a populated tray.
+- B6B. Return to a sorted filtered page with the same insertion point, selection and scroll. Never reuse a range after a query changes.
+- B6C. Navigate each receipt result once by status, size and path while preserving separate Finder actions.
+- B6D. Locate suggestions from the category-first summary, restore hidden suggestions, distinguish sample previews and remove from plan explicitly.
