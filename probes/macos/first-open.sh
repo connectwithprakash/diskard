@@ -15,6 +15,7 @@ for i in {1..10}; do
   if [[ -d "$app" || -f "$HOME/Downloads/$file" ]]; then break; fi
   inspect download
 done
+sleep 3
 ls -la "$HOME/Downloads"
 zip=$(find "$HOME/Downloads" "$HOME/.Trash" -name "$file" -type f 2>/dev/null | head -1 || true)
 [[ -n "$zip" ]]

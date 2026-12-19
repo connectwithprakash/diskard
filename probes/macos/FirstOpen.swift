@@ -19,10 +19,10 @@ for app in NSWorkspace.shared.runningApplications where app.isActive || ["Safari
         for child in value(e,"AXChildren") as? [AXUIElement] ?? [] { visit(child,depth+1) }
     }
     for win in value(AXUIElementCreateApplication(app.processIdentifier),"AXWindows") as? [AXUIElement] ?? [] { visit(win,0) }
-    print(name, labels.prefix(22))
+    if name != "Safari" { print(name, labels.prefix(22)) }
     let text = labels.joined(separator:" ")
     if CommandLine.arguments.last == "download" {
-        if name == "Safari", text.contains("github.com"), text.contains("download"), let allow = buttons["Allow"] {
+        if name == "Safari", text.contains("allow downloads on “release-assets.githubusercontent.com”"), let allow = buttons["Allow"] {
             AXUIElementPerformAction(allow,"AXPress" as CFString)
         }
     } else {
