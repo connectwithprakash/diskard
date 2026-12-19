@@ -233,3 +233,7 @@ The build 11 local preview passed its own designated requirement but failed the 
 ### Signed Beta 4
 
 Use plutil to normalize entitlements before signing. Request XML explicitly when reading the signed permissions and compare the parsed values to the source. Verify the stapled ZIP after public download. The hosted process path included /private, so compare executable identity with samefile and verify the launch argument separately. The hosted Mac accepted Developer ID and launched the demo. Record browser quarantine and first-open interaction separately. Keep the signing key local unless a protected signing runner is provisioned.
+
+### Browser and Finder first open
+
+[Beta 4 build 11 passed](https://github.com/connectwithprakash/diskard/actions/runs/50512258486) on a clean hosted macOS 26.7.3 Mac with assessments enabled. Safari asked for download permission on the GitHub asset host, extracted the app and moved the ZIP to Trash. Compare the original digest and preserve quarantine on both artifacts. Finder displayed ordinary Open consent and both welcome actions appeared. Check SwiftUI accessibility descriptions as well as titles and values. Limit automated consent to the expected host and ordinary download prompt. Report security blocks separately. This run ends before mode selection.
