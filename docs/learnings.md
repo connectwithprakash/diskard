@@ -245,3 +245,9 @@ Equalize file sizes in identity tests so that labels distinguished only by size 
 ### Beta 5 distribution
 
 Notarize the tested candidate and preserve its original ZIP separately. Stapling changes the digest. Pin only the verified public digest in the test kit, automated download check and coordinator instructions. Read the expected Finder build from the checked-out Info.plist to avoid silently testing an older release. Gate promotion on actual welcome controls after browser quarantine and normal consent. Keep reviewer scores independent from distribution checks.
+
+### Beta 6 · Editing continuity
+
+A focused field can still replace the query on the next keystroke. Test both a caret and a selected substring after changing categories, with a real field editor, page two and a nonzero scroll position. Compare selection and offset numerically. A zero-to-zero scroll comparison missed this risk.
+
+Run DISKARD_WINDOW_QA=1 NSUnbufferedIO=YES bash apps/macos/build.sh --test on a graphical Mac. Inspect target/mac/Inspector and Window PNGs for both sizes and appearances. These are content bounds, not independently measured outer window dimensions. Hosting captures miss sidebar materials. Require a packaged resize and VoiceOver pass before closing those checks. Read back rendered assignment wording as well as checksums after templating a private handoff.
