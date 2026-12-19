@@ -1,0 +1,17 @@
+name: Safari and Finder first open
+on:
+  push:
+    branches: [validation/mac-first-open]
+permissions:
+  contents: read
+jobs:
+  first-open:
+    runs-on: macos-26
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: bash probes/macos/first-open.sh
