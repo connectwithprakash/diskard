@@ -241,3 +241,7 @@ Use plutil to normalize entitlements before signing. Request XML explicitly when
 ### Build 12 review loop
 
 Equalize file sizes in identity tests so that labels distinguished only by size fail. Check the field editor and page after navigation. Seeding a requested page before initial index load can silently test page one. Restoring on every load risks stealing focus from paging controls. Inspect both category and total rounding. A cached AppKit view can omit sidebar material even when the content pane renders. Treat those areas as unverified.
+
+### Beta 5 distribution
+
+Notarize the tested candidate and preserve its original ZIP separately. Stapling changes the digest. Pin only the verified public digest in the test kit, automated download check and coordinator instructions. Read the expected Finder build from the checked-out Info.plist to avoid silently testing an older release. Gate promotion on actual welcome controls after browser quarantine and normal consent. Keep reviewer scores independent from distribution checks.

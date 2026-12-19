@@ -4,7 +4,7 @@ Developer-aware disk cleanup CLI. Scans your machine for reclaimable space from 
 
 ## Native Mac app
 
-[Build and test the v0.9 SwiftUI development version](docs/v0.9.md) or [download v0.9.0 Beta 4 for Apple Silicon](https://github.com/connectwithprakash/diskard/releases/tag/mac-v0.9.0-beta.4). Choose **Try Demo** to explore fictional files and simulate cleanup. **Use My Mac** restores live preferences. Scans are read-only. Confirming Move to Trash changes selected files on disk.
+[Build and test the v0.9 SwiftUI development version](docs/v0.9.md) or [download v0.9.0 Beta 5 for Apple Silicon](https://github.com/connectwithprakash/diskard/releases/tag/mac-v0.9.0-beta.5). Choose **Try Demo** to explore fictional files and simulate cleanup. **Use My Mac** restores live preferences. Scans are read-only. Confirming Move to Trash changes selected files on disk.
 
 See the [product vision and design system](docs/README.md), [release plan through v1.0](docs/roadmap.md) and [user stories](docs/backlog.md). The [web prototype](prototype/index.html) simulates cleanup. The installation commands below install the CLI. See the [v0.3 experiment and API migration notes](docs/v0.3.md) for the local development build.
 
