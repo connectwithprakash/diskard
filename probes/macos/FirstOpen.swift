@@ -12,7 +12,7 @@ for app in NSWorkspace.shared.runningApplications where app.isActive || ["Safari
     func visit(_ e: AXUIElement, _ depth: Int) {
         guard depth < 15, labels.count < 100 else { return }
         let role = value(e,"AXRole") as? String
-        if let t = (value(e,"AXTitle") as? String) ?? (value(e,"AXValue") as? String), !t.isEmpty {
+        if let t = ["AXTitle","AXDescription","AXValue"].compactMap({ value(e,$0) as? String }).first(where: { !$0.isEmpty }) {
             labels.append(String(t.prefix(110)))
             if role == "AXButton" { buttons[t] = e }
         }
