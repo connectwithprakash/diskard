@@ -1,7 +1,7 @@
 name: Mac distribution check
 on:
   push:
-    branches: [validation/mac-distribution-beta4]
+    branches: [validation/mac-distribution]
 permissions:
   contents: read
 jobs:
@@ -13,7 +13,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Reject local previews
-        if: hashFiles('apps/macos/beta4.sha256') == ''
+        if: hashFiles('apps/macos/release.sha256') == ''
         run: |
           bash apps/macos/build.sh --preview
           cd target/mac
@@ -26,11 +26,11 @@ jobs:
           cat check.log
           grep -Ei 'requirement.*(failed|not satisfied)|failed to satisfy specified code' check.log
       - name: Assess public release and launch Demo Mode
-        if: hashFiles('apps/macos/beta4.sha256') != ''
+        if: hashFiles('apps/macos/release.sha256') != ''
         run: |
-          file=Diskard-0.9.0-build11-macOS-arm64.zip
-          base=https://github.com/connectwithprakash/diskard/releases/download/mac-v0.9.0-beta.4
+          file=$(awk '{print $2}' apps/macos/release.sha256)
+          base=https://github.com/connectwithprakash/diskard/releases/download/$(cat apps/macos/release.tag)
           curl --retry 3 -fLsS "$base/$file" -o "$RUNNER_TEMP/$file"
           curl --retry 3 -fLsS "$base/$file.sha256" -o "$RUNNER_TEMP/$file.sha256"
-          cmp apps/macos/beta4.sha256 "$RUNNER_TEMP/$file.sha256"
-          bash apps/macos/distribute.sh verify "$RUNNER_TEMP/$file" "$(cut -d' ' -f1 apps/macos/beta4.sha256)" launch
+          cmp apps/macos/release.sha256 "$RUNNER_TEMP/$file.sha256"
+          bash apps/macos/distribute.sh verify "$RUNNER_TEMP/$file" "$(cut -d' ' -f1 apps/macos/release.sha256)" launch

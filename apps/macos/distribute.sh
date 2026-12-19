@@ -37,7 +37,14 @@ verify() {
     sleep 5
     local pid
     pid=$(pgrep -x Diskard)
-    [[ $(ps -p "$pid" -o command=) == "$app/Contents/MacOS/Diskard --demo" ]] || fail "Demo process mismatch"
+    python3 - "$pid" "$app/Contents/MacOS/Diskard" <<'PYTHON'
+import os, subprocess, sys
+cmd = subprocess.check_output(["ps", "-ww", "-p", sys.argv[1], "-o", "command="], text=True).strip()
+print("Hosted launch:", cmd)
+exe, separator, _ = cmd.partition(" --demo")
+if not separator or not os.path.samefile(exe, sys.argv[2]):
+    sys.exit("Demo process mismatch")
+PYTHON
   fi
 }
 case ${1:-} in
