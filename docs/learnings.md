@@ -227,3 +227,5 @@ Use one tagged artifact with a visible mode label and a deterministic launch arg
 ### Developer ID distribution
 
 The build 11 local preview passed its own designated requirement but failed the explicit Apple Developer ID Application requirement. Check certificate type and team before submission. Keep preview and stapled artifacts in distinct directories, compute the release digest after stapling, and reject the ad hoc preview as a regression test. A successful negative test does not qualify a release. Track public-download assessment and a Finder first launch as separate evidence.
+
+[Hosted build 11 check, attempt 2](https://github.com/connectwithprakash/diskard/actions/runs/50010438623/attempts/2) passed the preview rejection step on macOS 26. Attempt 1 never acquired a runner. Inspect step outcomes after a retry. The public launch step was skipped because no signed digest existed, so the green run supplies no evidence of Gatekeeper acceptance.
