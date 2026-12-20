@@ -259,3 +259,13 @@ The build 13 reviewers reported that immediate typing replaced an entire selecte
 With a populated tray at 760 × 520, the category heading was visible but no category row was visible. Check for usable content, not just section titles. Reducing the ring and tightening the capacity stack exposed two rows. Derive chart hit testing from the rendered diameter. Bitmap caching missed sidebar and glass layers. Capture the sidebar separately and require in-window verification before claiming contrast or integrated layout. Query expanded matches to populate the Downloads fixture instead of assuming a folder row exposes its children.
 
 A screen bitmap omitted an attached sample-location sheet in all six Sample Mac inspector cases. An in-process AppKit traversal exposed it. Reset modal state between fixtures and assert window.attachedSheet is nil before accepting an unobstructed capture. A window title alone is insufficient accessibility evidence. Record child roles and verify spoken navigation separately.
+
+## Beta 8 · Verify structure, identity and scope separately
+
+A visible stack of receipt cards with individual spoken labels still appeared as one text child in the build 14 external audit. Build 15 uses native list boundaries. Exercise two successes, a mixed result and a one-item retry. Count the resulting accessibility rows (2, 2, 1), check each label against its source identity, and require a separate spoken test. A synthetic tree count alone cannot verify reading order.
+
+The old volume driver printed product versions from a previous milestone. Use generic candidate/baseline labels and record the exact Git refs and run order in the evidence. Compare both orders. Report app-window readiness and the time to a completed screen separately from human interaction and first visible pixels. Treat CPU and peak RSS as distinct from energy. A stop-to-model interval cannot establish visible feedback latency.
+
+The history fixture now brackets each time cutoff by one second and exercises exact positive and negative byte changes. Keep unrelated changes in a second category to catch accidental mixing of category and volume totals.
+
+The first 100k pair differed by 44 percent on initial scan. Four alternating pairs brought the median difference down to 4.4 percent. Retain the first pair and order details. A repeat with a different order is more informative than discarding cold samples. Capture whether an actual scroll succeeded while the worker was active.
