@@ -60,9 +60,9 @@ struct DemoMenu: View {
       Divider()
       Button("Reset demo…") { store.demo.resetting = true }
     } label: {
-      Label("Demo", systemImage: "play.circle.fill")
+      Label("Demo Mode", systemImage: "play.circle.fill")
     }
-    .fixedSize()
+    .fixedSize().help("Sample data and simulated cleanup")
     .disabled(
       store.worker != nil || store.cleanup.running || store.cleanup.showing || store.plan.reviewing
     )

@@ -251,3 +251,11 @@ Notarize the tested candidate and preserve its original ZIP separately. Stapling
 A focused field can still replace the query on the next keystroke. Test both a caret and a selected substring after changing categories, with a real field editor, page two and a nonzero scroll position. Compare selection and offset numerically. A zero-to-zero scroll comparison missed this risk.
 
 Run DISKARD_WINDOW_QA=1 NSUnbufferedIO=YES bash apps/macos/build.sh --test on a graphical Mac. Inspect target/mac/Inspector and Window PNGs for both sizes and appearances. These are content bounds, not independently measured outer window dimensions. Hosting captures miss sidebar materials. Require a packaged resize and VoiceOver pass before closing those checks. Read back rendered assignment wording as well as checksums after templating a private handoff.
+
+## Beta 7 · build 14 · first input and rendered evidence
+
+The build 13 reviewers reported that immediate typing replaced an entire selected search once in three tries. The settled range check passed while a new first-responder insertion test returned x instead of Fix notes. Apply the saved selection during AppKit's selection notification. Keep both an immediate edit and a settled scroll/range check. The harness exercises the editor directly, so independently repeat the shortcut and physical key path.
+
+With a populated tray at 760 × 520, the category heading was visible but no category row was visible. Check for usable content, not just section titles. Reducing the ring and tightening the capacity stack exposed two rows. Derive chart hit testing from the rendered diameter. Bitmap caching missed sidebar and glass layers. Capture the sidebar separately and require in-window verification before claiming contrast or integrated layout. Query expanded matches to populate the Downloads fixture instead of assuming a folder row exposes its children.
+
+A screen bitmap omitted an attached sample-location sheet in all six Sample Mac inspector cases. An in-process AppKit traversal exposed it. Reset modal state between fixtures and assert window.attachedSheet is nil before accepting an unobstructed capture. A window title alone is insufficient accessibility evidence. Record child roles and verify spoken navigation separately.

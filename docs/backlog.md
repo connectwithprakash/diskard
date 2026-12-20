@@ -192,3 +192,11 @@ While a refresh runs, publish 1,000 progress changes. The counter must receive a
 - B6B. Return to a sorted filtered page with the same insertion point, selection and scroll. Never reuse a range after a query changes.
 - B6C. Navigate each receipt result once by status, size and path while preserving separate Finder actions.
 - B6D. Locate suggestions from the category-first summary, restore hidden suggestions, distinguish sample previews and remove from plan explicitly.
+
+### Beta 7 · build 14 · native consistency
+
+- DS01. As a reviewer I can identify Demo and change samples from the sidebar. Collapsing it preserves the window mode title. Live mode never offers sample actions.
+- DS02. As a keyboard user I can search, narrow by extension, age and size, then see the sort direction. Reset clears criteria together and keeps sort and selection. Back restores editing range and results.
+- DS03. At 760 × 520 and 940 × 640 in both appearances I can inspect Field guide.pdf, reach sample actions and review a populated tray. Check empty matches, long paths and category totals. Verify the sidebar separately if window captures omit native materials.
+- DS04 (B13 DK-002). Select eld in Field notes on Name page two. Return from Overview and type x as soon as the field takes focus. Require Fix notes, including repeated immediate returns.
+- DS05 (B13 UX01). At 0, 1 and 2 visited entries, require correct English number and noun without changing cancellation or snapshot behavior.

@@ -17,6 +17,14 @@ struct ItemQuery: Encodable, Equatable, Sendable {
   var focus: String?
 
   var filtering: Bool { !search.isEmpty || !`extension`.isEmpty || minimum != 0 || before != nil }
+  var sortSymbol: String { ascending ? "arrow.up" : "arrow.down" }
+  mutating func resetFilters() {
+    search = ""
+    self.extension = ""
+    minimum = 0
+    before = nil
+    collapsed.removeAll()
+  }
   mutating func toggle(_ row: ItemRow) {
     if search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
       if row.expanded { expanded.remove(row.path) } else { expanded.insert(row.path) }
@@ -155,6 +163,8 @@ private actor Reader {
   // Input focus is independent of the inspected file and scroll anchor.
   var lastControl: String?
   weak var editorWindow: NSWindow?
+  // Consume AppKit's initial select-all synchronously, before the next key event.
+  var pendingEdit: (field: String, text: String, range: NSRange)?
   var editRanges: [String: (String, NSRange)] = [:]
   func range(for field: String, text: String) -> NSRange? {
     guard let (saved, range) = editRanges[field], saved == text,
@@ -273,7 +283,7 @@ struct ExplorerView: View {
       })
   }
   var sortMenu: some View {
-    Menu("Sort by " + model.query.sort, systemImage: "arrow.up.arrow.down") {
+    Menu("Sort by " + model.query.sort, systemImage: model.query.sortSymbol) {
       ForEach(["Size", "Name", "Modified"], id: \.self) { key in
         Button(key) {
           model.query.sort = key
@@ -291,25 +301,14 @@ struct ExplorerView: View {
     .fixedSize()
   }
   @ViewBuilder var filters: some View {
-    HStack {
-      TextField("Search names or paths", text: field(\.search)).focused($focus, equals: "search")
-        .textFieldStyle(.roundedBorder)
-      if !model.query.search.isEmpty {
-        Button {
-          field(\.search).wrappedValue = ""
-          focus = "search"
-        } label: {
-          Image(systemName: "xmark.circle.fill")
-        }.buttonStyle(.plain).accessibilityLabel("Clear search").help("Clear search")
-      }
+    HStack(spacing: DiskStyle.gap) {
+      DiskSearch(text: field(\.search), focus: $focus)
       TextField("Extension", text: field(\.extension)).focused($focus, equals: "extension").frame(
-        width: 82
+        width: DiskStyle.extensionWidth
       ).textFieldStyle(
-        .roundedBorder)
+        .roundedBorder).accessibilityLabel("File extension")
     }
-    HStack {
-      sortMenu
-      Spacer()
+    HStack(spacing: DiskStyle.gap) {
       Menu(model.query.minimum == 0 ? "Any size" : "≥ " + size(model.query.minimum)) {
         ForEach([UInt64(0), 1000, 1_000_000, 100_000_000, 1_000_000_000], id: \.self) { n in
           Button(n == 0 ? "Any size" : size(n) + " or larger") {
@@ -330,13 +329,11 @@ struct ExplorerView: View {
       }.fixedSize()
       Button("Reset") {
         model.days = 0
-        model.query.search = ""
-        model.query.extension = ""
-        model.query.before = nil
-        model.query.minimum = 0
-        model.query.collapsed.removeAll()
+        model.query.resetFilters()
         update()
-      }.disabled(!model.query.filtering)
+      }.disabled(!model.query.filtering).accessibilityLabel("Reset search and filters")
+      Spacer(minLength: 0)
+      sortMenu.accessibilityValue(model.query.ascending ? "Ascending" : "Descending")
     }
   }
   func line(_ row: ItemRow) -> some View {
@@ -418,7 +415,7 @@ struct ExplorerView: View {
     }
   }
   var body: some View {
-    VStack(alignment: .leading, spacing: 7) {
+    VStack(alignment: .leading, spacing: DiskStyle.gap) {
       filters
       if !model.notice.isEmpty { Text(model.notice) }
       if let page = model.result {
@@ -460,7 +457,7 @@ struct ExplorerView: View {
           Text("Simulation only. No files or Finder windows opened.").foregroundStyle(.secondary)
         }
         Button("Done") { model.demoPanel = nil }.keyboardShortcut(.cancelAction)
-      }.padding(22).frame(width: 440)
+      }.padding(DiskStyle.page).frame(width: 440)
     }
     .quickLookPreview($model.preview)
     .onAppear {
@@ -469,11 +466,18 @@ struct ExplorerView: View {
     .background(EditorWindow(model: model))
     .onReceive(NotificationCenter.default.publisher(for: NSTextView.didChangeSelectionNotification))
     { note in
-      guard let key = focus, key == "search" || key == "extension",
+      guard let key = model.pendingEdit?.field ?? focus, key == "search" || key == "extension",
         let editor = note.object as? NSTextView, editor.isFieldEditor,
         editor.window === model.editorWindow, editor === editor.window?.firstResponder,
         editor.string == (key == "search" ? model.query.search : model.query.extension)
       else { return }
+      if let saved = model.pendingEdit, saved.text == editor.string {
+        guard editor.selectedRange() == NSRange(location: 0, length: editor.string.utf16.count)
+        else { return }
+        model.pendingEdit = nil
+        editor.setSelectedRange(saved.range)
+        return
+      }
       model.editRanges[key] = (editor.string, editor.selectedRange())
     }
     .onChange(of: focus) { if let focus { model.lastControl = focus } }
@@ -487,20 +491,15 @@ struct ExplorerView: View {
       let saved = target.flatMap { key in
         model.range(for: key, text: key == "search" ? model.query.search : model.query.extension)
       }
+      if let target, let saved {
+        model.pendingEdit = (
+          target, target == "search" ? model.query.search : model.query.extension, saved
+        )
+      }
       focus = target
-      guard let range = saved else { return }
-      let text = target == "search" ? model.query.search : model.query.extension
-      for _ in 0..<20 {
-        await Task.yield()
+      defer { model.pendingEdit = nil }
+      for _ in 0..<20 where model.pendingEdit != nil {
         guard !Task.isCancelled else { return }
-        if let editor = model.editorWindow?.firstResponder as? NSTextView,
-          editor.isFieldEditor, editor.string == text
-        {
-          if editor.selectedRange() == NSRange(location: 0, length: text.utf16.count) {
-            editor.setSelectedRange(range)
-          }
-          return
-        }
         try? await Task.sleep(for: .milliseconds(5))
       }
     }

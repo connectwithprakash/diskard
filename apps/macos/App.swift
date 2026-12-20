@@ -17,8 +17,7 @@ struct StartScreen: View {
         Divider().padding(.vertical, 10)
         Button("Use My Mac") { session.start(demo: false) }.controlSize(.large)
         Text("Use your saved locations and refresh settings, or choose folders.").font(.callout)
-      }.padding(24).frame(width: 480).background(
-        .quaternary, in: RoundedRectangle(cornerRadius: 18))
+      }.diskPanel(inset: DiskStyle.page).frame(width: 480)
       Text("Quit and reopen Diskard to switch modes.").font(.caption).foregroundStyle(.secondary)
     }.frame(minWidth: 760, maxWidth: .infinity, minHeight: 520, maxHeight: .infinity)
   }

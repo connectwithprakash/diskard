@@ -44,10 +44,11 @@ extension Report {
   }
   // SectorMark starts at twelve o'clock and proceeds clockwise.
   func ringCategory(_ point: CGPoint) -> String? {
-    let x = point.x - 85
-    let y = point.y - 85
+    let radiusLimit = DiskStyle.ring / 2
+    let x = point.x - radiusLimit
+    let y = point.y - radiusLimit
     let radius = hypot(x, y)
-    guard radius >= 85 * 0.73, radius <= 85 else { return nil }
+    guard radius >= radiusLimit * 0.73, radius <= radiusLimit else { return nil }
     let turn = atan2(x, -y) / (2 * .pi)
     return category(at: Double(turn < 0 ? turn + 1 : turn) * Double(bytes))
   }
@@ -60,10 +61,14 @@ extension Report {
     return nil
   }
 }
+func examinedCount(_ count: UInt64) -> String {
+  count == 1 ? "1 entry examined" : "\(count.formatted()) entries examined"
+}
+
 private struct ScanCounter: View {
   @ObservedObject var progress: ScanProgress
   var body: some View {
-    Text("\(progress.visited) entries examined").monospacedDigit()
+    Text(examinedCount(progress.visited)).monospacedDigit()
   }
 }
 
@@ -73,16 +78,17 @@ struct Content: View {
     Group {
       if !store.started {
         VStack(spacing: 20) {
-          Image(systemName: "folder.badge.gearshape").font(.system(size: 60)).foregroundStyle(.blue)
+          Image(systemName: "folder.badge.gearshape").font(.system(size: 60)).foregroundStyle(
+            Color.accentColor)
           if store.isDemo { DemoMenu(store: store) }
           Text(store.copyForMode("Where’s my space going?", "Explore a sample Mac")).font(
             .largeTitle.bold())
           if let summary = store.volumeSummary { Text(summary).monospacedDigit() }
-          VStack(alignment: .leading, spacing: 14) {
+          VStack(alignment: .leading, spacing: DiskStyle.inset) {
             Label("Names and sizes stay on this Mac.", systemImage: "lock")
             Label("Read-only scan. Stop at any time.", systemImage: "hand.raised")
             Label("Protected locations may be skipped.", systemImage: "folder")
-          }.padding(22).background(.quaternary, in: RoundedRectangle(cornerRadius: 14))
+          }.diskPanel(inset: DiskStyle.page)
           Button(store.copyForMode("Scan my Mac…", "Scan sample Mac")) { store.scanMac() }
             .scanAction()
             .controlSize(.large).keyboardShortcut(.defaultAction)
@@ -100,9 +106,9 @@ struct Content: View {
       } else {
         NavigationSplitView {
           StorageSidebar(store: store)
-            .navigationSplitViewColumnWidth(min: 185, ideal: 215, max: 285)
+            .navigationSplitViewColumnWidth(min: 185, ideal: DiskStyle.sidebar, max: 285)
         } detail: {
-          VStack(alignment: .leading, spacing: 14) {
+          VStack(alignment: .leading, spacing: DiskStyle.inset) {
             HStack {
               if let selected = store.selected {
                 Button {
@@ -128,7 +134,7 @@ struct Content: View {
                 Button("Stop scan") { store.stop() }.keyboardShortcut(.cancelAction)
               } else {
                 Button(store.snapshot == nil ? "Start scan" : "Rescan") { store.scan() }
-                  .scanAction().keyboardShortcut("r").disabled(
+                  .buttonStyle(.bordered).keyboardShortcut("r").disabled(
                     store.locations.isEmpty)
               }
             }
@@ -156,7 +162,7 @@ struct Content: View {
                       ? "1 location skipped" : "\(report.skipped) locations skipped"
                   ).fontWeight(.medium)
                   Spacer()
-                  Text("Review access").foregroundStyle(.blue)
+                  Text("Review access").foregroundStyle(Color.accentColor)
                   Image(systemName: "chevron.right")
                 }.padding(11).background(
                   .orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 9))
@@ -190,7 +196,7 @@ struct Content: View {
                   if let name = store.selected, let snap = store.snapshot {
                     Breakdown(name: name, snap: snap, restored: store.restored)
                   } else {
-                    VStack(alignment: .leading, spacing: 18) {
+                    VStack(alignment: .leading, spacing: DiskStyle.gap) {
                       if let v = store.capacityNow, v.total > 0 {
                         HStack {
                           Label("Startup disk", systemImage: "internaldrive").font(.headline)
@@ -254,36 +260,38 @@ struct Content: View {
               }.id(store.selected ?? "overview")
               PlanTray(store: store, visible: store.visibleSuggestions)
             }
-          }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .sheet(
-              isPresented: Binding(
-                get: { store.cleanup.showing || store.plan.reviewing },
-                set: { showing in
-                  if !showing && !store.cleanup.running {
-                    store.cleanup.showing = false
-                    store.plan.reviewing = false
-                  }
-                })
-            ) { CleanupSheet(store: store) }
-            .sheet(isPresented: $store.plan.showingExcluded) {
-              VStack {
-                ScrollView {
-                  SuggestionList(store: store, excluded: true, expanded: .constant(true))
+          }.padding(DiskStyle.page).frame(
+            maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading
+          )
+          .sheet(
+            isPresented: Binding(
+              get: { store.cleanup.showing || store.plan.reviewing },
+              set: { showing in
+                if !showing && !store.cleanup.running {
+                  store.cleanup.showing = false
+                  store.plan.reviewing = false
                 }
-                Button("Done") { store.plan.showingExcluded = false }.keyboardShortcut(
-                  .cancelAction)
-              }.padding(20).frame(width: 540, height: 340)
-            }
-            .sheet(isPresented: $store.reviewing) {
-              if let report = store.snapshot?.report {
-                AccessReview(report: report, canAdd: store.worker == nil, isDemo: store.isDemo) {
-                  store.reviewing = false
-                  DispatchQueue.main.async {
-                    if store.isDemo { store.scanMac() } else { store.choose() }
-                  }
+              })
+          ) { CleanupSheet(store: store) }
+          .sheet(isPresented: $store.plan.showingExcluded) {
+            VStack {
+              ScrollView {
+                SuggestionList(store: store, excluded: true, expanded: .constant(true))
+              }
+              Button("Done") { store.plan.showingExcluded = false }.keyboardShortcut(
+                .cancelAction)
+            }.padding(20).frame(width: 540, height: 340)
+          }
+          .sheet(isPresented: $store.reviewing) {
+            if let report = store.snapshot?.report {
+              AccessReview(report: report, canAdd: store.worker == nil, isDemo: store.isDemo) {
+                store.reviewing = false
+                DispatchQueue.main.async {
+                  if store.isDemo { store.scanMac() } else { store.choose() }
                 }
               }
             }
+          }
         }
       }
     }.frame(minWidth: 760, minHeight: 520)
@@ -306,15 +314,15 @@ struct Overview: View {
   var revealSuggestions: () -> Void = {}
   var body: some View {
     let r = snap.report
-    VStack(alignment: .leading, spacing: 14) {
-      HStack(spacing: 24) {
+    VStack(alignment: .leading, spacing: DiskStyle.inset) {
+      HStack(spacing: DiskStyle.inset) {
         if r.bytes > 0 {
           Chart(r.slices) { s in
             SectorMark(
               angle: .value("Bytes", Double(s.group.bytes)), innerRadius: .ratio(0.73),
               angularInset: 1
             ).foregroundStyle(s.color).opacity(selected == nil || selected == s.id ? 1 : 0.45)
-          }.frame(width: 170, height: 170)
+          }.frame(width: DiskStyle.ring, height: DiskStyle.ring)
             .overlay {
               Color.clear.contentShape(Rectangle()).onTapGesture { point in
                 if let category = r.ringCategory(point) { selected = category }
@@ -326,7 +334,7 @@ struct Overview: View {
             }
             .accessibilityHidden(true)
         }
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: DiskStyle.gap) {
           Text(
             refreshing
               ? "Previous scan"
@@ -344,9 +352,9 @@ struct Overview: View {
                 .monospacedDigit()
             }
           }
-          Text(snap.date.formatted(date: .abbreviated, time: .standard))
+          Text(snap.date.formatted(date: .abbreviated, time: .standard)).font(.caption)
           Text(
-            "Categories show readable file sizes. Capacity covers the whole volume."
+            "Categories cover readable files only."
           ).font(.callout)
             .foregroundStyle(.secondary)
           if let suggestionLink {
@@ -370,7 +378,8 @@ struct Overview: View {
             Text(s.id)
             Spacer()
             Text("\(fileCount(s.group.files))").foregroundStyle(.secondary)
-            Text(size(s.group.bytes)).monospacedDigit().frame(minWidth: 85, alignment: .trailing)
+            Text(size(s.group.bytes)).monospacedDigit().frame(
+              minWidth: DiskStyle.sizeColumn, alignment: .trailing)
             Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
           }
           .padding(8).background(
@@ -395,10 +404,11 @@ struct Breakdown: View {
   var body: some View {
     let rows = snap.report.breakdown[name] ?? []
     let group = snap.report.categories[name]
-    LazyVStack(alignment: .leading, spacing: 12) {
+    LazyVStack(alignment: .leading, spacing: DiskStyle.inset) {
       if let group {
         Text("\(size(group.bytes)) · \(fileCount(group.files))").font(.headline)
-        Text(snap.date.formatted(date: .abbreviated, time: .standard)).foregroundStyle(.secondary)
+        Text(snap.date.formatted(date: .abbreviated, time: .standard)).font(.caption)
+          .foregroundStyle(.secondary)
         if restored {
           Text("Only totals are saved. Rescan to inspect locations.")
         } else {
@@ -409,12 +419,14 @@ struct Breakdown: View {
           ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
             Divider()
             HStack {
-              Image(systemName: name == "Applications" ? "app" : "folder").foregroundStyle(.blue)
+              Image(systemName: name == "Applications" ? "app" : "folder").foregroundStyle(
+                Color.accentColor)
               Text(URL(fileURLWithPath: row.path).lastPathComponent).bold().lineLimit(1)
                 .truncationMode(.middle)
               Spacer()
               Text(fileCount(row.size.files)).foregroundStyle(.secondary)
-              Text(size(row.size.bytes)).monospacedDigit().frame(minWidth: 85, alignment: .trailing)
+              Text(size(row.size.bytes)).monospacedDigit().frame(
+                minWidth: DiskStyle.sizeColumn, alignment: .trailing)
             }
             Text(row.path).textSelection(.enabled).font(.callout).foregroundStyle(.secondary)
               .fixedSize(horizontal: false, vertical: true)
@@ -439,7 +451,7 @@ struct AccessReview: View {
   var isDemo = false
   let add: () -> Void
   var body: some View {
-    VStack(alignment: .leading, spacing: 14) {
+    VStack(alignment: .leading, spacing: DiskStyle.inset) {
       Text("Review access").font(.title.bold())
       Text(
         isDemo
@@ -491,7 +503,8 @@ struct StorageSidebar: View {
   var body: some View {
     VStack(spacing: 0) {
       if store.isDemo {
-        DemoMenu(store: store).padding(.top, 10).help("Demo Mode · Sample data only")
+        DemoMenu(store: store).padding(.horizontal, DiskStyle.inset).padding(.top, DiskStyle.gap)
+          .help("Demo Mode · Sample data only")
       }
       List(selection: selection) {
         Label("Overview", systemImage: "chart.pie").tag("Overview")
@@ -517,7 +530,7 @@ struct StorageSidebar: View {
           }
         }
       }.listStyle(.sidebar)
-      VStack(alignment: .leading, spacing: 12) {
+      VStack(alignment: .leading, spacing: DiskStyle.inset) {
         Divider()
         HStack(spacing: 10) {
           Image(systemName: "internaldrive").font(.title2)

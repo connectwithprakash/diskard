@@ -96,3 +96,19 @@ For event behavior see [interaction conventions](interactions.md). For native si
 Use a resizable, collapsible sidebar. Show Overview plus categories from the current snapshot, with the same order, symbols and colors as the Overview rows. Keep the startup disk name and free space above Settings. The Overview header identifies the actual scan scope. A first scan has no category rows until data exists.
 
 Keep navigation available during refresh. Label the earlier snapshot and retain the category the user is viewing unless it disappears. Settings (Command-comma) owns Storage Access, launch preferences and project support. Disable only controls that would alter the active scan scope. Command-O remains a shortcut to add folders.
+
+## Native contracts from Beta 7
+
+The SwiftUI reference is [DesignSystem.swift](../apps/macos/DesignSystem.swift). Web pixel targets are prototype guidance. Use system fonts, native focus and button states, semantic foregrounds and the system accent. Support keyboard operation and expose state in words. Keep destructive styling for final confirmation. Use platform materials only where text remains readable.
+
+| Surface | Placement and scale in points | Behavior at constrained sizes |
+| --- | --- | --- |
+| Welcome and scan | Center the choice, large primary action, supporting text below. Use the shared panel with 20 inset. | Keep the Demo and live consequences visible before entry. |
+| Sidebar | 185 minimum, 215 preferred, 285 maximum. Demo Mode menu above navigation, disk and settings below. | Keep navigation scrollable. Preserve the Demo Mode window title when collapsed. |
+| Detail | 20 page inset, 12 between sections, 8 between related controls. Back and title lead, receipt and scan actions trail. | Give results remaining space. Keep inspection and the selection tray outside scrolling results. |
+| Capacity | Available space above used progress. Pair the 132 diameter ring with labeled rows. Share its radius with hit testing. | Prioritize visible categories above the fold. Report partial coverage explicitly. |
+| Explorer | Search grows beside a 94 extension field. Keep the clear icon inside search. Size, age and Reset lead the second line. Sort key and direction trail. | Keep two stable lines to preserve editor identity. Reset does not clear the plan. Search clear retains focus. |
+| Rows and cards | Use body for identity, secondary captions for context, trailing monospaced amounts and an 85 minimum amount column in category lists. Grouped cards use 12 inset and radius. | Preserve path disambiguation and keyboard access. Use an inspector for full text. |
+| History, review and receipts | Distinguish scope, absolute change, estimates and measured results. Pair status with text. | Keep decisions and recovery reachable. Scroll long evidence, never hide failures behind transient feedback. |
+
+Before merging a UI change, link the matching story and name deliberate exceptions. Run DISKARD_WINDOW_QA=1 bash apps/macos/build.sh --test from the repository root. Inspect Window and Inspector PNGs in target/mac at 760 × 520, 850 × 572 and 940 × 640 in light and dark with both sample scopes. Check final rows, tray, focus, and action reachability. Inspect Sidebar images separately. Native material layers may be absent from offscreen captures. Verify them in a real window before visual sign-off. Never use fixtures to certify live access, recovery or VoiceOver speech.

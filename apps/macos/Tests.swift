@@ -411,7 +411,46 @@ import SwiftUI
     precondition(old != store.historyScope)
     print("G01-G06 history privacy, comparisons, retention, erasure and scope passed")
   }
-  @MainActor static func renderedDemo(_ store: Store) async throws {
+  @MainActor static func inspectAX(_ window: NSWindow, _ name: String) {
+    func visit(_ object: Any, _ depth: Int) {
+      guard depth < 24, let node = object as? NSObject else { return }
+      func attribute(_ key: String) -> Any? {
+        let selector = NSSelectorFromString("accessibilityAttributeValue:")
+        guard node.responds(to: selector) else { return nil }
+        return node.perform(selector, with: key)?.takeUnretainedValue()
+      }
+      let item = object as? NSAccessibilityProtocol
+      let label = (attribute("AXDescription") as? String) ?? (attribute("AXTitle") as? String)
+        ?? item?.accessibilityLabel() ?? item?.accessibilityTitle() ?? ""
+      let role = (attribute("AXRole") as? String) ?? item?.accessibilityRole()?.rawValue ?? "unknown"
+      if name == "Receipt", role == "AXStaticText" {
+        print("Receipt text", attribute("AXValue") as? String ?? label)
+      }
+      if !label.isEmpty || role == "AXTextField" || role == "AXSheet" {
+        print("AX", name, role, label)
+      }
+      let children = (attribute("AXChildren") as? [Any]) ?? item?.accessibilityChildren() ?? []
+      for child in children { visit(child, depth + 1) }
+    }
+    visit(window, 0)
+  }
+
+  @MainActor static func receiptAX(_ store: Store) async throws {
+    guard store.isDemo, ProcessInfo.processInfo.environment["DISKARD_WINDOW_QA"] == "1" else {
+      return
+    }
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 610, height: 450),
+      styleMask: [.titled], backing: .buffered, defer: false)
+    window.contentView = NSHostingView(rootView: Receipt(store: store))
+    window.center()
+    window.makeKeyAndOrderFront(nil)
+    defer { window.orderOut(nil) }
+    try await Task.sleep(for: .milliseconds(450))
+    inspectAX(window, "Receipt")
+  }
+
+  @MainActor static func renderedDemo(_ store: Store, downloads: Bool = false) async throws {
     precondition(store.isDemo)
     let window = NSWindow(
       contentRect: NSRect(x: 0, y: 0, width: 940, height: 640), styleMask: [.titled, .resizable],
@@ -433,6 +472,12 @@ import SwiftUI
         to: URL(fileURLWithPath: "target/mac/" + name + ".png"))
     }
     precondition(store.plan.items.count == 2)
+    var filters = ItemQuery(
+      category: "Documents", search: "notes", extension: "txt", minimum: 1, before: 10,
+      sort: "Name", ascending: true)
+    precondition(filters.filtering && filters.sortSymbol == "arrow.up")
+    filters.resetFilters()
+    precondition(!filters.filtering && filters.sort == "Name" && filters.ascending)
     let model = store.session(for: "Documents")
     let guide = store.index!.page(ItemQuery(category: "Documents", search: "Field guide.pdf"))!.rows
       .first { $0.name == "Field guide.pdf" }!
@@ -441,24 +486,29 @@ import SwiftUI
     try await settle()
     model.notice = ""
     model.inspect(guide)
-    for (suffix, width, height) in [("Standard", 940, 640), ("Compact", 760, 520)] {
+    for (suffix, width, height) in [
+      ("Standard", 940, 640), ("Medium", 850, 572), ("Compact", 760, 520),
+    ] {
       window.setContentSize(NSSize(width: width, height: height))
       for dark in [false, true] {
         window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         try await settle()
-        let sizeName = suffix + (dark ? "Dark" : "Light")
+        let sizeName = (downloads ? "Downloads" : "") + suffix + (dark ? "Dark" : "Light")
         let bounds = window.contentView!.bounds.size
-        print("B6 matrix", sizeName, bounds)
+        print("B7 matrix", sizeName, bounds)
         precondition(bounds == NSSize(width: width, height: height))
         try snap("Window" + sizeName)
         store.selected = "Documents"
         try await settle()
         precondition(model.inspected?.path == guide.path)
         try snap("Inspector" + sizeName)
+        precondition(window.attachedSheet == nil, "Unexpected modal over inspector")
+        inspectAX(window, sizeName)
         store.selected = nil
         try await settle()
       }
     }
+    if downloads { return }
     model.focused = nil
     model.inspected = nil
     model.query.search = "Field notes"
@@ -493,10 +543,44 @@ import SwiftUI
       try await settle()
       checkFocus()
       let actual = (window.firstResponder as! NSTextView).selectedRange()
-      print("B6 editor", range, actual, offset, model.offset)
+      print("B7 editor", range, actual, offset, model.offset)
       precondition(actual == range && offset > 0 && abs(offset - model.offset) < 2)
     }
     try snap("WindowReturn")
+    for trial in 1...3 {
+      let editor = window.firstResponder as! NSTextView
+      editor.setSelectedRange(NSRange(location: 2, length: 3))
+      store.selected = nil
+      try await settle()
+      store.selected = "Documents"
+      for _ in 0..<1000 {
+        if let current = window.firstResponder as? NSTextView, current.string == "Field notes" {
+          current.insertText("x", replacementRange: current.selectedRange())
+          break
+        }
+        try await Task.sleep(for: .milliseconds(1))
+      }
+      try await settle()
+      precondition(model.query.search == "Fix notes", "Immediate return: " + model.query.search)
+      print("Immediate edit passed", trial)
+      let current = window.firstResponder as! NSTextView
+      current.insertText(
+        "Field notes", replacementRange: NSRange(location: 0, length: current.string.utf16.count))
+      try await settle()
+      model.query.page = 1
+      model.load(store.index!)
+      try await settle()
+      checkFocus()
+    }
+    for dark in [false, true] {
+      window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+      window.contentView = NSHostingView(
+        rootView: StorageSidebar(store: store)
+          .frame(width: 185, height: 520).background(Color(nsColor: .windowBackgroundColor)))
+      window.setContentSize(NSSize(width: 185, height: 520))
+      try await settle()
+      try snap(dark ? "SidebarDark" : "SidebarLight")
+    }
     store.selected = nil
   }
   @MainActor static func demoMode(_ root: URL) async throws {
@@ -575,6 +659,7 @@ import SwiftUI
     precondition(sessionModel.demoPanel == "Sample preview" && sessionModel.preview == nil)
     sessionModel.open(sample, quickLook: false)
     precondition(sessionModel.demoPanel == "Sample location" && sessionModel.preview == nil)
+    sessionModel.demoPanel = nil
     query.search = "Field notes"
     query.page = 1
     precondition(store.index!.page(query)!.page == 1)
@@ -592,6 +677,12 @@ import SwiftUI
     precondition(store.plan.estimate.contains("to Demo Trash"))
     if ProcessInfo.processInfo.environment["DISKARD_WINDOW_QA"] == "1" {
       try await renderedDemo(store)
+      let samples = Store(defaults: nil, isDemo: true)
+      samples.useSample(DemoLibrary.downloads)
+      try await wait(samples)
+      let documents = samples.index!.page(ItemQuery(category: "Documents", search: "."))!
+      for item in documents.rows where !item.folder { samples.chooseItem(item, true) }
+      try await renderedDemo(samples, downloads: true)
     }
     for style in ["Light", "Dark"] {
       try capture(store, "B5Compact" + style, width: 760, height: 520)
@@ -617,11 +708,13 @@ import SwiftUI
       precondition(label.components(separatedBy: record.item.row.path).count == 2)
       precondition(label.components(separatedBy: size(record.item.row.bytes)).count == 2)
     }
+    try await receiptAX(store)
     store.retryFailures()
     store.plan.validate()
     store.confirmMove()
     for _ in 0..<200 where store.cleanup.running { try await Task.sleep(nanoseconds: 10_000_000) }
     try await wait(store)
+    try await receiptAX(store)
     precondition(store.demo.removed.count == 2 && store.suggestions.isEmpty)
     let reopened = Session(arguments: ["--demo"], defaults: prefs, historyFile: file).store!
     precondition(
@@ -663,6 +756,10 @@ import SwiftUI
     let b = root.appendingPathComponent("Samples")
     for url in [a, b] { try fm.createDirectory(at: url, withIntermediateDirectories: true) }
     defer { try? fm.removeItem(at: root) }
+    precondition(
+      [UInt64(0), 1, 2].map(examinedCount) == [
+        "0 entries examined", "1 entry examined", "2 entries examined",
+      ])
     let probe = Store(defaults: nil)
     var refreshes = 0
     let observer = probe.objectWillChange.sink { refreshes += 1 }
@@ -818,9 +915,9 @@ import SwiftUI
     precondition(
       first.report.category(at: 0) == "Archives & installers"
         && first.report.category(at: 110000) == "Documents")
-    precondition(first.report.ringCategory(CGPoint(x: 155, y: 85)) == "Archives & installers")
-    precondition(first.report.ringCategory(CGPoint(x: 15, y: 85)) == "Documents")
-    precondition(first.report.ringCategory(CGPoint(x: 85, y: 85)) == nil)
+    precondition(first.report.ringCategory(CGPoint(x: 122, y: 66)) == "Archives & installers")
+    precondition(first.report.ringCategory(CGPoint(x: 10, y: 66)) == "Documents")
+    precondition(first.report.ringCategory(CGPoint(x: 66, y: 66)) == nil)
     try capture(store, "Overview")
     print("B03 B06 cancellation, retry and chart selection passed")
     try Data([1]).write(to: b.appendingPathComponent("new.txt"))

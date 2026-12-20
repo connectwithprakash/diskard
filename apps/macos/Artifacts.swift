@@ -240,7 +240,7 @@ struct ArtifactBrowser: View {
           }
         }
         ScrollView {
-          LazyVStack(alignment: .leading, spacing: 12) {
+          LazyVStack(alignment: .leading, spacing: DiskStyle.inset) {
             if visible.isEmpty {
               Text(
                 selection.search.isEmpty
@@ -260,7 +260,7 @@ struct ArtifactBrowser: View {
                     }
                   })
               ) {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: DiskStyle.gap) {
                   Text(group.path).font(.callout).textSelection(.enabled).fixedSize(
                     horizontal: false, vertical: true)
                   Text(group.guidance).foregroundStyle(.secondary).fixedSize(
@@ -299,7 +299,7 @@ struct ArtifactBrowser: View {
                 }.contentShape(Rectangle()).onTapGesture {
                   selection.expanded.formSymmetricDifference([group.id])
                 }
-              }.padding(12).background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
+              }.diskPanel()
             }
             if page == .system {
               Label("Snapshots and protected locations", systemImage: "lock").font(.headline)

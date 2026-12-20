@@ -187,7 +187,7 @@ struct Receipt: View {
   @ObservedObject var store: Store
   var body: some View {
     let run = store.cleanup
-    VStack(alignment: .leading, spacing: 12) {
+    VStack(alignment: .leading, spacing: DiskStyle.inset) {
       Text(
         store.copyForMode(
           run.running ? "Moving to Trash" : "Cleanup receipt",
@@ -208,7 +208,7 @@ struct Receipt: View {
         ).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       }
       ScrollView {
-        LazyVStack(alignment: .leading, spacing: 8) {
+        LazyVStack(alignment: .leading, spacing: DiskStyle.gap) {
           ForEach(run.records) { entry in
             VStack(alignment: .leading, spacing: 4) {
               HStack(alignment: .top) {
@@ -221,6 +221,7 @@ struct Receipt: View {
             }.accessibilityElement(children: .ignore).accessibilityLabel(
               entry.spokenOutcome(demo: store.isDemo)
             )
+            .accessibilityAddTraits(.isStaticText)
             .accessibilityIdentifier("receipt-outcome")
             if case .moved(let url) = entry.result, let url {
               Button("Show in Trash") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
@@ -254,7 +255,7 @@ struct Receipt: View {
           Button("Done") { store.cleanup.showing = false }.keyboardShortcut(.cancelAction)
         }
       }
-    }.padding(22).frame(width: 610, height: 450).interactiveDismissDisabled(run.running)
+    }.padding(DiskStyle.page).frame(width: 610, height: 450).interactiveDismissDisabled(run.running)
   }
 }
 

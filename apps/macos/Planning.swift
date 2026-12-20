@@ -243,10 +243,10 @@ struct PlanTray: View {
           ).foregroundStyle(.secondary)
         }.accessibilityElement(children: .combine)
         Spacer()
-        Button("Clear") { store.plan.clear() }
+        Button("Clear") { store.plan.clear() }.help("Clear selection").accessibilityLabel("Clear selection")
         Button("Review") { store.reviewPlan() }.buttonStyle(.borderedProminent).disabled(
           store.worker != nil)
-      }.padding(12).background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+      }.diskPanel()
     }
   }
 }
@@ -265,7 +265,7 @@ struct PlanReview: View {
       .foregroundStyle(
         .secondary)
       ScrollView {
-        LazyVStack(alignment: .leading, spacing: 12) {
+        LazyVStack(alignment: .leading, spacing: DiskStyle.inset) {
           ForEach(store.plan.items) { item in
             VStack(alignment: .leading, spacing: 6) {
               HStack {
@@ -314,7 +314,7 @@ struct PlanReview: View {
             !store.plan.invalid.isEmpty || !store.canPlan)
         }
       }
-    }.padding(22).frame(width: 610, height: 430).defaultFocus($cancel, true).task {
+    }.padding(DiskStyle.page).frame(width: 610, height: 430).defaultFocus($cancel, true).task {
       await Task.yield()
       cancel = true
     }
@@ -378,7 +378,7 @@ struct SuggestionList: View {
                 .buttonStyle(.link).accessibilityLabel(
                   (excluded ? "Restore suggestion for " : "Hide ") + row.actionName)
             }
-          }.padding(12).background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
+          }.diskPanel()
         }
         if !excluded && shown.count > 2 {
           Button(expanded ? "Show fewer" : "Show all \(shown.count) suggestions") {
