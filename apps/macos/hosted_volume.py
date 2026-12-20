@@ -51,9 +51,9 @@ def measure(version, app):
         sys.exit("Fixture changed")
 
 
-candidate = ("0.9.0", sys.argv[1])
+candidate = ("candidate", sys.argv[1])
 if len(sys.argv) == 3:
-    baseline = ("0.8.0", sys.argv[2])
+    baseline = ("baseline", sys.argv[2])
     order = os.environ["BENCHMARK_ORDER"]
     assert order in ("baseline-first", "candidate-first")
     for run in ((candidate, baseline) if order == "candidate-first" else (baseline, candidate)):

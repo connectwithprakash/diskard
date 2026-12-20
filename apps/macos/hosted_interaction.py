@@ -23,14 +23,14 @@ for scope, count in (("small", 200), ("large", 100_000)):
 
 apps = dict(zip(("B14", "B15"), sys.argv[1:], strict=True))
 samples = {version: [] for version in apps}
-for scope in ("small", "small", "small", "large"):
+for phase, scope in enumerate(["small"] * 4 + ["large"] * 4):
     for version, app in apps.items():
-        log = base / f"{version}-{scope}-{len(samples[version])}"
+        log = base / f"{version}-{scope}-{phase}"
         start = time.monotonic()
         subprocess.run(["open", "-W", "-n", "--stdout", log, "--stderr", str(log)+".err",
                         "-a", app, base / scope], check=True, timeout=140)
         records = [x.split() for x in log.read_text().splitlines()
-                   if x.startswith(("READY ", "SCAN ", "STOP ", "PASS"))]
+                   if x.startswith(("READY ", "SCAN ", "STOP ", "SCROLL ", "PASS"))]
         print(version, scope, records, flush=True)
         assert records[-1] == ["PASS"]
         if scope == "small":

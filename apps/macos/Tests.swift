@@ -310,6 +310,9 @@ import SwiftUI
     try await wait(store)
     let report = store.snapshot!.report
     precondition(report.files == 3 && report.bytes == 16 && store.plan.items.isEmpty)
+    let sourceRows = store.index!.page(ItemQuery(category: "Developer", search: "Keep"))!.rows
+    let code = sourceRows.filter { !$0.folder }
+    precondition(code.count == 1 && store.candidate(code[0]) == nil)
     let session = store.session(for: "Documents")
     session.query.search = "Quarterly"
     session.load(store.index!)
@@ -351,6 +354,7 @@ import SwiftUI
     store.scan()
     try await wait(store)
     let first = store.history.points.first!
+    precondition(store.history.points.count == 1 && first.changes(from: first).isEmpty)
     let originalDate = store.snapshot!.date
     let previousCount = store.history.points.count
     store.scan()
@@ -456,6 +460,14 @@ import SwiftUI
     store.history.confirming = true
     store.history.confirming = false
     precondition(store.history.points.count == 2)
+    try Data(count: 100).write(to: doc)
+    store.scan()
+    try await wait(store)
+    let reversed = store.history.points.last!
+    let shrink = reversed.changes(from: last).first { $0.id == "Documents" }!
+    precondition(shrink.delta == -1_000_000 && shrink.label == "−" + size(1_000_000))
+    precondition(reversed.date > last.date && shrink.after == first.bytes["Documents"])
+    print("Q11c restored exact document baseline with negative delta")
     store.scan()
     store.history.erase()
     try await wait(store)
@@ -570,7 +582,7 @@ import SwiftUI
         try await settle()
         let sizeName = (downloads ? "Downloads" : "") + suffix + (dark ? "Dark" : "Light")
         let bounds = window.contentView!.bounds.size
-        print("B7 matrix", sizeName, bounds)
+        print("Window matrix", sizeName, bounds)
         precondition(bounds == NSSize(width: width, height: height))
         try snap("Window" + sizeName)
         store.selected = "Documents"
@@ -618,7 +630,7 @@ import SwiftUI
       try await settle()
       checkFocus()
       let actual = (window.firstResponder as! NSTextView).selectedRange()
-      print("B7 editor", range, actual, offset, model.offset)
+      print("Editor return", range, actual, offset, model.offset)
       precondition(actual == range && offset > 0 && abs(offset - model.offset) < 2)
     }
     try snap("WindowReturn")

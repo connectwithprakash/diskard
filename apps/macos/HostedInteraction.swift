@@ -63,6 +63,24 @@ import SwiftUI
         window.setContentSize(NSSize(width: 760, height: 520))
         await frame()
         precondition(store.worker != nil && store.selected == "Documents")
+        // Exercise the actual results scroll view while the prior index is displayed.
+        func scrollResults(_ view: NSView) -> Bool {
+          if let scroll = view as? NSScrollView, let document = scroll.documentView,
+            scroll.bounds.width > 300, document.frame.height > scroll.bounds.height + 80
+          {
+            scroll.contentView.scroll(to: NSPoint(x: 0, y: 80))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            return scroll.contentView.bounds.origin.y > 0
+          }
+          return view.subviews.contains { scrollResults($0) }
+        }
+        var scrolled = false
+        for _ in 0..<4 where !scrolled && store.worker != nil {
+          await frame()
+          scrolled = scrollResults(window.contentView!)
+        }
+        print("SCROLL", scrolled, store.visited, store.worker != nil)
+        precondition(store.worker != nil)
         store.selected = nil
         let stop = clock()
         store.stop()
