@@ -203,35 +203,33 @@ struct Receipt: View {
         Text(
           store.copyForMode(
             "Items in Trash may still use space. Restore in Finder by dragging back to the original folder. Keep both if a name is taken, then rescan.",
-            "No personal files moved or disk space freed. Use Demo → Restore sample items to undo simulated moves."
+            "No personal files moved or disk space freed. Show the sidebar, then choose Demo Mode → Restore sample items."
           )
         ).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       }
-      ScrollView {
-        LazyVStack(alignment: .leading, spacing: DiskStyle.gap) {
-          ForEach(run.records) { entry in
-            VStack(alignment: .leading, spacing: 4) {
-              HStack(alignment: .top) {
-                Text(entry.result.description(demo: store.isDemo)).fontWeight(.medium)
-                Spacer()
-                Text(size(entry.item.row.bytes)).monospacedDigit()
-              }
-              Text(entry.item.row.path).textSelection(.enabled).font(.callout).fixedSize(
-                horizontal: false, vertical: true)
-            }.accessibilityElement(children: .ignore).accessibilityLabel(
-              entry.spokenOutcome(demo: store.isDemo)
-            )
-            .accessibilityAddTraits(.isStaticText)
-            .accessibilityIdentifier("receipt-outcome")
-            if case .moved(let url) = entry.result, let url {
-              Button("Show in Trash") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
-                .accessibilityLabel("Show in Trash: " + entry.item.row.actionName)
+      // Native list rows keep adjacent static outcomes separate in the accessibility tree.
+      List(Array(run.records.enumerated()), id: \.element.id) { position, entry in
+        VStack(alignment: .leading, spacing: DiskStyle.gap) {
+          VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .top) {
+              Text(entry.result.description(demo: store.isDemo)).fontWeight(.medium)
+              Spacer()
+              Text(size(entry.item.row.bytes)).monospacedDigit()
             }
-
-            Divider().accessibilityHidden(true)
+            Text(entry.item.row.path).textSelection(.enabled).font(.callout).fixedSize(
+              horizontal: false, vertical: true)
+          }.accessibilityElement(children: .ignore).accessibilityLabel(
+            entry.spokenOutcome(demo: store.isDemo)
+          )
+          .accessibilityAddTraits(.isStaticText)
+          .accessibilityIdentifier("receipt-outcome-\(position)")
+          if case .moved(let url) = entry.result, let url {
+            Button("Show in Trash") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+              .accessibilityLabel("Show in Trash: " + entry.item.row.actionName)
           }
+
         }
-      }
+      }.listStyle(.plain).accessibilityLabel("Cleanup outcomes")
       if run.running {
         ProgressView(
           value: Double(run.records.filter { $0.result != .pending }.count),

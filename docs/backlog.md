@@ -200,3 +200,9 @@ While a refresh runs, publish 1,000 progress changes. The counter must receive a
 - DS03. At 760 × 520 and 940 × 640 in both appearances I can inspect Field guide.pdf, reach sample actions and review a populated tray. Check empty matches, long paths and category totals. Verify the sidebar separately if window captures omit native materials.
 - DS04 (B13 DK-002). Select eld in Field notes on Name page two. Return from Overview and type x as soon as the field takes focus. Require Fix notes, including repeated immediate returns.
 - DS05 (B13 UX01). At 0, 1 and 2 visited entries, require correct English number and noun without changing cancellation or snapshot behavior.
+
+### Beta 8 · build 15 · evidence and recovery
+
+- RC01 (DK-007). After a mixed or successful two-file move, navigate each outcome separately. Require one native row per item, with status, size and full path exactly once. Retry must expose only the failed item. Keep live recovery actions distinct.
+- RC02. Use the exact Demo Mode menu label and explain how to recover when the sidebar is hidden.
+- RC03. Exercise real grants, identity changes, cancellation, recovery and full-volume comparison only on disposable hosted Macs. Separate measured coverage from untested cases. Check history boundaries and ambiguity with synthetic data.

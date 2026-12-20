@@ -48,6 +48,12 @@ import AppKit
     store.chooseItem(first, true)
     store.chooseItem(second, true)
     store.reviewPlan()
+    store.plan.reviewing = false
+    store.confirmMove()
+    let unchanged = try Data(contentsOf: first.url)
+    precondition(!store.cleanup.running && store.plan.items.count == 2 && unchanged == expected)
+    print("Cancelled review preserved both selections and original fixture")
+    store.reviewPlan()
     store.plan.validate()
     store.confirmMove()
     store.confirmMove()

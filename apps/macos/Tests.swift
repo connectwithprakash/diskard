@@ -316,7 +316,7 @@ import SwiftUI
     store.scan()
     try await wait(store)
     let first = store.history.points.first!
-    try Data(count: 20000).write(to: doc)
+    try Data(count: 1_000_100).write(to: doc)
     try fm.removeItem(at: archive)
     store.scan(manual: false)
     try await wait(store)
@@ -327,6 +327,9 @@ import SwiftUI
     precondition(store.history.points.count == 2 && store.selected == "History")
     let last = store.history.points.last!
     let changes = last.changes(from: first)
+    precondition(last.date > first.date && changes.first?.delta == 1_000_000)
+    precondition(changes.first?.label == "+" + size(1_000_000))
+    precondition(first.changes(from: last).isEmpty)
     precondition(
       changes.first?.id == "Documents" && changes.first!.delta > 0 && changes.last!.delta < 0)
     precondition(changes.last?.after == 0 && last.scope == store.liveScope)
@@ -371,6 +374,18 @@ import SwiftUI
     try await wait(store)
     precondition(store.history.points.count == 2)
     let now = Date()
+    for days in [7, 30, 90] {
+      var boundary = ScanHistory(
+        file: root.appendingPathComponent("window-\(days).json"), enabled: true)
+      boundary.days = days
+      let cutoff = now.addingTimeInterval(-Double(days) * 86400)
+      for instant in [cutoff.addingTimeInterval(-1), cutoff, cutoff.addingTimeInterval(1), now] {
+        boundary.record(report, scope: scope, date: instant, token: boundary.epoch)
+      }
+      let observed = boundary.window(scope: scope, now: now).map(\.date)
+      precondition(observed == [cutoff, cutoff.addingTimeInterval(1), now])
+    }
+    print("Q11c exact growth, signed delta, ordered timestamps and inclusive cutoffs passed")
     let dates = root.appendingPathComponent("dates.json")
     var series = ScanHistory(file: dates, enabled: true)
     for day in [89, 25, 6] {
@@ -411,7 +426,8 @@ import SwiftUI
     precondition(old != store.historyScope)
     print("G01-G06 history privacy, comparisons, retention, erasure and scope passed")
   }
-  @MainActor static func inspectAX(_ window: NSWindow, _ name: String) {
+  @discardableResult @MainActor static func inspectAX(_ window: NSWindow, _ name: String) -> Int {
+    var rows = 0
     func visit(_ object: Any, _ depth: Int) {
       guard depth < 24, let node = object as? NSObject else { return }
       func attribute(_ key: String) -> Any? {
@@ -420,9 +436,12 @@ import SwiftUI
         return node.perform(selector, with: key)?.takeUnretainedValue()
       }
       let item = object as? NSAccessibilityProtocol
-      let label = (attribute("AXDescription") as? String) ?? (attribute("AXTitle") as? String)
+      let label =
+        (attribute("AXDescription") as? String) ?? (attribute("AXTitle") as? String)
         ?? item?.accessibilityLabel() ?? item?.accessibilityTitle() ?? ""
-      let role = (attribute("AXRole") as? String) ?? item?.accessibilityRole()?.rawValue ?? "unknown"
+      let role =
+        (attribute("AXRole") as? String) ?? item?.accessibilityRole()?.rawValue ?? "unknown"
+      if role == "AXRow" { rows += 1 }
       if name == "Receipt", role == "AXStaticText" {
         print("Receipt text", attribute("AXValue") as? String ?? label)
       }
@@ -433,6 +452,7 @@ import SwiftUI
       for child in children { visit(child, depth + 1) }
     }
     visit(window, 0)
+    return rows
   }
 
   @MainActor static func receiptAX(_ store: Store) async throws {
@@ -447,7 +467,14 @@ import SwiftUI
     window.makeKeyAndOrderFront(nil)
     defer { window.orderOut(nil) }
     try await Task.sleep(for: .milliseconds(450))
-    inspectAX(window, "Receipt")
+    let count = inspectAX(window, "Receipt")
+    print("Receipt AX rows", count, "expected", store.cleanup.records.count)
+    precondition(count == store.cleanup.records.count)
+    let view = window.contentView!
+    let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+    view.cacheDisplay(in: view.bounds, to: rep)
+    try rep.representation(using: .png, properties: [:])!.write(
+      to: URL(fileURLWithPath: "target/mac/Receipt-\(count)-\(store.cleanup.moved.count).png"))
   }
 
   @MainActor static func renderedDemo(_ store: Store, downloads: Bool = false) async throws {
@@ -683,6 +710,15 @@ import SwiftUI
       let documents = samples.index!.page(ItemQuery(category: "Documents", search: "."))!
       for item in documents.rows where !item.folder { samples.chooseItem(item, true) }
       try await renderedDemo(samples, downloads: true)
+      samples.reviewPlan()
+      samples.plan.validate()
+      samples.confirmMove()
+      for _ in 0..<200 where samples.cleanup.running {
+        try await Task.sleep(for: .milliseconds(10))
+      }
+      try await wait(samples)
+      precondition(samples.cleanup.moved.count == 2)
+      try await receiptAX(samples)
     }
     for style in ["Light", "Dark"] {
       try capture(store, "B5Compact" + style, width: 760, height: 520)
