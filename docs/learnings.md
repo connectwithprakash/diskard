@@ -269,3 +269,7 @@ The old volume driver printed product versions from a previous milestone. Use ge
 The history fixture now brackets each time cutoff by one second and exercises exact positive and negative byte changes. Keep unrelated changes in a second category to catch accidental mixing of category and volume totals.
 
 The first 100k pair differed by 44 percent on initial scan. Four alternating pairs brought the median difference down to 4.4 percent. Retain the first pair and order details. A repeat with a different order is more informative than discarding cold samples. Capture whether an actual scroll succeeded while the worker was active.
+
+## Beta 8 handoff · agent-stack
+
+The release script also creates a validation commit. Match the release tag to the tested source commit and the hosted job to the validation commit. Check both archive bytes and the published checksum before replacing review links. Keep dated evidence sections outside substitutions. Verify the active guide, each embedded role prompt and the new regression queue after writing. A local iCloud read verifies the saved note, not arrival on a second device.

@@ -71,4 +71,8 @@ Q09a and Q09b meet the instrumented harness targets. The 44 percent initial diff
 
 ## Disposition
 
-Seven of the previously open checks have scoped engineering verification (Q01a, Q04b, Q06c, Q08b, Q10a, Q11a, Q11c). Two more meet instrumented performance criteria (Q09a/b). Twenty remain open or partial. None are independent build 15 ratings. The live probe also confirmed an occupied restore path was preserved and original bytes restored through FileManager. Do not extrapolate that to the Finder dialog. No beta was published in this cycle.
+Seven of the previously open checks have scoped engineering verification (Q01a, Q04b, Q06c, Q08b, Q10a, Q11a, Q11c). Two more meet instrumented performance criteria (Q09a/b). Twenty remain open or partial. None are independent build 15 ratings. The live probe also confirmed an occupied restore path was preserved and original bytes restored through FileManager. Do not extrapolate that to the Finder dialog. These checks preceded the public prerelease.
+
+## Published artifact
+
+[Beta 8 prerelease](https://github.com/connectwithprakash/diskard/releases/tag/mac-v0.9.0-beta.8) at 1a47197 includes the Apple Silicon ZIP for macOS 14 or later. Apple accepted submission de0eba5f-e238-4582-b4ea-6be2018b0fd4. The signed archive, GitHub draft and anonymous public download matched SHA-256 `61c11614605706e26075a8a5186b3521b3f761d80fb321d59f8fbcc2fb891997`. [Hosted verification](https://github.com/connectwithprakash/diskard/actions/runs/50692441749) validated the ticket, Gatekeeper and the running executable in Demo Mode. A Safari download, Finder first open and spoken navigation remain independent reviewer tasks.
