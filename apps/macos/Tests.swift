@@ -293,6 +293,41 @@ import SwiftUI
       "F01-F07 group reconciliation, ownership hints, scoped pages, source, lookalikes and managed locks passed"
     )
   }
+  @MainActor static func identityFixture(_ root: URL) async throws {
+    let fm = FileManager.default
+    let home = root.appendingPathComponent("Identity")
+    let deep = home.appendingPathComponent("Downloads/One/Two/Three/Four/Five/Six/Seven/Eight")
+    try fm.createDirectory(at: deep, withIntermediateDirectories: true)
+    let prefix = String(repeating: "Quarterly-", count: 12)
+    let names = [prefix + "Café-🌿-A.txt", prefix + "Cafe\u{301}-🌿-B.txt"]
+    for name in names { try Data("hello".utf8).write(to: deep.appendingPathComponent(name)) }
+    let source = home.appendingPathComponent("Keep.swift")
+    try Data("retain".utf8).write(to: source)
+    try fm.linkItem(at: source, to: deep.appendingPathComponent("KeepAlias.swift"))
+    let store = Store(defaults: nil, home: home.path)
+    store.add([home, deep])
+    store.scan()
+    try await wait(store)
+    let report = store.snapshot!.report
+    precondition(report.files == 3 && report.bytes == 16 && store.plan.items.isEmpty)
+    let session = store.session(for: "Documents")
+    session.query.search = "Quarterly"
+    session.load(store.index!)
+    while session.busy { try await Task.sleep(for: .milliseconds(10)) }
+    let rows = session.result!.rows.filter { !$0.folder }
+    precondition(rows.count == 2 && Set(rows.map(\.actionName)).count == 2)
+    for row in rows {
+      precondition(
+        names.contains(row.name) && row.path.hasSuffix(row.name)
+          && row.actionName.contains(row.name))
+      precondition(store.candidate(row) == nil)
+    }
+    session.inspect(rows[0])
+    store.selected = "Documents"
+    try capture(store, "UnicodeCompact", width: 760, height: 520)
+    print("Q10a Q11a nested roots, hard link and distinct equal-sized Unicode paths passed")
+  }
+
   @MainActor static func history(_ root: URL) async throws {
     let home = root.appendingPathComponent("PrivateHome")
     let fm = FileManager.default
@@ -316,6 +351,19 @@ import SwiftUI
     store.scan()
     try await wait(store)
     let first = store.history.points.first!
+    let originalDate = store.snapshot!.date
+    let previousCount = store.history.points.count
+    store.scan()
+    store.stop()
+    try await wait(store)
+    precondition(store.stale && store.snapshot?.date == originalDate && !store.canPlan)
+    precondition(
+      store.message.contains("Previous scan") && store.history.points.count == previousCount)
+    let stoppedAt = store.visited
+    try await Task.sleep(for: .milliseconds(100))
+    precondition(store.worker == nil && store.visited == stoppedAt)
+    try capture(store, "StoppedRefresh", width: 760, height: 520)
+    print("Q04b cancelled refresh retained timestamp, blocked planning and recorded no history")
     try Data(count: 1_000_100).write(to: doc)
     try fm.removeItem(at: archive)
     store.scan(manual: false)
@@ -700,7 +748,18 @@ import SwiftUI
     precondition(store.offersSuggestions && store.suggestionStatus == "All suggestions are hidden.")
     precondition(store.suggestionLink == "Review hidden (2)")
     store.plan.restoreSuggestions()
+    precondition(store.plan.items.isEmpty && store.plan.bytes == 0)
+    let small = entries.first { $0.bytes == 850_000_000 }!
+    store.chooseItem(small, true)
+    precondition(
+      store.plan.items.count == 1 && store.plan.bytes == small.bytes
+        && store.plan.estimate.hasPrefix(size(small.bytes)))
+    store.plan.clear()
     for row in entries { store.chooseItem(row, true) }
+    precondition(
+      store.plan.items.count == 2 && store.plan.bytes == 2_850_000_000
+        && store.plan.estimate.hasPrefix(size(store.plan.bytes)))
+    print("Q08b selection counts 0/1/2 and MB/GB estimates reconcile")
     precondition(store.plan.estimate.contains("to Demo Trash"))
     if ProcessInfo.processInfo.environment["DISKARD_WINDOW_QA"] == "1" {
       try await renderedDemo(store)
@@ -811,6 +870,7 @@ import SwiftUI
     try await planning(root)
     try await artifacts(root)
     try await history(root)
+    try await identityFixture(root)
     if ProcessInfo.processInfo.environment["DISKARD_CACHE_BENCH"] == "1" {
       try compareSuggestions(root)
     }

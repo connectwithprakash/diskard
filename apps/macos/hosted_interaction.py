@@ -1,0 +1,44 @@
+"""Measure only disposable GitHub-hosted synthetic fixtures. Times include UI settling."""
+import os
+from pathlib import Path
+import statistics
+import subprocess
+import sys
+import time
+
+if not (os.getenv("GITHUB_ACTIONS") == "true" and os.getenv("RUNNER_OS") == "macOS"
+        and os.getenv("RUNNER_ENVIRONMENT") == "github-hosted"):
+    sys.exit("Requires a disposable macOS runner")
+
+base = Path("/private/tmp/diskard-b8-interaction")
+base.mkdir()
+for scope, count in (("small", 200), ("large", 100_000)):
+    folder = base / scope
+    folder.mkdir()
+    for i in range(count):
+        sub = folder / str(i // 1000)
+        if i % 1000 == 0:
+            sub.mkdir()
+        (sub / f"{i}.txt").touch(exist_ok=False)
+
+apps = dict(zip(("B14", "B15"), sys.argv[1:], strict=True))
+samples = {version: [] for version in apps}
+for scope in ("small", "small", "small", "large"):
+    for version, app in apps.items():
+        log = base / f"{version}-{scope}-{len(samples[version])}"
+        start = time.monotonic()
+        subprocess.run(["open", "-W", "-n", "--stdout", log, "--stderr", str(log)+".err",
+                        "-a", app, base / scope], check=True, timeout=140)
+        records = [x.split() for x in log.read_text().splitlines()
+                   if x.startswith(("READY ", "SCAN ", "STOP ", "PASS"))]
+        print(version, scope, records, flush=True)
+        assert records[-1] == ["PASS"]
+        if scope == "small":
+            # Darwin monotonic and ProcessInfo systemUptime are boot-relative.
+            launch = float(records[0][1]) - start
+            assert 0 < launch < 120
+            samples[version].append((launch, float(records[1][2])))
+    apps = dict(reversed(list(apps.items())))
+for version, values in samples.items():
+    for key, times in zip(("launch", "scan"), zip(*values)):
+        print(version, key, "median", statistics.median(times), "worst", max(times))

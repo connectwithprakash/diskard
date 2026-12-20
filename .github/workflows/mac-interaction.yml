@@ -1,0 +1,33 @@
+name: Isolated Mac interaction comparison
+on:
+  push:
+    branches: [validation/mac-beta8-interaction]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: 08004be646a3c9524c59b05051524f2ec17aa61e
+          path: baseline
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Compare identical UI fixtures and run native checks
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          sw_vers
+          for repo in baseline .; do
+            cp apps/macos/HostedInteraction.swift "$repo/apps/macos/HostedVolume.swift"
+            bash "$repo/apps/macos/build.sh" --prepare-volume
+          done
+          python3 apps/macos/hosted_interaction.py "$PWD/baseline/target/mac/HostedVolume.app" "$PWD/target/mac/HostedVolume.app"
+      - name: Check regression fixtures
+        if: always()
+        run: bash apps/macos/build.sh --test
