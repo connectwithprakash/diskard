@@ -1,4 +1,4 @@
-# Beta 11 private candidate
+# Beta 11 prerelease
 
 Build 18 targets B18A to B18C. The build 17 Demo review covered 12 roles. Seven of 36 checks were rated, with six passes and one failure. Keep the other 29 open. No live safety or performance conclusions follow from the Demo.
 
@@ -14,3 +14,7 @@ Build 18 targets B18A to B18C. The build 17 Demo review covered 12 roles. Seven 
 Run the offline suite from [RC1 verification](rc1-verification.md). Inspect Trends, Apps, Inspector and Window captures at all three sizes and appearances. LargeVisible and LargeHidden exercise the discovery sheet layout. Require foreground verification for window material, focus and speech. RC1 remains on hold.
 
 Local evidence on macOS 26.6.2: 58 Rust tests, strict lint, 11 browser tests and network-denied native suite passed. All 12 window combinations completed, five editor-ready key events replaced the range, and focused Space toggled the identified movie twice with the plan intact. Tests directly assign the button first responder. Independent Tab traversal, physical immediate typing, speech, genuine provider eviction, clean disconnected launch and macOS 14 runtime remain open. No new live or hosted destructive tests were run.
+
+## Public verification
+
+[Beta 11 build 18](https://github.com/connectwithprakash/diskard/releases/tag/mac-v0.9.0-beta.11) at e2826f4 uses the original notarized archive. Draft and public downloads matched the pinned ZIP and checksum byte for byte. Validation commit 58692f9 passed [hosted Demo launch](https://github.com/connectwithprakash/diskard/actions/runs/50905194374) and [Safari download and Finder first open](https://github.com/connectwithprakash/diskard/actions/runs/50905198938). The first Safari attempt ran zero steps due to hosted capacity. The retry passed. Seven active reviewer notes were updated and read back. Independent review ratings remain open.
