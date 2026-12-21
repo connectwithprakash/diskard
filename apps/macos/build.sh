@@ -22,6 +22,22 @@ compile "$src/App.swift" -o "$app/Contents/MacOS/Diskard"
 if [[ "${1:-}" == --preview ]]; then strip -S -x "$app/Contents/MacOS/Diskard"; fi
 codesign --force --sign - --entitlements "$src/sandbox.plist" "$app"
 codesign --verify --strict "$app"
+if [[ "${1:-}" == --offline-test ]]; then
+  compile "$src/Tests.swift" -o "$out/OfflineTests"
+  # Apply the restriction only to test processes. Leave host connectivity intact.
+  policy='(version 1)(allow default)(deny network*)'
+  sandbox-exec -p "$policy" /usr/bin/python3 - <<'PYTEST'
+import socket
+try:
+    socket.socket().bind(("127.0.0.1", 0))
+except PermissionError:
+    print("RC01 loopback bind denied")
+else:
+    raise SystemExit("Network restriction missing")
+PYTEST
+  DISKARD_WINDOW_QA=1 sandbox-exec -p "$policy" "$out/OfflineTests"
+  exit
+fi
 if [[ "${1:-}" == --test || "${1:-}" == --preview ]]; then
  compile "$src/Tests.swift" -o "$out/Tests"
  "$out/Tests"

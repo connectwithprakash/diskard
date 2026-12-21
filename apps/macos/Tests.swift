@@ -959,6 +959,12 @@ import SwiftUI
       try Data((name == "bad.txt" ? "bbbb" : "aaaa").utf8).write(
         to: docs.appendingPathComponent(name))
     }
+    let cloud = docs.appendingPathComponent("remote.ICLOUD")
+    try fm.createDirectory(at: cloud, withIntermediateDirectories: false)
+    let placeholders = [
+      cloud.appendingPathComponent("copy.txt"), docs.appendingPathComponent(".copy.txt.icloud"),
+    ]
+    for url in placeholders { try Data("aaaa".utf8).write(to: url) }
     let old = docs.appendingPathComponent("old.dmg")
     try Data("installer".utf8).write(to: old)
     try fm.setAttributes(
@@ -971,6 +977,15 @@ import SwiftUI
     let report = store.snapshot!.report
     let categories = Array(report.categories.keys)
     let index = store.index!
+    let indexed = categories.flatMap { index.page(ItemQuery(category: $0, inventory: true))!.rows }
+    for url in placeholders {
+      guard let row = indexed.first(where: { $0.path == url.path }) else {
+        fatalError("Missing synthetic marker")
+      }
+      precondition(row.access() == .unavailable)
+      precondition(!Planning.allowed(row, home: home.path, cache: false))
+    }
+    print("RC02 leaf and ancestor markers unavailable")
     let matches = try Discovery.find(
       index, categories: categories, home: home.path, demo: false, duplicates: true)
     precondition(matches.count == 1 && matches[0].file.name == "two.txt")

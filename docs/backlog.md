@@ -233,3 +233,8 @@ While a refresh runs, publish 1,000 progress changes. The counter must receive a
 - DS04. As a Mac owner I can compare apps by name, latest matching modification and measured size. Count matching outer bundles across pages and expansions, distinguish namesakes by location, and retain file counts for mixed roots. Show no extension filter here. Search, clear, filter and change sort direction without losing the plan.
 - DS05. As a reviewer I can open map, large files and duplicates directly from Overview, inspect proportional sizes with exact values, and distinguish estimates, kept copies and actual outcomes. No new cleanup eligibility.
 - DS06. With two items selected I can inspect Applications and Documents at 760 × 520, 850 × 572 and 940 × 640 in both appearances, retain keyboard access and recover from an empty search.
+
+### RC1 verification
+
+- RC01. With networking denied, complete native fixture navigation, review, cancellation and simulated recovery. Verify the denial separately and keep offline first launch as a distinct check.
+- RC02. A duplicate under a placeholder-marked ancestor and a placeholder-named leaf must remain unavailable for preview and cleanup. Keep the resident control pair discoverable. Require separate provider evidence for real eviction.

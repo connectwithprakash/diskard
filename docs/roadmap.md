@@ -57,3 +57,5 @@ Beta 10 freezes features and closes review, accessibility, onboarding, performan
 | Dedicated AI model browser and extra ecosystem recognizers | Usability evidence identifies a gap in the list and existing categories. |
 
 The only optional release item is H07. If purchase handling is unresolved, omit the tip control and record the deferral. The free product remains complete.
+
+[RC1 verification ledger and controlled handoff](rc1-verification.md)

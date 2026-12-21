@@ -311,3 +311,8 @@ The release script also creates a validation commit. Match the release tag to th
 - Inspect job-level runner names, step counts and annotations before diagnosing failures. GitHub marked the volume workflow failed after unassigned arm64 jobs timed out with zero steps. Retry only the unassigned job after the workflow finishes. Preserve logs by job ID before retries, as later attempts can assign new IDs to previously successful jobs.
 - Keep both full-volume orders and the smaller interactive workload. Build 17 refreshed faster in both full-volume trials while its synthetic median rose by 42 ms. Record the workload and the run order next to every claim.
 - Bind a staged notarized archive to the clean source SHA and its digest. Verify the draft, public bytes and hosted launch separately before handing reviewers the download. See [build 17 evidence](beta10-design-review.md).
+
+### RC1 evidence boundaries
+
+- Validate network denial with a negative control before exercising the UI. The process-local policy rejected a loopback bind and the native suite still reached its final marker. This cannot prove offline Gatekeeper or system-service behavior.
+- Include both an unavailable leaf and a resident-looking child of a marked folder among identical fixture bytes. Assert both are indexed and unavailable, then verify the ordinary pair remains discoverable. Provider eviction remains a separate test. See [RC1 ledger](rc1-verification.md).
