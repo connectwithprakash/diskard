@@ -62,3 +62,24 @@ The native app uses a system window symbol so browsing results never requires op
 Run the native matrix in [design](design.md). Local artifacts under target/mac include AppsCompactDark, AppsExpandedDark, AppsEmptyDark, InspectorCompactLight and WindowMediumDark PNGs. Workspace tests passed (58), browser scenarios passed (11), formatting and strict Rust lint passed. In one debug run over 100,000 synthetic indexed leaves, pages 0 and 9 took 5.19 and 4.97 ms. This excludes scanning and rendering.
 
 Before distribution, compare build 16 and 17 on disposable hosted Macs for startup, refresh, active scrolling, cancellation and memory. Repeat live permission, recovery and offline checks on disposable fixtures. Check onboarding and accessibility on the signed artifact and retain the [existing verification gaps](beta9-verification.md) until fresh evidence is available. This local build has no distribution signature or notarization.
+
+## Published Beta 10, build 17
+
+[Public prerelease](https://github.com/connectwithprakash/diskard/releases/tag/mac-v0.9.0-beta.10) from 552fb18, compared with Beta 9 at 3c0a6bb. Apple accepted the Developer ID submission. The stapled archive matched the draft and public downloads byte for byte. SHA-256 is recorded in [release.sha256](../apps/macos/release.sha256). The [hosted distribution check](https://github.com/connectwithprakash/diskard/actions/runs/50886336172) verified the public archive and launched Demo on macOS 26 using validation commit 12564d8.
+
+| Measurement | Build 16 | Build 17 |
+| --- | ---: | ---: |
+| Initial scan, baseline first | 119.07 s | 72.92 s |
+| Initial scan, candidate first | 83.57 s | 112.56 s |
+| Refresh, baseline first | 92.13 s | 72.17 s |
+| Refresh, candidate first | 86.94 s | 67.56 s |
+| Peak refresh memory in the two orders | 445 / 448 MiB | 448 / 436 MiB |
+| Synthetic 100k initial median | 389 ms | 475 ms |
+| Synthetic 100k refresh median | 325 ms | 367 ms |
+| Stop median including settling | 76 ms | 72 ms |
+
+[Full-volume tests](https://github.com/connectwithprakash/diskard/actions/runs/50870452356) passed both orders including denied fixtures, skip reporting and pagination. Strong order effects limit initial-scan conclusions. [Interaction checks](https://github.com/connectwithprakash/diskard/actions/runs/50870452188) used four large trials per build. All active scroll checks passed. Track the 42 ms median synthetic refresh increase before RC1. Two full-volume comparisons cannot establish a general speedup.
+
+[CI](https://github.com/connectwithprakash/diskard/actions/runs/50870452153), [grants, Trash and recovery](https://github.com/connectwithprakash/diskard/actions/runs/50870452335) on macOS 15 Intel and 26, and [StoreKit simulation](https://github.com/connectwithprakash/diskard/actions/runs/50870452886) passed. No personal cleanup or payment. Independent usability scores, VoiceOver speech, disconnected operation, genuine cloud placeholders, macOS 14 and production purchases remain unverified for this build.
+
+[Fresh Safari download and Finder launch](https://github.com/connectwithprakash/diskard/actions/runs/50886342622) passed on a separate macOS 26 runner. The welcome window offered Try Demo. The synced review coordinator points to the build 17 ZIP and DS04 through DS06.

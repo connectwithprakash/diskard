@@ -305,3 +305,9 @@ The release script also creates a validation commit. Match the release tag to th
 - Count domain objects at the matching root before pagination. The same two apps can occupy many visible rows. The regression fixture puts 1,000 identical names across ten pages and verifies the first and last pages. Keep duplicate detection global to matching roots.
 - A passing action and keyboard test missed a partially clipped selected file at 760 × 520. Pair a populated tray with an active inspector and a selected descendant. Moving the summary beside filters and shrinking inspected rows restored the whole row. Proposed agent-stack check: inspect the selected row boundary as well as the button bounds, and verify screenshot freshness before comparing runs.
 - Keep index query timings separate from full refresh and UI responsiveness. See [native evidence](beta10-design-review.md).
+
+### Beta 10 release verification, agent-stack proposal
+
+- Inspect job-level runner names, step counts and annotations before diagnosing failures. GitHub marked the volume workflow failed after unassigned arm64 jobs timed out with zero steps. Retry only the unassigned job after the workflow finishes. Preserve logs by job ID before retries, as later attempts can assign new IDs to previously successful jobs.
+- Keep both full-volume orders and the smaller interactive workload. Build 17 refreshed faster in both full-volume trials while its synthetic median rose by 42 ms. Record the workload and the run order next to every claim.
+- Bind a staged notarized archive to the clean source SHA and its digest. Verify the draft, public bytes and hosted launch separately before handing reviewers the download. See [build 17 evidence](beta10-design-review.md).
