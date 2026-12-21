@@ -295,12 +295,16 @@ struct PlanTray: View {
         VStack(alignment: .leading, spacing: 3) {
           Text("\(store.plan.items.count) selected · \(store.plan.estimate)")
             .fontWeight(.semibold)
-          Text("\(hidden) hidden · \(store.plan.invalid.count) unavailable · Review required").font(
+          Text(
+            "\(hidden) outside this view"
+              + (store.plan.invalid.isEmpty ? "" : " · \(store.plan.invalid.count) unavailable")
+              + " · Review required"
+          ).font(
             .caption
           ).foregroundStyle(.secondary)
         }.accessibilityElement(children: .combine)
         Spacer()
-        Button("Clear") { store.plan.clear() }.help("Clear selection").accessibilityLabel(
+        Button("Clear plan") { store.plan.clear() }.help("Clear selection").accessibilityLabel(
           "Clear selection")
         Button("Review") { store.reviewPlan() }.buttonStyle(.borderedProminent).disabled(
           store.worker != nil)
@@ -315,6 +319,9 @@ struct PlanReview: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
       Text("Review cleanup plan").font(.title.bold())
+      Text("\(store.plan.items.count) selected · \(store.plan.estimate)").font(
+        .title3.weight(.medium)
+      ).monospacedDigit()
       Text(
         store.copyForMode(
           "Check the files below. Only these files will move to Trash after confirmation.",
@@ -333,9 +340,11 @@ struct PlanReview: View {
                 Button("Remove from plan") { store.plan.remove(item.id) }.accessibilityLabel(
                   "Remove " + item.row.actionName + " from plan")
               }
-              Text(item.row.path).font(.callout).textSelection(.enabled).fixedSize(
+              Text(item.row.path).font(.body).textSelection(.enabled).fixedSize(
                 horizontal: false, vertical: true)
-              if let keep = item.keep { Text("Keep · " + keep.path).textSelection(.enabled) }
+              if let keep = item.keep {
+                Label("Keep · " + keep.path, systemImage: "lock").textSelection(.enabled)
+              }
               Text(item.risk).foregroundStyle(.secondary)
               if item.cache && store.plan.hidden(item.row) { Text("Hidden from suggestions") }
               if store.plan.invalid.contains(item.id) {
@@ -359,8 +368,6 @@ struct PlanReview: View {
           .green)
       }
       HStack {
-        Text("\(store.plan.items.count) selected · \(store.plan.estimate)").fontWeight(
-          .medium)
         Spacer()
         Button("Cancel") { store.plan.reviewing = false }.keyboardShortcut(.cancelAction).focused(
           $cancel)

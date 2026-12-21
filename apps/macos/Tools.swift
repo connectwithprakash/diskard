@@ -123,7 +123,11 @@ struct Discovery: Identifiable, Sendable {
 
 struct StorageTools: View {
   @ObservedObject var store: Store
-  @State private var tab = 0
+  @State private var tab: Int
+  init(store: Store, initialTab: Int = 0) {
+    self.store = store
+    _tab = State(initialValue: initialTab)
+  }
   @State private var results = [Discovery]()
   @State private var busy = false
   @State private var status = ""

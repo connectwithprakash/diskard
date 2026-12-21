@@ -42,3 +42,16 @@ struct DiskSearch: View {
         ).allowsHitTesting(false))
   }
 }
+
+struct ShareBar: View {
+  let bytes, total: UInt64
+  let tint: Color
+  var body: some View {
+    GeometryReader { geo in
+      Capsule().fill(.quaternary).overlay(alignment: .leading) {
+        Capsule().fill(tint).frame(
+          width: geo.size.width * min(1, CGFloat(bytes) / CGFloat(max(total, 1))))
+      }
+    }.frame(height: 4).accessibilityHidden(true)
+  }
+}

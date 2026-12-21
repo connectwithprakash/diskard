@@ -299,3 +299,9 @@ The release script also creates a validation commit. Match the release tag to th
 
 - Use the same data, filters and selection across simultaneous studies. Preserve independent scroll positions when row heights differ. Inspect narrow and enlarged views separately.
 - A simulation can teach the wrong storage model even when the receipt copy is correct. Reconcile Overview after moving and restoring, with Trash included in used space. Keep this invariant in browser regression coverage.
+
+### Beta 10 native explorer, DS04 to DS06
+
+- Count domain objects at the matching root before pagination. The same two apps can occupy many visible rows. The regression fixture puts 1,000 identical names across ten pages and verifies the first and last pages. Keep duplicate detection global to matching roots.
+- A passing action and keyboard test missed a partially clipped selected file at 760 × 520. Pair a populated tray with an active inspector and a selected descendant. Moving the summary beside filters and shrinking inspected rows restored the whole row. Proposed agent-stack check: inspect the selected row boundary as well as the button bounds, and verify screenshot freshness before comparing runs.
+- Keep index query timings separate from full refresh and UI responsiveness. See [native evidence](beta10-design-review.md).

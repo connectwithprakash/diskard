@@ -73,6 +73,11 @@ private struct ScanCounter: View {
 }
 
 struct Content: View {
+  @State private var tool = 0
+  private func openTool(_ index: Int) {
+    tool = index
+    store.toolsOpen = true
+  }
   @ObservedObject var store: Store
   var body: some View {
     Group {
@@ -127,19 +132,24 @@ struct Content: View {
                 }
               }
               Spacer()
-              if store.selected == nil && store.canPlan {
-                Button("Explore…") { store.toolsOpen = true }.help(
-                  "Storage map, large files and duplicates")
-              }
               if !store.cleanup.records.isEmpty {
                 Button("Receipt") { store.cleanup.showing = true }
               }
               if store.worker != nil {
                 Button("Stop scan") { store.stop() }.keyboardShortcut(.cancelAction)
               } else {
-                Button(store.snapshot == nil ? "Start scan" : "Rescan") { store.scan() }
-                  .buttonStyle(.bordered).keyboardShortcut("r").disabled(
-                    store.locations.isEmpty)
+                Button {
+                  store.scan()
+                } label: {
+                  if store.snapshot == nil {
+                    Text("Start scan")
+                  } else {
+                    Label("Rescan", systemImage: "arrow.clockwise").labelStyle(.iconOnly).help(
+                      "Rescan (⌘R)")
+                  }
+                }
+                .buttonStyle(.bordered).keyboardShortcut("r").disabled(
+                  store.locations.isEmpty)
               }
             }
             if !store.expired.isEmpty {
@@ -219,6 +229,13 @@ struct Content: View {
                       }
                       Divider()
                       if let snap = store.snapshot {
+                        if store.canPlan {
+                          HStack(spacing: DiskStyle.gap) {
+                            Button("Storage map", systemImage: "square.grid.2x2") { openTool(0) }
+                            Button("Large files", systemImage: "doc") { openTool(1) }
+                            Button("Duplicates", systemImage: "doc.on.doc") { openTool(2) }
+                          }
+                        }
                         Overview(
                           snap: snap, refreshing: store.worker != nil, stale: store.stale,
                           restored: store.restored,
@@ -270,7 +287,7 @@ struct Content: View {
           }.padding(DiskStyle.page).frame(
             maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading
           )
-          .sheet(isPresented: $store.toolsOpen) { StorageTools(store: store) }
+          .sheet(isPresented: $store.toolsOpen) { StorageTools(store: store, initialTab: tool) }
           .sheet(
             isPresented: Binding(
               get: { store.cleanup.showing || store.plan.reviewing },
@@ -385,6 +402,7 @@ struct Overview: View {
             Image(systemName: s.symbol).foregroundStyle(s.color).frame(width: 20)
             Text(s.id)
             Spacer()
+            ShareBar(bytes: s.group.bytes, total: r.bytes, tint: s.color).frame(maxWidth: 86)
             Text("\(fileCount(s.group.files))").foregroundStyle(.secondary)
             Text(size(s.group.bytes)).monospacedDigit().frame(
               minWidth: DiskStyle.sizeColumn, alignment: .trailing)

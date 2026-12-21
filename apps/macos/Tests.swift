@@ -634,6 +634,34 @@ import SwiftUI
         print("Window matrix", sizeName, bounds)
         precondition(bounds == NSSize(width: width, height: height))
         try snap("Window" + sizeName)
+        if !downloads {
+          store.selected = "Applications"
+          try await settle()
+          let apps = store.session(for: "Applications").result
+          precondition(apps?.bundles == 2 && apps?.bytes == 10_000_000_000)
+          try snap("Apps" + sizeName)
+          if sizeName == "CompactDark" {
+            let session = store.session(for: "Applications")
+            session.query.toggle(apps!.rows[0])
+            session.load(store.index!)
+            try await settle()
+            precondition(session.result?.bundles == 2 && session.result!.rows.count > 2)
+            try snap("AppsExpandedDark")
+            session.query.search = "nothing-matches"
+            session.load(store.index!)
+            try await settle()
+            precondition(session.result?.bundles == 0 && session.result?.rows.isEmpty == true)
+            try snap("AppsEmptyDark")
+            session.query.resetFilters()
+            session.query.expanded.removeAll()
+            session.query.ascending = true
+            session.load(store.index!)
+            try await settle()
+            precondition(
+              session.result?.rows.first?.name == "Sketchbook.app" && store.plan.items.count == 2)
+            print("DS04 app expansion, empty query, clear and ascending size passed")
+          }
+        }
         store.selected = "Documents"
         try await settle()
         precondition(model.inspected?.path == guide.path)

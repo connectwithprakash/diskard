@@ -326,6 +326,8 @@ impl Tree {
         };
         let mut totals = vec![Total::default(); self.dirs.len()];
         let mut matched = Total::default();
+        let mut app_names = HashMap::new();
+        let mut bundles = (q.category == "Applications").then_some(0usize);
         let mut parents = vec![false; self.dirs.len()];
         for (i, d) in self.dirs.iter().enumerate().rev() {
             parents[i] =
@@ -345,6 +347,15 @@ impl Tree {
             if let Some(p) = d.parent {
                 totals[p].add(t)
             } else {
+                if t.files > 0 {
+                    bundles = bundles.and_then(|count| {
+                        *app_names.entry(d.path.file_name()).or_insert(0usize) += 1;
+                        d.path
+                            .extension()
+                            .is_some_and(|ext| ext == "app")
+                            .then_some(count + 1)
+                    });
+                }
                 matched.add(t)
             }
         }
@@ -483,16 +494,84 @@ impl Tree {
                 Entry::Folder(i)=>(open(i),None),
                 Entry::Leaf(_,f)=>(false,p.to_str().and_then(|_|f.modified.map(|s| format!("{}:{}:{}:{}:{}",f.device,f.inode,f.bytes,s,f.nanos)))),
             };
-            json!({"path":p.to_string_lossy(),"depth":depth,"folder":matches!(e,Entry::Folder(_)),"expanded":is_open,
+            json!({"namesake":depth == 0 && app_names.get(&p.file_name()).is_some_and(|n| *n > 1),"path":p.to_string_lossy(),"depth":depth,"folder":matches!(e,Entry::Folder(_)),"expanded":is_open,
                 "bytes":t.bytes,"files":t.files,"modified":t.modified,"identity":identity})
         }).collect();
-        json!({"files":matched.files,"bytes":matched.bytes,"total":count,"page":page,"focus":focus.as_ref().map(|p|p.to_string_lossy()),"rows":rows})
+        json!({"bundles":bundles,"files":matched.files,"bytes":matched.bytes,"total":count,"page":page,"focus":focus.as_ref().map(|p|p.to_string_lossy()),"rows":rows})
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bundle_pages_preserve_global_totals_and_namesakes() {
+        let mut index = Index::default();
+        let root = Path::new("/fixture");
+        for app in 0..1000 {
+            let path = root.join(format!("{app}/Editor.app/Contents"));
+            for child in 0..100 {
+                index.sample(
+                    "Applications",
+                    root,
+                    &path.join(child.to_string()),
+                    1,
+                    1,
+                    app * 100 + child,
+                );
+            }
+        }
+        index.finish();
+        for page in [0, 9] {
+            let start = std::time::Instant::now();
+            let result = index
+                .query(Query {
+                    category: "Applications".into(),
+                    page,
+                    ..Query::default()
+                })
+                .unwrap();
+            eprintln!(
+                "100k indexed leaves, app page {page} in {:?}",
+                start.elapsed()
+            );
+            assert_eq!(result["bundles"], 1000);
+            assert_eq!(result["files"], 100_000);
+            assert_eq!(result["page"], page);
+            assert_eq!(result["rows"][99]["namesake"], true);
+        }
+    }
+
+    #[test]
+    fn bundle_counts_follow_matching_roots() {
+        let mut index = Index::default();
+        let root = Path::new("/root");
+        let meta = std::fs::metadata("Cargo.toml").unwrap();
+        for relative in ["A.app/a", "A.app/Helper.app/b", "other/A.app/c"] {
+            index.record("Applications", root, &root.join(relative), &meta);
+        }
+        index.finish();
+        for (search, count, files) in [
+            ("", 2, 3),
+            ("a.app", 2, 3),
+            ("helper", 1, 1),
+            ("missing", 0, 0),
+        ] {
+            let result = index
+                .query(Query {
+                    category: "Applications".into(),
+                    search: search.into(),
+                    ..Query::default()
+                })
+                .unwrap();
+            assert_eq!(result["bundles"], count);
+            if search.is_empty() {
+                assert_eq!(result["rows"][0]["namesake"], true);
+            }
+            assert_eq!(result["files"], files);
+        }
+    }
 
     #[test]
     fn inventory_resumes_inside_a_large_directory() {

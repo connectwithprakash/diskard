@@ -227,3 +227,9 @@ While a refresh runs, publish 1,000 progress changes. The counter must receive a
 - DS01. Compare three visual treatments with identical item identities, units and view state. Switch appearance and enlarge a direction without losing work. At narrow widths retain usable controls.
 - DS02. In Applications distinguish bundles from files. Sort, search, filter and expand a bundle. Show only attributed contents. Offer no bundle deletion. Recover from no matches and return with state intact.
 - DS03. Explore Documents and Duplicates, preserve one original, select individual files, review full paths including hidden items, cancel and return, simulate moving and restore. No storage access.
+
+### Beta 10 native adoption
+
+- DS04. As a Mac owner I can compare apps by name, latest matching modification and measured size. Count matching outer bundles across pages and expansions, distinguish namesakes by location, and retain file counts for mixed roots. Show no extension filter here. Search, clear, filter and change sort direction without losing the plan.
+- DS05. As a reviewer I can open map, large files and duplicates directly from Overview, inspect proportional sizes with exact values, and distinguish estimates, kept copies and actual outcomes. No new cleanup eligibility.
+- DS06. With two items selected I can inspect Applications and Documents at 760 × 520, 850 × 572 and 940 × 640 in both appearances, retain keyboard access and recover from an empty search.

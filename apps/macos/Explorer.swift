@@ -39,6 +39,11 @@ struct ItemQuery: Encodable, Equatable, Sendable {
 
 struct ItemPage: Decodable, Sendable {
   let page, total: Int
+  let bundles: Int?
+  var summary: String {
+    let count = bundles.map { "\($0) " + ($0 == 1 ? "app" : "apps") } ?? fileCount(files)
+    return count + " · " + size(bytes)
+  }
   let offset: Int?
   let files, bytes: UInt64
   let focus: String?
@@ -47,6 +52,7 @@ struct ItemPage: Decodable, Sendable {
 
 struct ItemRow: Codable, Identifiable, Sendable {
   let path: String
+  var namesake: Bool? = nil
   let depth: Int
   let folder, expanded: Bool
   let files, bytes: UInt64
@@ -285,35 +291,42 @@ struct ExplorerView: View {
         update(true)
       })
   }
-  var sortMenu: some View {
-    Menu("Sort by " + model.query.sort, systemImage: model.query.sortSymbol) {
-      ForEach(["Size", "Name", "Modified"], id: \.self) { key in
-        Button(key) {
-          model.query.sort = key
-          model.query.focus = model.focused
-          model.load(index)
-        }
-      }
-      Divider()
-      Button(model.query.ascending ? "Sort descending" : "Sort ascending") {
-        model.query.ascending.toggle()
-        model.query.focus = model.focused
-        model.load(index)
-      }
-    }
-    .fixedSize()
+  private var applications: Bool { model.query.category == "Applications" }
+  private func column(_ key: String) -> some View {
+    let active = model.query.sort == key
+    return Button {
+      model.query.ascending = active ? !model.query.ascending : key == "Name"
+      model.query.sort = key
+      model.query.focus = model.focused
+      model.load(index)
+    } label: {
+      HStack(spacing: 4) {
+        Text(key)
+        if active { Image(systemName: model.query.sortSymbol).accessibilityHidden(true) }
+      }.frame(minHeight: 24).contentShape(Rectangle())
+    }.buttonStyle(.plain).foregroundStyle(active ? Color.primary : Color.secondary)
+      .accessibilityLabel("Sort by " + key)
+      .accessibilityValue(
+        active ? (model.query.ascending ? "Ascending" : "Descending") : "Unsorted"
+      )
+      .help(
+        key == "Modified"
+          ? "Sort by latest matching file modification" : "Sort by " + key.lowercased())
   }
   @ViewBuilder var filters: some View {
     HStack(spacing: DiskStyle.gap) {
       DiskSearch(text: field(\.search), focus: $focus)
-      TextField("Extension", text: field(\.extension)).focused($focus, equals: "extension").frame(
-        width: DiskStyle.extensionWidth
-      ).textFieldStyle(
-        .roundedBorder
-      ).accessibilityLabel("File extension")
+      if !applications {
+        TextField("Extension", text: field(\.extension)).focused($focus, equals: "extension")
+          .frame(width: DiskStyle.extensionWidth).textFieldStyle(.roundedBorder).accessibilityLabel(
+            "File extension")
+      }
     }
     HStack(spacing: DiskStyle.gap) {
-      Menu(model.query.minimum == 0 ? "Any size" : "≥ " + size(model.query.minimum)) {
+      Menu(
+        model.query.minimum == 0
+          ? (applications ? "File size" : "Any size") : "≥ " + size(model.query.minimum)
+      ) {
         ForEach([UInt64(0), 1000, 1_000_000, 100_000_000, 1_000_000_000], id: \.self) { n in
           Button(n == 0 ? "Any size" : size(n) + " or larger") {
             model.query.minimum = n
@@ -321,7 +334,7 @@ struct ExplorerView: View {
           }
         }
       }.fixedSize()
-      Menu(model.days == 0 ? "Any age" : "> \(model.days)d") {
+      Menu(model.days == 0 ? (applications ? "File age" : "Any age") : "> \(model.days)d") {
         ForEach([0, 7, 30, 90, 365], id: \.self) { d in
           Button(d == 0 ? "Any age" : "Older than \(d) days") {
             model.days = d
@@ -331,13 +344,19 @@ struct ExplorerView: View {
           }
         }
       }.fixedSize()
-      Button("Reset") {
-        model.days = 0
-        model.query.resetFilters()
-        update()
-      }.disabled(!model.query.filtering).accessibilityLabel("Reset search and filters")
-      Spacer(minLength: 0)
-      sortMenu.accessibilityValue(model.query.ascending ? "Ascending" : "Descending")
+      if model.query.filtering {
+        Button("Clear filters") {
+          model.days = 0
+          model.query.resetFilters()
+          update()
+          focus = "search"
+        }.accessibilityLabel("Reset search and filters")
+      }
+      if let page = model.result, page.total <= 100 {
+        Spacer(minLength: 0)
+        Text(page.summary).fontWeight(.medium)
+          .monospacedDigit().multilineTextAlignment(.trailing)
+      }
     }
   }
   func line(_ row: ItemRow) -> some View {
@@ -359,22 +378,43 @@ struct ExplorerView: View {
           )
           .foregroundStyle(Color.accentColor).accessibilityLabel("In cleanup plan")
         }
-        Image(systemName: row.folder ? (row.expanded ? "chevron.down" : "chevron.right") : "doc")
-          .frame(width: 16)
-        VStack(alignment: .leading) {
-          Text(row.name).lineLimit(1).truncationMode(.middle)
-          Text(row.path).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(
-            .middle)
+        let app = applications && row.folder && row.depth == 0 && row.url.pathExtension == "app"
+        if row.folder {
+          Image(systemName: row.expanded ? "chevron.down" : "chevron.right").font(.caption).frame(
+            width: 12)
         }
-        Spacer()
-        Text(row.folder ? fileCount(row.files) : row.kind).lineLimit(1).foregroundStyle(.secondary)
-        Text(row.date).font(.caption).foregroundStyle(.secondary)
-        Text(size(row.bytes)).monospacedDigit().frame(width: 86, alignment: .trailing)
-      }.padding(.leading, CGFloat(min(row.depth, 8)) * 14).padding(7)
-        .background(
-          model.focused == row.path ? Color.accentColor.opacity(0.13) : .clear,
-          in: RoundedRectangle(cornerRadius: 7)
-        ).contentShape(Rectangle())
+        Image(systemName: app ? "macwindow" : (row.folder ? "folder.fill" : "doc.text"))
+          .font(.title2).foregroundStyle(Color.accentColor).accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 3) {
+          Text(app ? row.url.deletingPathExtension().lastPathComponent : row.name)
+            .fontWeight(.medium).lineLimit(2).truncationMode(.middle)
+          if !app || row.expanded || row.namesake == true {
+            Text(row.path)
+              .font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+          }
+        }
+        Spacer(minLength: 0)
+        Text(
+          row.modified.map {
+            Date(timeIntervalSince1970: Double($0)).formatted(date: .abbreviated, time: .omitted)
+          } ?? "Unknown"
+        )
+        .font(.callout).foregroundStyle(.secondary).lineLimit(1).frame(
+          width: 108, alignment: .trailing
+        ).help(row.date)
+        VStack(alignment: .trailing, spacing: 4) {
+          Text(size(row.bytes)).monospacedDigit()
+          if app, let total = model.result?.bytes {
+            ShareBar(bytes: row.bytes, total: total, tint: .accentColor)
+          }
+        }.frame(width: DiskStyle.sizeColumn, alignment: .trailing)
+      }.padding(.leading, CGFloat(min(row.depth, 5)) * 10).padding(.horizontal, 8).frame(
+        minHeight: model.inspected == nil ? 52 : 44
+      )
+      .background(
+        model.focused == row.path ? Color.accentColor.opacity(0.13) : .clear,
+        in: RoundedRectangle(cornerRadius: 7)
+      ).contentShape(Rectangle())
     }.buttonStyle(.plain).focused($focus, equals: row.path).accessibilityHint(row.path).help(
       row.path)
   }
@@ -394,7 +434,7 @@ struct ExplorerView: View {
             ).font(.caption)
           }
         }.frame(maxWidth: .infinity, alignment: .leading)
-      }.frame(maxHeight: 68)
+      }.frame(maxHeight: 54)
       HStack {
         if store.plan.invalid.contains(row.key) {
           Button("Remove stale item") { store.plan.remove(row.key) }.accessibilityLabel(
@@ -423,18 +463,26 @@ struct ExplorerView: View {
       filters
       if !model.notice.isEmpty { Text(model.notice) }
       if let page = model.result {
-        HStack {
-          Text(fileCount(page.files) + " · " + size(page.bytes)).fontWeight(.medium)
-          Spacer()
-          if page.total > 100 {
+        if page.total > 100 {
+          HStack {
+            Text(page.summary).fontWeight(.medium)
+            Spacer()
+
             Button("Previous") { move(-1) }.disabled(page.page == 0)
             Text("\(page.page+1) of \((page.total+99)/100)")
             Button("Next") { move(1) }.disabled((page.page + 1) * 100 >= page.total)
           }
         }
+        HStack {
+          column("Name")
+          Spacer()
+          column("Modified").frame(width: 108, alignment: .trailing)
+          column("Size").frame(width: DiskStyle.sizeColumn, alignment: .trailing)
+        }.font(.callout.weight(.medium)).padding(.horizontal, 8)
         Divider()
         if page.rows.isEmpty {
-          Label("No matching files", systemImage: "magnifyingglass")
+          Label(
+            applications ? "No matching apps" : "No matching files", systemImage: "magnifyingglass")
         }
         ScrollView {
           LazyVStack(spacing: 2) { ForEach(page.rows) { row in line(row) } }

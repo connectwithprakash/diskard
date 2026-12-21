@@ -204,7 +204,7 @@ struct Receipt: View {
       ).font(.title.bold())
       Text(
         "\(run.moved.count) of \(run.records.count) moved to \(store.copyForMode("Trash","Demo Trash")) · \(size(run.bytes))"
-      ).bold()
+      ).font(.title3.weight(.medium)).monospacedDigit()
       if let time = run.measured {
         Text(
           (run.available.map { size($0) + " available" } ?? "Available space unknown") + " · "

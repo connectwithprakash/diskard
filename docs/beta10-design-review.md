@@ -2,9 +2,9 @@
 
 [Compare the three directions](../prototype/beta10.html) · [Design rules](design.md) · [Interaction conventions](interactions.md) · [DS01 to DS03](backlog.md)
 
-## Decision to test
+## Native decision
 
-Start with A for Applications and Documents, B for reading a plan or receipt, and C for understanding proportions in Overview. Keep one native accent and one navigation model in production. The comparison intentionally varies accent and visual density. No direction has been approved for native adoption.
+Start with A for Applications and Documents, B for reading a plan or receipt, and C for understanding proportions in Overview. Keep one native accent and one navigation model in production. The comparison intentionally varies accent and visual density. The owner selected this combination for Beta 10.
 
 | Task | A · Native | B · Minimal | C · Visual |
 | --- | --- | --- | --- |
@@ -17,7 +17,7 @@ Start with A for Applications and Documents, B for reading a plan or receipt, an
 
 The owner's Beta 9 Applications capture shows a primary Rescan, a full-width search, an extension field, separate menus, disabled Reset and two app bundles labeled as files. Both paths repeat the same root. There is no column heading to identify the date. The [native explorer](../apps/macos/Explorer.swift) and [storage tools](../apps/macos/Tools.swift) serve different tasks with different selection layouts. The [Beta 9 evidence](beta9-verification.md) keeps keyboard, performance and spoken verification separate.
 
-These are proposals for the next SwiftUI pass. The older web scenarios and shipped app remain unchanged. The comparison uses invented app icons and a six-bundle fixture totaling 14 GB, including Studio and Sketchbook. It gives more rows to judge than the original two-app screenshot. Data is synthetic throughout. Only Applications and Documents have category destinations. Other Overview categories provide scale. The page-level tabs, letter markers, simulated traffic lights and enlargement controls are for comparing designs.
+The contracts below describe the studies. See the native exceptions below. The older web scenarios and shipped app remain unchanged. The comparison uses invented app icons and a six-bundle fixture totaling 14 GB, including Studio and Sketchbook. It gives more rows to judge than the original two-app screenshot. Data is synthetic throughout. Only Applications and Documents have category destinations. Other Overview categories provide scale. The page-level tabs, letter markers, simulated traffic lights and enlargement controls are for comparing designs.
 
 ## Surface and control contracts
 
@@ -48,3 +48,17 @@ These are proposals for the next SwiftUI pass. The older web scenarios and shipp
 4. Record which direction best supports locating, comparing and reviewing. Report the first wrong click or ambiguous label, actual dimensions and appearance. Reserve preference votes until after the tasks.
 
 Run npm test from prototype. Eleven Chromium tests passed including DS01 to DS03 and the Demo Trash accounting regression. Automated overflow checks covered 390, 760, 850, 940, 1101, 1280 and 1440 browser widths. Local captures in target/beta10 cover five screens and expanded Applications in both appearances. These checks do not verify native hit targets, full keyboard traversal, spoken feedback, real file access, performance, increased contrast or macOS materials. Beta 10 native implementation and independent reviewers own those checks.
+
+## Build 17 local verification
+
+| Story | Evidence | Limits |
+| --- | --- | --- |
+| DS04 | Demo shows 2 apps totaling 10 GB. Studio expands to Contents. Empty search and ascending size after clearing preserve two selections. Rust covers nested helpers, namesakes, search and pagination. | Counts refer to outer .app roots with matching leaves. File size and age apply to individual contents. Mixed roots fall back to file counts. Overview counts remain scanned files. |
+| DS05 | Overview has three direct destinations and bars alongside the ring. Comparison, keeper, scheduling and map checks passed. Mixed receipt rendered separate success and failure rows. Arrow selection passed with 2, 2 and 1 outcomes. | Native inspection remains the selection point. No new move controls. Recheck all three sheet entry buttons and retained paths with VoiceOver. |
+| DS06 | Native window suite passed at 760 × 520, 850 × 572 and 940 × 640 in both appearances. Inspected compact Documents after correcting clipped selection, expanded and empty Applications, medium Overview, standard Applications, separate sidebar and mixed receipt. | Offscreen window snapshots omit sidebar material. Inspect live contrast, keyboard entry and spoken output independently. |
+
+The native app uses a system window symbol so browsing results never requires opening bundles for icons. Overview keeps the ring and opens the treemap on demand. The inspector retains selection, preview and reveal to avoid additional row controls. Sort headers toggle on repeat. Search clearing and plan clearing are independent.
+
+Run the native matrix in [design](design.md). Local artifacts under target/mac include AppsCompactDark, AppsExpandedDark, AppsEmptyDark, InspectorCompactLight and WindowMediumDark PNGs. Workspace tests passed (58), browser scenarios passed (11), formatting and strict Rust lint passed. In one debug run over 100,000 synthetic indexed leaves, pages 0 and 9 took 5.19 and 4.97 ms. This excludes scanning and rendering.
+
+Before distribution, compare build 16 and 17 on disposable hosted Macs for startup, refresh, active scrolling, cancellation and memory. Repeat live permission, recovery and offline checks on disposable fixtures. Check onboarding and accessibility on the signed artifact and retain the [existing verification gaps](beta9-verification.md) until fresh evidence is available. This local build has no distribution signature or notarization.
