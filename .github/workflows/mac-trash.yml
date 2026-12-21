@@ -28,7 +28,7 @@ jobs:
           bash apps/macos/build.sh --sandbox-test
           bash apps/macos/build.sh --test
   simulated-tip:
-    runs-on: macos-15-intel
+    runs-on: macos-26
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
