@@ -40,14 +40,20 @@ These numbers sequence product milestones. They do not retag the [Rust release](
 3. Treat unintended mutation, misleading success, privacy leaks, inaccessible essential actions and failure to recover a supported test item as blockers. Disable the affected action until the gate passes. Keep the last verified build available for testing.
 4. New requests default to the later list. To change the baseline, record the user problem, evidence, affected story IDs, displaced work and revised exit test. Get product agreement on a changed release promise. Safety corrections can interrupt any milestone.
 
+## Expanded release gates
+
+Beta 9 (build 16) completes UC01-04, EX01-05 and H07. Explicit content comparison adds I/O, so require opt-in and cancellation. Schedules operate while open to avoid a privileged helper. Store availability never gates cleanup.
+
+Beta 10 freezes features and closes review, accessibility, onboarding, performance and consistency gaps. RC1 repeats all gates on the signed candidate before free v1.0 distribution.
+
 ## Explicitly deferred
 
 | Candidate | Revisit when |
 | --- | --- |
-| Menu bar monitoring, scheduled scans and growth alerts | Users return for history and background costs are measured. |
+| Login helper and unattended scans after quit | Users return for history and background costs are measured. |
 | Target-space plans, bulk selection and custom cleanup rules | People can reliably predict what an individual plan will change. |
-| Duplicate detection, application removal and direct Docker or model management | Each has an independently verified ownership and recovery model. |
+| Application removal and direct Docker or model management | Each has an independently verified ownership and recovery model. |
 | External volumes, cloud eviction and alternate distribution | Access, synchronization and recovery are tested separately. |
-| Dedicated AI model browser, treemap and extra ecosystem recognizers | Usability evidence identifies a gap in the list and existing categories. |
+| Dedicated AI model browser and extra ecosystem recognizers | Usability evidence identifies a gap in the list and existing categories. |
 
 The only optional release item is H07. If purchase handling is unresolved, omit the tip control and record the deferral. The free product remains complete.

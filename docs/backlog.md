@@ -213,3 +213,11 @@ While a refresh runs, publish 1,000 progress changes. The counter must receive a
 - UC02. Distinguish equal names by full location, preserve selection through filtering, review exact paths, cancel without moving anything and request only the relevant write access after read-only restoration.
 - UC03. Recheck identity, owner, link count, residency and protected ancestors at confirmation and execution. Protect libraries, packages, cloud placeholders and system content. Restore only disposable items on isolated hosts and preserve collisions.
 - UC04 (A01/D01). Tab to Cleanup outcomes and use Down, Down, Up. Show one current row and preserve its independent status, size and path. Selection must never trigger recovery or modify retry.
+
+### Beta 9 expansion · feature freeze before Beta 10
+
+- EX01. Start and cancel local duplicate comparison explicitly. Restrict reads to eligible files from the current scan. Compare bytes, distinguish paths, preserve a verified original through review and execution. Never count shared space as guaranteed savings.
+- EX02. Find large personal files and old installers with a reason, inspect each, hide unwanted candidates and select individually. Preserve existing review and cancellation.
+- EX03. Opt into daily or weekly refresh while open, see the next due time and low space state, disable it and restart. Skip busy or reviewing sessions and never move anything automatically. Keep Demo isolated.
+- EX04. Explore a proportional storage map. Open each category using keyboard or pointer. Keep tiny categories accessible via the list and handle empty totals.
+- EX05 / H07. Offer a voluntary consumable tip in Settings. Show the store price, handle cancellation, pending, unavailable and verified results. No purchases in Demo. All core functionality stays free offline.
