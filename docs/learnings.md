@@ -288,3 +288,9 @@ The release script also creates a validation commit. Match the release tag to th
 - Running native builds alongside Rust documentation tests sharing the same output directory produced E0460. Sequential verification passed. Check both exit codes and final scenario markers.
 - Give independent experiments their own named workflow and validation branch. Bundling an unrelated failing StoreKit job with recovery generated misleading Trash failure alerts. Keep failure reporting enabled. Confirm the final run of each workflow on the same revision, including executed test counts.
 - For StoreKit use an app-hosted XCTest and match the framework architecture. The package-only transaction returned notEntitled, and Intel Xcode 16.4 reported an arm64e-only StoreKitTest framework. The Apple Silicon hosted test passed. A test host does not verify purchase UI or live configuration.
+
+### Beta 9 release verification
+
+- Distinguish failed assertions from an unassigned hosted runner. Inspect job steps and annotations. Retry only the unexecuted job and check the final attempt for test output. Local actionlint cannot detect forced action runtime migrations. Read the CI annotations too.
+- Pair benchmarks in both orders, label by role and record actual commit IDs. The inherited comparison script printed stale version labels. Check argument order before publishing numbers. A faster warm run alone would have hidden a slower average refresh.
+- Check archive identity at the draft and public URLs. Validate Safari quarantine and Finder first open separately from launching with a Demo argument. Pin the hash only after comparing the public bytes.

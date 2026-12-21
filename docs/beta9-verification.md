@@ -51,3 +51,24 @@ The earlier UC run predates EX01-05. Use the later commit and logs for these sto
 - Local evidence includes all 56 Rust tests and the native suite through B04/B07. The new cases cover stale keeper rejection, same-size different content, protected keeper selection, scheduled scan deferral, old installers, map area and the demo duplicate count.
 
 At c8a5e5e the [dedicated recovery workflow](https://github.com/connectwithprakash/diskard/actions/runs/50800815750) passed both architectures including EX01 restored bytes and retained copy, EX01-04 and final B04/B07. [Mac StoreKit tip simulation](https://github.com/connectwithprakash/diskard/actions/runs/50799723640) executed one app-hosted XCTest on Apple Silicon with zero failures. This proves a simulated consumable transaction in a dedicated host, not the Diskard purchase UI or App Store configuration. Earlier combined runs include failed payment experiments. No release workflow was triggered. Formatting and strict workspace Clippy passed locally.
+
+## Published Beta 9 · build 16
+
+[GitHub prerelease](https://github.com/connectwithprakash/diskard/releases/tag/mac-v0.9.0-beta.9) at 3c0a6bb. Developer ID, hardened runtime, expected entitlements, Apple notarization, ticket stapling and local Gatekeeper checks passed. Draft and public downloads matched the original archive and checksum byte for byte. SHA-256 is 74c840020837dce4992dc6101a14f88fa43ff62a14d5b3482866e106688bef9c.
+
+[Full CI](https://github.com/connectwithprakash/diskard/actions/runs/50804767257) and the [Node 24 action migration](https://github.com/connectwithprakash/diskard/actions/runs/50805860557) passed. The two hosted [volume comparisons](https://github.com/connectwithprakash/diskard/actions/runs/50804767471) used Beta 8 at 1a47197 and candidate 834ad34. Only CI and benchmark logging changed after those runs. Measurements are from instrumented source builds, separate from the public ZIP.
+
+| Execution order | Build | Initial seconds | Refresh seconds | Peak refresh MiB |
+| --- | --- | ---: | ---: | ---: |
+| Baseline first | 15 | 112.19 | 89.77 | 437 |
+| Baseline first | 16 | 89.56 | 87.75 | 447 |
+| Candidate first | 16 | 118.26 | 103.89 | 450 |
+| Candidate first | 15 | 98.70 | 90.84 | 435 |
+
+Both candidate refreshes covered about 1.08 million files and reported 91 skipped locations. Each first initial scan was slower. Refresh averaged 95.82 vs 90.30 seconds, approximately 6.1% slower with two observations. Repeat matched trials before stable release. Keep peak memory and skipped locations visible.
+
+[Interaction checks](https://github.com/connectwithprakash/diskard/actions/runs/50804767263) passed with alternating order. The original script printed B14 for the baseline (actually build 15) and B15 for the candidate (actually 16). Confirm the checkout and argument order. Four 100,000-file trials per build gave initial medians of 706 vs 695 ms and refresh medians of 426 vs 473 ms. Worst refresh was 686 vs 645 ms. All eight active scroll checks passed. Candidate Stop median was 96 ms and worst 127 ms including settling. Test entry point launch medians were 560 vs 519 ms.
+
+[Fresh Safari and Finder verification](https://github.com/connectwithprakash/diskard/actions/runs/50814865974) matched the quarantined ZIP and observed the welcome window on a hosted Mac. This does not establish spoken accessibility, actual StoreKit purchase handling, real-world cloud behavior or independent reviewer scores. The build 16 queue is separate from build 15 history.
+
+[Hosted distribution check](https://github.com/connectwithprakash/diskard/actions/runs/50814854930) verified the public archive against the pinned digest and confirmed the launched process matched the extracted executable with the Demo argument. GitHub runner allocation failures required retries. The final attempts passed.
