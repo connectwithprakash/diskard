@@ -294,3 +294,8 @@ The release script also creates a validation commit. Match the release tag to th
 - Distinguish failed assertions from an unassigned hosted runner. Inspect job steps and annotations. Retry only the unexecuted job and check the final attempt for test output. Local actionlint cannot detect forced action runtime migrations. Read the CI annotations too.
 - Pair benchmarks in both orders, label by role and record actual commit IDs. The inherited comparison script printed stale version labels. Check argument order before publishing numbers. A faster warm run alone would have hidden a slower average refresh.
 - Check archive identity at the draft and public URLs. Validate Safari quarantine and Finder first open separately from launching with a Demo argument. Pin the hash only after comparing the public bytes.
+
+### Beta 10 · comparing interface directions
+
+- Use the same data, filters and selection across simultaneous studies. Preserve independent scroll positions when row heights differ. Inspect narrow and enlarged views separately.
+- A simulation can teach the wrong storage model even when the receipt copy is correct. Reconcile Overview after moving and restoring, with Trash included in used space. Keep this invariant in browser regression coverage.

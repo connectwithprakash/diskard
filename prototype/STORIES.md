@@ -32,3 +32,7 @@ The demo uses invented data and simulated Trash. Before connecting real cleanup,
 ## First scan prototype
 
 B01 to B07 use simulated permissions and file metadata. Start without grants, cancel the chooser, then allow two locations. Remove one and check that only the remaining location contributes bytes. Stop before completion and retry. Deny one requested location and verify unknown size, partial scope and a recovery route. Compare the ring and list. Fail a refresh and retain the last completed timestamp. Returning to the sample cleanup demo starts a separate session.
+
+## Beta 10 comparison
+
+Open [the comparison](beta10.html) locally. DS01 to DS03 use one shared fictional session. Compare each screen, resize a pane, toggle appearance and try the same path in each direction. Applications are inspection only. No account, folder access or live deletion.

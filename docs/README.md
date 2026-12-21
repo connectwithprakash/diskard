@@ -4,6 +4,7 @@
 
 | Decision | Where to look |
 | --- | --- |
+| Which Beta 10 direction should we adopt? | [Design review](beta10-design-review.md) and [interactive comparison](../prototype/beta10.html) |
 | Does this belong in the product? | Vision and boundaries below |
 | Which release owns it? | [Roadmap through v1.0](roadmap.md) |
 | What can the user do, including when it fails? | [Story backlog](backlog.md) |

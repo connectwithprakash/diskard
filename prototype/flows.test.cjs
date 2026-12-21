@@ -161,3 +161,99 @@ scenario(
     assert.equal(await p.locator("time").innerText(), stamp);
   },
 );
+
+const compare = (p) => p.goto(pathToFileURL(__dirname + "/beta10.html").href);
+scenario("DS01 linked views and responsive layouts", async ({ p, click }) => {
+  await compare(p);
+  for (const width of [1440, 1280, 1101, 940, 850, 760, 390]) {
+    await p.setViewportSize({
+      width,
+      height: width === 760 ? 520 : width === 940 ? 640 : 850,
+    });
+    for (let i = 0; i < 5; i++) {
+      await click("nav [data-do=screen" + i + "]");
+      const clipped = await p
+        .locator(".body,.row,.foot,.window")
+        .evaluateAll((nodes) =>
+          nodes
+            .filter((n) => n.scrollWidth > n.clientWidth + 2)
+            .map((n) => n.className),
+        );
+      assert.deepEqual(clipped, [], width + " screen " + i + " " + clipped);
+    }
+    await click("[data-do=theme]");
+  }
+  await click("[data-do=soloA]");
+  assert.equal(await p.locator("section").count(), 1);
+  await click("[data-do=all]");
+  assert.equal(await p.locator("section").count(), 3);
+});
+scenario(
+  "DS02 inspect apps without selecting, preserve filters",
+  async ({ p, click, has }) => {
+    await compare(p);
+    await has("#A", /6 applications · 14 GB/);
+    await p.locator("#A input").pressSequentially("studio");
+    assert.equal(await p.locator("#C input").inputValue(), "studio");
+    await p.locator("#B .row").first().press("Enter");
+    await has("#C .details", /Studio.app/);
+    assert.equal(await p.locator("input[type=checkbox]").count(), 0);
+    await click("nav [data-do=screen0]");
+    await click("#B [data-do=screen1]");
+    await has("#A .details", /Inspection only/);
+    await p.locator("#C input").fill("none");
+    await has("#B", /No matching applications/);
+    await click("#B [data-do=clear]");
+    await click("#A [data-do=sortmb]");
+    await has("#C .row", /Paper/);
+    await p.locator("#B select").selectOption("2000");
+    assert.equal(await p.locator("#A .row").count(), 2);
+  },
+);
+scenario(
+  "DS03 protected copy, hidden selection, cancellation and restore",
+  async ({ p, click, has }) => {
+    await compare(p);
+    await click("nav [data-do=screen3]");
+    assert.equal(await p.locator("#A input[type=checkbox]").count(), 2);
+    await click("#A [data-id=f1]");
+    await click("nav [data-do=screen2]");
+    await p.locator("#B input[type=search]").fill("winter");
+    await has("#C .foot", /1 outside/);
+    await click("#B [data-id=f3]");
+    await click("#C .foot button");
+    await has("#A .body", /Documents\/Travel\/Field guide.pdf/);
+    await has("#B .keep", /Downloads/);
+    await click("#C [data-do=cancel]");
+    await has("#A .foot", /2 selected/);
+    await click("#A .foot button");
+    await click("#A [data-do=move]");
+    await has("#C .body", /No space was freed/);
+    await click("#B [data-do=restore]");
+    await has("#B .body", /Winter portfolio/);
+  },
+);
+
+scenario(
+  "DS03 moving to Demo Trash preserves used space",
+  async ({ p, click, has }) => {
+    await compare(p);
+    await click("nav [data-do=screen0]");
+    const free = await p.locator("#A .amount").innerText();
+    await click("#C .treemap [data-do=screen2]");
+    await click("#C [data-id=f1]");
+    await click("#C .foot button");
+    await p.keyboard.press("Escape");
+    assert.equal(
+      await p
+        .locator("#C .foot button")
+        .evaluate((b) => document.activeElement === b),
+      true,
+    );
+    await click("#C .foot button");
+    await click("#C [data-do=move]");
+    await click("nav [data-do=screen0]");
+    await has("#A .body", /Demo Trash/);
+    assert.equal(await p.locator("#C .amount").innerText(), free);
+  },
+);

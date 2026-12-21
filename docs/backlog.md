@@ -221,3 +221,9 @@ While a refresh runs, publish 1,000 progress changes. The counter must receive a
 - EX03. Opt into daily or weekly refresh while open, see the next due time and low space state, disable it and restart. Skip busy or reviewing sessions and never move anything automatically. Keep Demo isolated.
 - EX04. Explore a proportional storage map. Open each category using keyboard or pointer. Keep tiny categories accessible via the list and handle empty totals.
 - EX05 / H07. Offer a voluntary consumable tip in Settings. Show the store price, handle cancellation, pending, unavailable and verified results. No purchases in Demo. All core functionality stays free offline.
+
+### Beta 10 · compare before native migration
+
+- DS01. Compare three visual treatments with identical item identities, units and view state. Switch appearance and enlarge a direction without losing work. At narrow widths retain usable controls.
+- DS02. In Applications distinguish bundles from files. Sort, search, filter and expand a bundle. Show only attributed contents. Offer no bundle deletion. Recover from no matches and return with state intact.
+- DS03. Explore Documents and Duplicates, preserve one original, select individual files, review full paths including hidden items, cancel and return, simulate moving and restore. No storage access.

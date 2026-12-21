@@ -112,3 +112,7 @@ The SwiftUI reference is [DesignSystem.swift](../apps/macos/DesignSystem.swift).
 | History, review and receipts | Distinguish scope, absolute change, estimates and measured results. Pair status with text. | Keep decisions and recovery reachable. Scroll long evidence, never hide failures behind transient feedback. |
 
 Before merging a UI change, link the matching story and name deliberate exceptions. Run DISKARD_WINDOW_QA=1 bash apps/macos/build.sh --test from the repository root. Inspect Window and Inspector PNGs in target/mac at 760 × 520, 850 × 572 and 940 × 640 in light and dark with both sample scopes. Check final rows, tray, focus, and action reachability. Inspect Sidebar images separately. Native material layers may be absent from offscreen captures. Verify them in a real window before visual sign-off. Never use fixtures to certify live access, recovery or VoiceOver speech.
+
+## Beta 10 proposals
+
+Compare the [three studies](../prototype/beta10.html) against the [surface contracts and adoption checks](beta10-design-review.md). The Applications study deliberately removes the generic extension field and uses bundle counts. Existing native rules remain authoritative until a direction is chosen.
