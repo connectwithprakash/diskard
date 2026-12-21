@@ -1,5 +1,9 @@
 import SwiftUI
 
+private final class FixtureDelegate: NSObject, NSApplicationDelegate {
+  func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+}
+
 @main struct Tests {
   @MainActor static func wait(_ store: Store) async throws {
     for _ in 0..<500 {
@@ -402,6 +406,9 @@ import SwiftUI
     try await wait(store)
     precondition(store.history.points.count == 2 && store.selected == "History")
     let last = store.history.points.last!
+    precondition(HistoryView.nearest(last.date, in: [first, last])?.id == last.id)
+    precondition(HistoryView.axis(-1) == "−1 B" && HistoryView.axis(0) == "0 B")
+    precondition(HistoryView.axis(250000) != HistoryView.axis(500000))
     let changes = last.changes(from: first)
     precondition(last.date > first.date && changes.first?.delta == 1_000_000)
     precondition(changes.first?.label == "+" + size(1_000_000))
@@ -635,6 +642,9 @@ import SwiftUI
         precondition(bounds == NSSize(width: width, height: height))
         try snap("Window" + sizeName)
         if !downloads {
+          store.selected = "History"
+          try await settle()
+          try snap("Trends" + sizeName)
           store.selected = "Applications"
           try await settle()
           let apps = store.session(for: "Applications").result
@@ -711,7 +721,7 @@ import SwiftUI
       precondition(actual == range && offset > 0 && abs(offset - model.offset) < 2)
     }
     try snap("WindowReturn")
-    for trial in 1...3 {
+    for trial in 1...5 {
       let editor = window.firstResponder as! NSTextView
       editor.setSelectedRange(NSRange(location: 2, length: 3))
       store.selected = nil
@@ -719,7 +729,12 @@ import SwiftUI
       store.selected = "Documents"
       for _ in 0..<1000 {
         if let current = window.firstResponder as? NSTextView, current.string == "Field notes" {
-          current.insertText("x", replacementRange: current.selectedRange())
+          let event = NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+            context: nil, characters: "x", charactersIgnoringModifiers: "x", isARepeat: false,
+            keyCode: 7)!
+          window.sendEvent(event)
           break
         }
         try await Task.sleep(for: .milliseconds(1))
@@ -746,6 +761,68 @@ import SwiftUI
       try snap(dark ? "SidebarDark" : "SidebarLight")
     }
     store.selected = nil
+  }
+  @MainActor static func discoveryButtons() async throws {
+    let store = Store(defaults: nil, isDemo: true)
+    store.scanMac()
+    try await wait(store)
+    for row in store.suggestions { store.chooseItem(row, true) }
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 560, height: 410), styleMask: [.titled],
+      backing: .buffered, defer: false)
+    window.center()
+    window.makeKeyAndOrderFront(nil)
+    defer { window.orderOut(nil) }
+    func settle() async throws { try await Task.sleep(for: .milliseconds(600)) }
+    func snap(_ name: String) throws {
+      let view = window.contentView!
+      view.layoutSubtreeIfNeeded()
+      let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+      view.cacheDisplay(in: view.bounds, to: rep)
+      try rep.representation(using: .png, properties: [:])!.write(
+        to: URL(fileURLWithPath: "target/mac/" + name + ".png"))
+    }
+    let discovered = try Discovery.find(
+      store.index!, categories: Array(store.snapshot!.report.categories.keys), home: nil,
+      demo: true, duplicates: false)
+    let movie = discovered[0].file
+    for excluded in [false, true] {
+      store.plan.hide(movie, excluded)
+      precondition(store.plan.hidden(movie) == excluded)
+      window.contentView = NSHostingView(
+        rootView: StorageTools(store: store, initialTab: 1, initialResults: discovered).background(
+          Color(nsColor: .windowBackgroundColor)))
+      window.setContentSize(NSSize(width: 560, height: 410))
+      try await settle()
+      try snap(excluded ? "LargeHidden" : "LargeVisible")
+      func find(_ view: NSView) -> VisibilityButton.Control? {
+        if let button = view as? VisibilityButton.Control,
+          button.accessibilityIdentifier() == "discovery-visibility-" + movie.fingerprint
+        {
+          return button
+        }
+        for child in view.subviews { if let button = find(child) { return button } }
+        return nil
+      }
+      guard let button = find(window.contentView!), window.makeFirstResponder(button),
+        button.accessibilityLabel() == (excluded ? "Unhide " : "Hide ") + movie.actionName
+      else {
+        print("Discovery button unavailable")
+        throw CocoaError(.fileReadUnknown)
+      }
+      let space = NSEvent.keyEvent(
+        with: .keyDown, location: .zero, modifierFlags: [],
+        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+        context: nil, characters: " ", charactersIgnoringModifiers: " ", isARepeat: false,
+        keyCode: 49)!
+      window.sendEvent(space)
+      try await settle()
+      precondition(store.plan.hidden(movie) != excluded && store.plan.items.count == 2)
+      window.makeFirstResponder(nil)
+      print("Discovery Space passed", excluded)
+    }
+    store.plan.hide(movie, false)
+    precondition(!store.plan.hidden(movie) && store.plan.items.count == 2)
   }
   @MainActor static func demoMode(_ root: URL) async throws {
     let suite = "org.diskard.demo.tests." + UUID().uuidString
@@ -871,6 +948,7 @@ import SwiftUI
     precondition(store.plan.estimate.contains("to Demo Trash"))
     if ProcessInfo.processInfo.environment["DISKARD_WINDOW_QA"] == "1" {
       try await renderedDemo(store)
+      print("Starting Downloads window matrix")
       let samples = Store(defaults: nil, isDemo: true)
       samples.useSample(DemoLibrary.downloads)
       try await wait(samples)
@@ -951,6 +1029,12 @@ import SwiftUI
     )
   }
   @MainActor static func expansion(_ root: URL) async throws {
+    precondition(
+      [0, 1, 2].map(exclusionCount) == ["0 hidden entries", "1 hidden entry", "2 hidden entries"])
+    let now: Int64 = 90 * 86400
+    precondition(!Discovery.qualifies(bytes: 99_999_999, installer: true, modified: 0, now: now))
+    precondition(Discovery.qualifies(bytes: 100_000_000, installer: false, modified: nil, now: now))
+    precondition(Discovery.qualifies(bytes: 1, installer: true, modified: -1, now: now))
     let home = root.appendingPathComponent("Discover")
     let docs = home.appendingPathComponent("Documents")
     let fm = FileManager.default
@@ -993,6 +1077,8 @@ import SwiftUI
       index, categories: categories, home: home.path, demo: false, duplicates: false)
     precondition(large.map { $0.file.name } == ["old.dmg"])
     let keeper = matches[0].keep!
+    let duplicate = PlannedItem(row: matches[0].file, cache: false, keep: keeper)
+    precondition(duplicate.risk.contains("retained") && !duplicate.risk.contains("only copy"))
     store.plan.add(PlannedItem(row: matches[0].file, cache: false, keep: keeper))
     store.chooseItem(keeper, true)
     store.tick(.distantFuture)
@@ -1007,7 +1093,9 @@ import SwiftUI
     print("EX01-04 exact comparison, keeper, old installer, scheduling and map passed")
   }
   @MainActor static func main() async throws {
-    _ = NSApplication.shared
+    let delegate = FixtureDelegate()
+    NSApplication.shared.delegate = delegate
+    defer { withExtendedLifetime(delegate) {} }
     let fm = FileManager.default
     let root = URL(fileURLWithPath: "/private/tmp").appendingPathComponent(
       UUID().uuidString)
@@ -1035,6 +1123,7 @@ import SwiftUI
     try await planning(root)
     try await artifacts(root)
     try await history(root)
+    precondition(HistoryView.nearest(Date(), in: []) == nil)
     try await identityFixture(root)
     if ProcessInfo.processInfo.environment["DISKARD_CACHE_BENCH"] == "1" {
       try compareSuggestions(root)
@@ -1275,6 +1364,9 @@ import SwiftUI
     precondition(refresh.selected == nil)
     print("B12 rescan navigation, scope locking and selection fallback passed")
     print("B08-B11 startup, bundle breakdown, opt-in summary and skip reasons passed")
+    if ProcessInfo.processInfo.environment["DISKARD_WINDOW_QA"] == "1" {
+      try await discoveryButtons()
+    }
     print("B04 B07 skipped scope, recovery, refresh and stale timestamp passed")
   }
 }

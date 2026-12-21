@@ -4,6 +4,9 @@ import SwiftUI
 func size(_ bytes: UInt64) -> String {
   ByteCountFormatter.string(fromByteCount: Int64(clamping: bytes), countStyle: .decimal)
 }
+func exclusionCount(_ count: Int) -> String {
+  count == 1 ? "1 hidden entry" : "\(count) hidden entries"
+}
 func fileCount(_ count: UInt64) -> String {
   count == 1 ? "1 file" : "\(count.formatted()) files"
 }
@@ -403,7 +406,7 @@ struct Overview: View {
             Text(s.id)
             Spacer()
             ShareBar(bytes: s.group.bytes, total: r.bytes, tint: s.color).frame(maxWidth: 86)
-            Text("\(fileCount(s.group.files))").foregroundStyle(.secondary)
+            if s.id != "Applications" { Text(fileCount(s.group.files)).foregroundStyle(.secondary) }
             Text(size(s.group.bytes)).monospacedDigit().frame(
               minWidth: DiskStyle.sizeColumn, alignment: .trailing)
             Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
@@ -415,7 +418,11 @@ struct Overview: View {
         }.buttonStyle(.plain)
           .keyboardShortcut(KeyEquivalent(String(index + 1).first!))
           .accessibilityLabel(Text(s.id))
-          .accessibilityValue(Text("\(fileCount(s.group.files)), \(size(s.group.bytes))"))
+          .accessibilityValue(
+            Text(
+              s.id == "Applications"
+                ? size(s.group.bytes) : "\(fileCount(s.group.files)), \(size(s.group.bytes))")
+          )
           .accessibilityAddTraits(selected == s.id ? .isSelected : [])
           .help("Inspect \(s.id) (⌘\(index + 1))")
       }
@@ -569,7 +576,7 @@ struct StorageSidebar: View {
         }
         Divider()
         SettingsLink {
-          Label("Settings…", systemImage: "gearshape").frame(
+          Label("Settings", systemImage: "gearshape").frame(
             maxWidth: .infinity, alignment: .leading
           ).contentShape(Rectangle())
         }.buttonStyle(.plain).help("Storage Access and preferences (⌘,)")
@@ -657,7 +664,7 @@ struct StorageSettings: View {
         if let failure = store.history.failure { Text(failure).foregroundStyle(.orange) }
       }
       Section("Suggestion exclusions") {
-        Text("\(store.plan.excluded.count) hidden entries")
+        Text(exclusionCount(store.plan.excluded.count))
         ForEach(store.suggestions.filter { store.plan.hidden($0) }) { row in
           HStack {
             Text(row.path).lineLimit(2).truncationMode(.middle).help(row.path)

@@ -238,3 +238,9 @@ While a refresh runs, publish 1,000 progress changes. The counter must receive a
 
 - RC01. With networking denied, complete native fixture navigation, review, cancellation and simulated recovery. Verify the denial separately and keep offline first launch as a distinct check.
 - RC02. A duplicate under a placeholder-marked ancestor and a placeholder-named leaf must remain unavailable for preview and cleanup. Keep the resident control pair discoverable. Require separate provider evidence for real eviction.
+
+### Beta 11
+
+- B18A. Return to page two with eld selected in Field notes. Immediately typing x replaces the selection. Preserve offset and extension focus.
+- B18B. Hide and unhide one named discovery with the keyboard. Preserve selection, identify the protected copy, use exact thresholds and singular labels.
+- B18C. Compare same-scope scans in 7/30/90 days. Inspect an observation and the biggest category increases. Never interpolate missing measurements or project capacity.

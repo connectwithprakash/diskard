@@ -170,16 +170,14 @@ struct ScanHistory {
 }
 
 struct HistoryView: View {
+  @State private var cursor: Date?
+  static func nearest(_ date: Date, in points: [Observation]) -> Observation? {
+    points.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
+  }
   @ObservedObject var store: Store
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 16) {
-        Toggle("Keep scan history", isOn: $store.history.enabled).toggleStyle(.switch)
-        Text(
-          store.history.enabled
-            ? "Complete manual scans save category totals locally for 90 days."
-            : "Recording is off. Saved totals expire after 90 days. Manage or erase them in Settings."
-        ).foregroundStyle(.secondary)
         if let error = store.history.failure { Text(error).foregroundStyle(.orange) }
         if store.worker != nil {
           Text("Waiting for scan results…")
@@ -194,6 +192,13 @@ struct HistoryView: View {
           Text("Choose accessible scan locations to establish a baseline.")
           SettingsLink { Text("Review locations") }
         }
+        Divider()
+        Toggle("Keep scan history", isOn: $store.history.enabled).toggleStyle(.switch)
+        Text(
+          store.history.enabled
+            ? "Complete manual scans save category totals locally for 90 days."
+            : "Recording is off. Saved totals expire after 90 days. Manage or erase them in Settings."
+        ).foregroundStyle(.secondary)
       }.frame(maxWidth: .infinity, alignment: .leading).padding(4)
     }
   }
@@ -202,28 +207,21 @@ struct HistoryView: View {
     Picker("Period", selection: $store.history.days) {
       ForEach([7, 30, 90], id: \.self) { Text("\($0) days").tag($0) }
     }.pickerStyle(.segmented).onChange(of: store.history.days) {
+      cursor = nil
       store.history.startID = nil
       store.history.endID = nil
     }
     if let first = points.first, let last = points.last {
-      Chart(points) { point in
-        PointMark(x: .value("Scan", point.date), y: .value("Storage", Double(point.total)))
-          .accessibilityLabel(stamp(point)).accessibilityValue("\(point.total.formatted()) bytes")
-      }.chartYAxis {
-        AxisMarks { value in
-          AxisGridLine()
-          AxisValueLabel {
-            if let y = value.as(Double.self), y >= 0, y < Double(UInt64.max) {
-              Text(size(UInt64(y)))
-            }
-          }
-        }
-      }.chartXScale(range: .plotDimension(padding: 10)).chartYScale(
-        range: .plotDimension(padding: 10)
-      ).frame(height: 135)
+      let start = points.first { $0.id == store.history.startID && $0.date < last.date } ?? first
+      let end = points.first { $0.id == store.history.endID && $0.date > start.date } ?? last
+      let change = Change(id: "Scanned", before: start.total, after: end.total)
+      HStack {
+        metric("Scanned at end", size(end.total))
+        if first.date < last.date { metric("Net change", change.label) }
+        metric("Saved scans", points.count.formatted())
+      }.diskPanel()
       if first.date < last.date {
-        let start = points.first { $0.id == store.history.startID && $0.date < last.date } ?? first
-        let end = points.first { $0.id == store.history.endID && $0.date > start.date } ?? last
+        trend(points)
         dates("From", start, points.filter { $0.date < last.date }, true)
         dates("To", end, points.filter { $0.date > start.date }, false)
         if start.total != end.total && size(start.total) == size(end.total) {
@@ -251,7 +249,13 @@ struct HistoryView: View {
               Text(change.endpoints).monospacedDigit().foregroundStyle(.secondary)
             }
             Spacer()
-            Text(change.label).monospacedDigit()
+            VStack(alignment: .trailing, spacing: 4) {
+              Text(change.label).monospacedDigit()
+              ShareBar(
+                bytes: change.delta.magnitude, total: changes.map { $0.delta.magnitude }.max() ?? 0,
+                tint: change.delta < 0 ? .secondary : .accentColor
+              ).frame(width: 86)
+            }
             if live {
               if present {
                 Button("Inspect") { store.selected = change.id }.accessibilityLabel(
@@ -273,6 +277,56 @@ struct HistoryView: View {
       Text(
         "No matching scans in this period. With history on, start a manual scan to set a new baseline."
       )
+    }
+  }
+  func metric(_ label: String, _ amount: String) -> some View {
+    VStack(alignment: .leading, spacing: 4) {
+      Text(label).font(.callout).foregroundStyle(.secondary)
+      Text(amount).font(.title2.weight(.semibold)).monospacedDigit()
+    }.frame(maxWidth: .infinity, alignment: .leading)
+  }
+  static func axis(_ y: Double) -> String {
+    guard y.isFinite, abs(y) < Double(Int64.max) else { return "" }
+    let amount = UInt64(abs(y).rounded())
+    if amount == 0 { return "0 B" }
+    return (y < 0 ? "−" : "+") + (amount < 1000 ? "\(amount) B" : size(amount))
+  }
+  func trend(_ points: [Observation]) -> some View {
+    let origin = points.first?.total ?? 0
+    let selected = cursor.flatMap { Self.nearest($0, in: points) }
+    return VStack(alignment: .leading, spacing: 8) {
+      Text("Change since first scan in period").font(.headline)
+      Chart {
+        ForEach(points) { point in
+          PointMark(
+            x: .value("Scan", point.date),
+            y: .value(
+              "Bytes", Double(Change(id: "Total", before: origin, after: point.total).delta))
+          )
+          .symbolSize(point.id == selected?.id ? 100 : 42)
+          .accessibilityLabel(stamp(point)).accessibilityValue("\(point.total.formatted()) bytes")
+        }
+        if let selected {
+          RuleMark(x: .value("Selected", selected.date)).foregroundStyle(.secondary)
+        }
+      }.chartYAxis {
+        AxisMarks(values: .automatic(desiredCount: 4)) { value in
+          AxisGridLine()
+          AxisValueLabel {
+            if let y = value.as(Double.self) {
+              Text(Self.axis(y))
+            }
+          }
+        }
+      }.chartXScale(range: .plotDimension(padding: 12))
+        .chartYScale(domain: .automatic(includesZero: true), range: .plotDimension(padding: 10))
+        .chartXSelection(value: $cursor).frame(height: 145)
+      if let selected {
+        Text("\(stamp(selected)) · \(selected.total.formatted()) bytes").monospacedDigit()
+      } else {
+        Text("Select a dot to inspect a complete scan. Gaps are unmeasured.").foregroundStyle(
+          .secondary)
+      }
     }
   }
   func stamp(_ point: Observation) -> String {

@@ -530,34 +530,32 @@ struct ExplorerView: View {
         editor.setSelectedRange(saved.range)
         return
       }
+      model.pendingEdit = nil
       model.editRanges[key] = (editor.string, editor.selectedRange())
     }
     .onChange(of: focus) { if let focus { model.lastControl = focus } }
-    .task(id: model.busy) {
-      guard restoreOnEntry, !model.busy else { return }
-      await Task.yield()
-      guard !Task.isCancelled, !model.busy else { return }
-      restoreOnEntry = false
-      guard focus == nil else { return }
-      let target = model.returningControl(model.result?.rows.map(\.path) ?? [])
-      let saved = target.flatMap { key in
-        model.range(for: key, text: key == "search" ? model.query.search : model.query.extension)
-      }
-      if let target, let saved {
-        model.pendingEdit = (
-          target, target == "search" ? model.query.search : model.query.extension, saved
-        )
-      }
-      focus = target
-      defer { model.pendingEdit = nil }
-      for _ in 0..<20 where model.pendingEdit != nil {
-        guard !Task.isCancelled else { return }
-        try? await Task.sleep(for: .milliseconds(5))
-      }
-    }
+    .onAppear { restoreInput() }
+    .onChange(of: model.busy) { restoreInput() }
+    .onDisappear { model.pendingEdit = nil }
     .onChange(of: ObjectIdentifier(index)) { model.load(index) }
     .onChange(of: model.demoPanel) { if model.demoPanel == nil { focus = model.focused } }
     .onChange(of: model.preview) { if model.preview == nil { focus = model.focused } }
+  }
+  private func restoreInput() {
+    guard restoreOnEntry else { return }
+    if model.busy && model.lastControl != "search" && model.lastControl != "extension" { return }
+    restoreOnEntry = false
+    guard focus == nil else { return }
+    let target = model.returningControl(model.result?.rows.map(\.path) ?? [])
+    let saved = target.flatMap { key in
+      model.range(for: key, text: key == "search" ? model.query.search : model.query.extension)
+    }
+    if let target, let saved {
+      model.pendingEdit = (
+        target, target == "search" ? model.query.search : model.query.extension, saved
+      )
+    }
+    focus = target
   }
   func move(_ delta: Int) {
     model.inspected = nil

@@ -54,9 +54,13 @@ struct Discovery: Identifiable, Sendable {
       return a.access() == .local && b.access() == .local
     } catch { return false }
   }
+  static func qualifies(bytes: UInt64, installer: Bool, modified: Int64?, now: Int64) -> Bool {
+    bytes >= 100_000_000 || (installer && (modified ?? Int64.max) < now - 90 * 86400)
+  }
   static func find(
     _ index: ScanIndex, categories: [String], home: String?, demo: Bool, duplicates: Bool
   ) throws -> [Discovery] {
+    let now = Int64(Date().timeIntervalSince1970)
     var result = [Discovery]()
     var buckets = [UInt64: [ItemRow]]()
     let root = demo ? DemoLibrary.mac : home
@@ -71,10 +75,9 @@ struct Discovery: Identifiable, Sendable {
             buckets[row.bytes, default: []].append(row)
             continue
           }
-          let old =
-            ["pkg", "dmg"].contains(row.url.pathExtension.lowercased())
-            && (row.modified ?? Int64.max) < Int64(Date().timeIntervalSince1970) - 90 * 86400
-          guard old || row.bytes >= 100_000_000,
+          let installer = ["pkg", "dmg"].contains(row.url.pathExtension.lowercased())
+          let old = qualifies(bytes: 0, installer: installer, modified: row.modified, now: now)
+          guard qualifies(bytes: row.bytes, installer: installer, modified: row.modified, now: now),
             Planning.allowed(row, home: home, cache: false, isDemo: demo)
           else { continue }
           result.append(
@@ -121,18 +124,57 @@ struct Discovery: Identifiable, Sendable {
   }
 }
 
+// Preserve a distinct keyboard and accessibility target inside each discovery row.
+struct VisibilityButton: NSViewRepresentable {
+  let title: String
+  let row: ItemRow
+  let action: () -> Void
+  final class Control: NSButton {
+    var handler: (() -> Void)?
+    override var acceptsFirstResponder: Bool { isEnabled }
+    @objc func activateVisibility() { handler?() }
+    override func keyDown(with event: NSEvent) {
+      if event.keyCode == 49
+        && event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty
+      {
+        if !event.isARepeat { performClick(nil) }
+      } else {
+        super.keyDown(with: event)
+      }
+    }
+  }
+  func makeNSView(context: Context) -> Control {
+    let button = Control()
+    button.bezelStyle = .rounded
+    button.setButtonType(.momentaryPushIn)
+    button.target = button
+    button.action = #selector(Control.activateVisibility)
+    return button
+  }
+  func updateNSView(_ button: Control, context: Context) {
+    button.title = title
+    button.setAccessibilityLabel(title + " " + row.actionName)
+    button.setAccessibilityIdentifier("discovery-visibility-" + row.fingerprint)
+    button.handler = action
+    button.invalidateIntrinsicContentSize()
+  }
+}
+
 struct StorageTools: View {
   @ObservedObject var store: Store
   @State private var tab: Int
-  init(store: Store, initialTab: Int = 0) {
+  init(store: Store, initialTab: Int = 0, initialResults: [Discovery] = []) {
+    _results = State(initialValue: initialResults)
+    _hidden = State(initialValue: initialResults.contains { store.plan.hidden($0.file) })
     self.store = store
     _tab = State(initialValue: initialTab)
   }
-  @State private var results = [Discovery]()
+  @State private var results: [Discovery]
   @State private var busy = false
   @State private var status = ""
   @State private var operation: Task<[Discovery], Error>?
   @State private var hidden = false
+  @FocusState private var actionFocus: String?
   @State private var generation = UUID()
   static func tiles(_ slices: [Slice], in rect: CGRect) -> [(Slice, CGRect)] {
     let items = slices.filter { $0.group.bytes > 0 }
@@ -250,7 +292,7 @@ struct StorageTools: View {
             ? store.copyForMode(
               "Compare eligible local files byte for byte. Large files can take time. One matching copy stays protected.",
               "Compare fictional files only. No personal files are read.")
-            : "Review personal files over 100 MB and installers at least 90 days old. Check that you still need each file."
+            : "Review personal files of 100 MB or more and installers last modified more than 90 days ago. Check that you still need each file."
         ).fixedSize(horizontal: false, vertical: true)
         HStack {
           if busy {
@@ -263,51 +305,59 @@ struct StorageTools: View {
             Button(tab == 2 ? "Compare files" : "Find files") { run() }.scanAction()
           }
           Spacer()
-          Toggle("Show hidden", isOn: $hidden)
+          Toggle("Show hidden", isOn: $hidden).focused($actionFocus, equals: "hidden")
         }
         if !status.isEmpty { Text(status).foregroundStyle(.secondary) }
-        List(results.filter { hidden || !store.plan.hidden($0.file) }) { match in
-          VStack(alignment: .leading, spacing: 5) {
-            HStack {
-              Text(match.reason).font(.headline)
-              Spacer()
-              Text(size(match.file.bytes))
-            }
-            Text(match.file.path).textSelection(.enabled)
-            if let keep = match.keep {
-              Text("Keep · " + keep.path).foregroundStyle(.secondary).textSelection(.enabled)
-            }
-            HStack {
-              let row = match.file
-              let blocked = store.plan.items.contains {
-                $0.row.path == match.keep?.path || $0.keep?.path == row.path
-              }
-              Toggle(
-                "Include in cleanup",
-                isOn: Binding(
-                  get: { store.plan.contains(row) },
-                  set: { value in
-                    if !value {
-                      store.plan.remove(row.key)
-                    } else if var item = store.candidate(row) {
-                      item.keep = match.keep
-                      store.plan.add(item)
-                    }
-                  })
-              ).disabled(blocked).accessibilityLabel("Include " + row.actionName)
-              Spacer()
-              if !store.isDemo {
-                Button("Reveal") {
-                  if row.access() == .local {
-                    NSWorkspace.shared.activateFileViewerSelecting([row.url])
-                  }
+        ScrollView {
+          LazyVStack(alignment: .leading, spacing: 8) {
+            ForEach(results.filter { hidden || !store.plan.hidden($0.file) }) { match in
+              VStack(alignment: .leading, spacing: 5) {
+                HStack {
+                  Text(match.reason).font(.headline)
+                  Spacer()
+                  Text(size(match.file.bytes))
                 }
-              }
-              Button(store.plan.hidden(row) ? "Unhide" : "Hide") {
-                store.plan.hide(row, !store.plan.hidden(row))
-              }
+                Text(match.file.path).textSelection(.enabled)
+                if let keep = match.keep {
+                  Text("Keep · " + keep.path).foregroundStyle(.secondary).textSelection(.enabled)
+                }
+                HStack {
+                  let row = match.file
+                  let blocked = store.plan.items.contains {
+                    $0.row.path == match.keep?.path || $0.keep?.path == row.path
+                  }
+                  Toggle(
+                    "Include in cleanup",
+                    isOn: Binding(
+                      get: { store.plan.contains(row) },
+                      set: { value in
+                        if !value {
+                          store.plan.remove(row.key)
+                        } else if var item = store.candidate(row) {
+                          item.keep = match.keep
+                          store.plan.add(item)
+                        }
+                      })
+                  ).disabled(blocked).accessibilityLabel("Include " + row.actionName)
+                  Spacer()
+                  if !store.isDemo {
+                    Button("Reveal") {
+                      if row.access() == .local {
+                        NSWorkspace.shared.activateFileViewerSelecting([row.url])
+                      }
+                    }
+                  }
+                  let excluded = store.plan.hidden(row)
+                  let action = excluded ? "Unhide" : "Hide"
+                  VisibilityButton(title: action, row: row) {
+                    store.plan.hide(row, !excluded)
+                    if !hidden { actionFocus = "hidden" }
+                  }.fixedSize()
+                }
+              }.padding(.vertical, 5).accessibilityElement(children: .contain)
+              Divider()
             }
-          }.padding(.vertical, 5)
+          }.padding(4)
         }
         Text("\(store.plan.items.count) selected · Choose Done to review your plan.")
           .foregroundStyle(.secondary)

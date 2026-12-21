@@ -316,3 +316,9 @@ The release script also creates a validation commit. Match the release tag to th
 
 - Validate network denial with a negative control before exercising the UI. The process-local policy rejected a loopback bind and the native suite still reached its final marker. This cannot prove offline Gatekeeper or system-service behavior.
 - Include both an unavailable leaf and a resident-looking child of a marked folder among identical fixture bytes. Assert both are indexed and unavailable, then verify the ordinary pair remains discoverable. Provider eviction remains a separate test. See [RC1 ledger](rc1-verification.md).
+
+### Beta 11 verification
+
+- An immediate editor test can still wait for focus. Describe the synchronization point and retain a no-wait physical keyboard scenario.
+- A zero exit after discovery tests omitted the Downloads matrix twice. An explicit final marker caught it. Moving discovery to its own window with an independent fixture yielded all 12 matrix entries and both Space actions. Keep event routing independent of unrelated fixture windows.
+- Plot a small storage change on a large baseline in both appearances. The first version rounded every tick to 52.5 GB. A signed change axis distinguished 250 KB intervals and preserved the exact observation on selection.

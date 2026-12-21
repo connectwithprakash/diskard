@@ -24,6 +24,9 @@ struct PlannedItem: Identifiable {
   var keep: ItemRow? = nil
   var id: String { row.key }
   var risk: String {
+    if keep != nil {
+      return "Matching copy retained at the Keep location. Review both paths before continuing."
+    }
     if cache {
       return "npm cache · Packages may need to download again. Offline installs may fail."
     }

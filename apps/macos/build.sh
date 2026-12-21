@@ -22,6 +22,10 @@ compile "$src/App.swift" -o "$app/Contents/MacOS/Diskard"
 if [[ "${1:-}" == --preview ]]; then strip -S -x "$app/Contents/MacOS/Diskard"; fi
 codesign --force --sign - --entitlements "$src/sandbox.plist" "$app"
 codesign --verify --strict "$app"
+require_test_completion() {
+  awk '{print} /^B04 B07 skipped scope, recovery, refresh and stale timestamp passed$/ {complete=1}
+       END {if (!complete) {print "Native tests exited before completion" > "/dev/stderr"; exit 1}}'
+}
 if [[ "${1:-}" == --offline-test ]]; then
   compile "$src/Tests.swift" -o "$out/OfflineTests"
   # Apply the restriction only to test processes. Leave host connectivity intact.
@@ -35,12 +39,12 @@ except PermissionError:
 else:
     raise SystemExit("Network restriction missing")
 PYTEST
-  DISKARD_WINDOW_QA=1 sandbox-exec -p "$policy" "$out/OfflineTests"
+  DISKARD_WINDOW_QA=1 sandbox-exec -p "$policy" "$out/OfflineTests" | require_test_completion
   exit
 fi
 if [[ "${1:-}" == --test || "${1:-}" == --preview ]]; then
  compile "$src/Tests.swift" -o "$out/Tests"
- "$out/Tests"
+ "$out/Tests" | require_test_completion
 fi
 if [[ "${1:-}" == --trash-test ]]; then
  [[ "${RUNNER_ENVIRONMENT:-}" == github-hosted && "${RUNNER_OS:-}" == macOS ]] || exit 2
