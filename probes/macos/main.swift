@@ -102,6 +102,22 @@ class Probe: NSObject, NSApplicationDelegate {
         report("PASS")
         exit(0)
       }
+      if !second {
+        let nested = root.appendingPathComponent("Documents/Trip")
+        try fm.createDirectory(at: nested, withIntermediateDirectories: true)
+        let sample = nested.appendingPathComponent("Photo.jpg")
+        try expected.write(to: sample, options: .withoutOverwriting)
+        let key = try fm.attributesOfItem(atPath: sample.path)[.systemFileNumber] as! NSNumber
+        var destination: NSURL?
+        try fm.trashItem(at: sample, resultingItemURL: &destination)
+        guard let moved = destination as URL? else { exit(1) }
+        try fm.moveItem(at: moved, to: sample)
+        let restored = try fm.attributesOfItem(atPath: sample.path)
+        check(
+          restored[.systemFileNumber] as? NSNumber == key
+            && fm.contents(atPath: sample.path) == expected,
+          "Nested grant restored original identity and content")
+      }
       var location: NSURL?
       guard let reference = (item as NSURL).fileReferenceURL() else { exit(1) }
       try fm.trashItem(at: reference, resultingItemURL: &location)

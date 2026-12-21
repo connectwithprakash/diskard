@@ -206,3 +206,9 @@ While a refresh runs, publish 1,000 progress changes. The counter must receive a
 - RC01 (DK-007). After a mixed or successful two-file move, navigate each outcome separately. Require one native row per item, with status, size and full path exactly once. Retry must expose only the failed item. Keep live recovery actions distinct.
 - RC02. Use the exact Demo Mode menu label and explain how to recover when the sidebar is hidden.
 - RC03. Exercise real grants, identity changes, cancellation, recovery and full-volume comparison only on disposable hosted Macs. Separate measured coverage from untested cases. Check history boundaries and ambiguity with synthetic data.
+
+### Beta 9 · build 16 · user-owned cleanup
+
+- UC01. Inspect and select individual ordinary local files in user content folders including nested Documents, Desktop, Downloads, Music, Movies and Pictures. No implicit folder selection. A blocked file explains why and still offers appropriate inspection actions.
+- UC02. Distinguish equal names by full location, preserve selection through filtering, review exact paths, cancel without moving anything and request only the relevant write access after read-only restoration.
+- UC03. Recheck identity, owner, link count, residency and protected ancestors at confirmation and execution. Protect libraries, packages, cloud placeholders and system content. Restore only disposable items on isolated hosts and preserve collisions.

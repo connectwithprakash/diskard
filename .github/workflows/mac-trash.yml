@@ -1,7 +1,7 @@
 name: Isolated Mac Trash verification
 on:
   push:
-    branches: [validation/mac-beta8]
+    branches: [validation/mac-beta9]
 permissions:
   contents: read
 jobs:
