@@ -1,6 +1,8 @@
 name: CI
 
 on:
+  push:
+    branches: [validation/mac-beta9-gates]
   workflow_call:
   pull_request:
     branches: [main]

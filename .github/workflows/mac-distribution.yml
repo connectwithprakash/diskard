@@ -17,7 +17,7 @@ jobs:
         run: |
           bash apps/macos/build.sh --preview
           cd target/mac
-          zip=Diskard-0.9.0-build11-macOS-arm64.zip
+          zip="Diskard-$(plutil -extract CFBundleShortVersionString raw ../../apps/macos/Info.plist)-build$(plutil -extract CFBundleVersion raw ../../apps/macos/Info.plist)-macOS-arm64.zip"
           shasum -a 256 -c "$zip.sha256"
           if bash ../../apps/macos/distribute.sh verify "$PWD/$zip" "$(cut -d' ' -f1 "$zip.sha256")" >check.log 2>&1; then
             echo "Accepted an ad hoc preview"
