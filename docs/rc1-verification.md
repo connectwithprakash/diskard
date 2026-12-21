@@ -1,16 +1,16 @@
 # RC1 verification ledger
 
-**Hold RC1 designation.** Feature scope is frozen. The reference is [Beta 10 build 17](beta10-design-review.md) at 552fb18, with [the published checksum](../apps/macos/release.sha256). These checks supplement the independent reviews. Repeat artifact-specific checks on the signed RC before promotion.
+**Hold RC1 designation.** Feature scope is frozen. The reference is [Beta 11 build 18](beta11-verification.md) at e2826f4, with [the published checksum](../apps/macos/release.sha256). These checks supplement the independent reviews. Repeat artifact-specific checks on the signed RC before promotion.
 
 | Gate | Evidence on hand | Remaining evidence |
 | --- | --- | --- |
-| Offline core | Build 17 native test executable passed with network operations denied on macOS 26.6.2. Local loopback bind failed with permission denied. The signed app has sandbox, user-selected read/write and app-scoped bookmark entitlements only. | First launch and relaunch of the actual quarantined archive on a disconnected disposable Mac. A process restriction leaves system services online. |
+| Offline core | Build 18 native test executable passed with network operations denied on macOS 26.6.2. Local loopback bind failed with permission denied. The signed app has sandbox, user-selected read/write and app-scoped bookmark entitlements only. | First launch and relaunch of the actual quarantined archive on a disconnected disposable Mac. A process restriction leaves system services online. |
 | Accessibility | Network-denied window checks cover search selection, receipt keyboard selection and accessibility rows. | Actual VoiceOver speech, Tab entry, modal exit and sidebar contrast. |
 | Cloud | Synthetic SF_DATALESS, remote status and marker checks. | Genuine provider eviction and unchanged residency after scan, comparison and preview attempts. |
-| Compatibility | The signed executable reports minos 14.0 via vtool. Hosted source tests passed on 15 Intel and 26 Apple Silicon. | Fresh and upgrade launches on macOS 14 Apple Silicon. The release ZIP is arm64 only. |
-| Tips | Hosted XCTest simulation passed. App and configuration both reference org.diskard.Mac.tip.coffee. | Product availability and approved StoreKit sandbox transaction on the store build. Omit the tip surface if unresolved per H07. Never make a real purchase for testing. |
-| Review | Coordinator and 12 assignments target build 17. | Triage current-run evidence, preserve unrated checks and resolve P0/P1 before promotion. |
-| Performance | Two full-volume orders passed. The 100k synthetic refresh median increased by 42 ms. | Repeat paired runs against build 17 on matched hardware, retaining outliers. |
+| Compatibility | The signed executable reports minos 14.0 via vtool. Build 18 public download and Finder launch passed on macOS 26. Earlier build 17 source tests covered Intel macOS 15. | Fresh and upgrade launches on macOS 14 Apple Silicon. The release ZIP is arm64 only. |
+| Tips | Build 17 hosted XCTest simulation passed. App and configuration both reference org.diskard.Mac.tip.coffee. | Product availability and approved StoreKit sandbox transaction on the store build. Omit the tip surface if unresolved per H07. Never make a real purchase for testing. |
+| Review | Build 18 reviewed by 12 roles with one Quality Lead. Seven of 36 rated, six passed, one failed. | Repeat the no-wait input, chart and discovery checks independently. Preserve the 29 open checks. |
+| Performance | Build 17 versus 16 passed two full-volume orders. The 100k synthetic refresh median increased by 42 ms. | Repeat paired runs against build 18 on matched hardware, retaining outliers. |
 
 ## Repeatable local check
 
@@ -29,3 +29,17 @@ Record build, ZIP digest, OS, architecture, fixture, observed outcome and saniti
 Before RC sign-off verify support and privacy links, release notes, minimum OS, checksum, entitlements, notarization for direct distribution and fresh install evidence. Keep all Beta 10 scores with their original build.
 
 RC01 and RC02 passed locally on macOS 26.6.2 with all 12 window combinations, receipt counts 2/2/1 and final recovery marker. The synthetic leaf and ancestor remained unavailable and the two resident duplicates retained their expected keeper. No production code changed.
+
+## Build 18 follow-up, local source only
+
+All 13 reports in run 11B06EA4-3898-46E6-85E4-D4B12DDE95ED matched the Obsidian manifest. The Quality Lead documented four missed first edits in ten usable trials, five lost chart selections, and an unresolved keyboard route to the independent visibility buttons. The monitor remains active for new evidence.
+
+| Retest | Local evidence | Independent exit criterion |
+| --- | --- | --- |
+| DK-002 | Removing the editor-ready wait exposed a missed input. The returning Overview category now accepts plain typing at the saved range while its editor mounts. The test sends a real window key event immediately after the category action. | On the signed candidate repeat Command-6 and immediate typing with a physical keyboard, including rapid category changes and extension focus. No missing or misdirected input. |
+| History | Check both endpoints in SelectedScanFirst and SelectedScanLast. The test checks hit targets and directly dispatches pointer events to the plot in a fixture window. Option plus Left or Right steps between actual scans. | Repeat with normal foreground clicks, dense clusters, large gaps, range changes, VoiceOver and keyboard-only navigation. |
+| Discovery | Both named actions passed focused Space. Review warning precedes long paths and the Clear plan accessibility name now matches the label. | Establish independent Tab entry and focus after Hide and Unhide. Confirm long warnings and the last row at both display scales. |
+
+Keep the public checksum pinned to build 18. The local work has no release designation. Before promotion, assign a fresh build number and repeat the signed artifact gates. The earlier hosted permission, recovery, performance and StoreKit checks do not certify these edits.
+
+Final local run: 58 workspace tests and 11 browser tests passed. The network-denied native suite completed all 12 window cases, 10 of 10 immediate replacements, both endpoint assertions, both focused visibility actions and all three receipt cases.

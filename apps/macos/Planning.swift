@@ -307,8 +307,8 @@ struct PlanTray: View {
           ).foregroundStyle(.secondary)
         }.accessibilityElement(children: .combine)
         Spacer()
-        Button("Clear plan") { store.plan.clear() }.help("Clear selection").accessibilityLabel(
-          "Clear selection")
+        Button("Clear plan") { store.plan.clear() }.help("Clear plan").accessibilityLabel(
+          "Clear plan")
         Button("Review") { store.reviewPlan() }.buttonStyle(.borderedProminent).disabled(
           store.worker != nil)
       }.diskPanel()
@@ -341,14 +341,14 @@ struct PlanReview: View {
                 Spacer()
                 Text(size(item.row.bytes)).monospacedDigit()
                 Button("Remove from plan") { store.plan.remove(item.id) }.accessibilityLabel(
-                  "Remove " + item.row.actionName + " from plan")
+                  "Remove from plan, " + item.row.actionName)
               }
+              Text(item.risk).foregroundStyle(.secondary)
               Text(item.row.path).font(.body).textSelection(.enabled).fixedSize(
                 horizontal: false, vertical: true)
               if let keep = item.keep {
                 Label("Keep · " + keep.path, systemImage: "lock").textSelection(.enabled)
               }
-              Text(item.risk).foregroundStyle(.secondary)
               if item.cache && store.plan.hidden(item.row) { Text("Hidden from suggestions") }
               if store.plan.invalid.contains(item.id) {
                 Label(

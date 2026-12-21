@@ -243,6 +243,7 @@ struct Content: View {
                           snap: snap, refreshing: store.worker != nil, stale: store.stale,
                           restored: store.restored,
                           selected: $store.selected,
+                          openCategory: { store.openCategory($0, window: NSApp.keyWindow) },
                           suggestionLink: store.suggestionLink,
                           revealSuggestions: { proxy.scrollTo("suggestions", anchor: .top) })
                         if store.offersSuggestions {
@@ -338,6 +339,7 @@ struct Overview: View {
   let stale: Bool
   let restored: Bool
   @Binding var selected: String?
+  let openCategory: (String) -> Void
   var suggestionLink: String? = nil
   var revealSuggestions: () -> Void = {}
   var body: some View {
@@ -399,7 +401,7 @@ struct Overview: View {
       if !r.slices.isEmpty { Text("Storage by category").font(.headline) }
       ForEach(Array(r.slices.enumerated()), id: \.element.id) { index, s in
         Button {
-          selected = s.id
+          openCategory(s.id)
         } label: {
           HStack {
             Image(systemName: s.symbol).foregroundStyle(s.color).frame(width: 20)

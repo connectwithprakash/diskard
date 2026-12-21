@@ -157,6 +157,14 @@ struct Location: Identifiable {
   @Published var started = false
   @Published var stale = false
   @Published var reviewing = false
+  func openCategory(_ name: String, window: NSWindow?) {
+    if let window, let model = sessions[name], let field = model.lastControl,
+      field == "search" || field == "extension"
+    {
+      SearchHandoff().begin(window, store: self, model: model, field: field)
+    }
+    selected = name
+  }
   @Published var selected: String?
   @Published var remember = false {
     didSet {

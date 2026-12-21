@@ -178,13 +178,19 @@ struct HistoryView: View {
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 16) {
+        Toggle("Keep scan history", isOn: $store.history.enabled).toggleStyle(.switch)
+        Text(
+          store.history.enabled
+            ? "Complete manual scans save category totals locally for 90 days."
+            : "Recording is off. Saved totals expire after 90 days. Manage or erase them in Settings."
+        ).foregroundStyle(.secondary)
         if let error = store.history.failure { Text(error).foregroundStyle(.orange) }
         if store.worker != nil {
           Text("Waiting for scan results…")
         } else if let scope = store.historyScope {
           if store.snapshot?.report.complete == false || store.stale {
             Text(
-              "Incomplete or outdated results can’t be compared. Scan a readable folder to start a new baseline."
+              "Only saved complete scans are compared. Rescan to restore current file inspection."
             ).foregroundStyle(.orange)
           }
           comparisons(scope)
@@ -192,18 +198,12 @@ struct HistoryView: View {
           Text("Choose accessible scan locations to establish a baseline.")
           SettingsLink { Text("Review locations") }
         }
-        Divider()
-        Toggle("Keep scan history", isOn: $store.history.enabled).toggleStyle(.switch)
-        Text(
-          store.history.enabled
-            ? "Complete manual scans save category totals locally for 90 days."
-            : "Recording is off. Saved totals expire after 90 days. Manage or erase them in Settings."
-        ).foregroundStyle(.secondary)
       }.frame(maxWidth: .infinity, alignment: .leading).padding(4)
     }
   }
   @ViewBuilder func comparisons(_ scope: ScanScope) -> some View {
     let points = store.history.window(scope: scope, now: Date())
+    Text(store.scopeLabel).font(.headline)
     Picker("Period", selection: $store.history.days) {
       ForEach([7, 30, 90], id: \.self) { Text("\($0) days").tag($0) }
     }.pickerStyle(.segmented).onChange(of: store.history.days) {
@@ -217,11 +217,11 @@ struct HistoryView: View {
       let change = Change(id: "Scanned", before: start.total, after: end.total)
       HStack {
         metric("Scanned at end", size(end.total))
-        if first.date < last.date { metric("Net change", change.label) }
+        if first.date < last.date { metric("Selected change", change.label) }
         metric("Saved scans", points.count.formatted())
       }.diskPanel()
       if first.date < last.date {
-        trend(points)
+        trend(points, start: start, end: end)
         dates("From", start, points.filter { $0.date < last.date }, true)
         dates("To", end, points.filter { $0.date > start.date }, false)
         if start.total != end.total && size(start.total) == size(end.total) {
@@ -229,14 +229,20 @@ struct HistoryView: View {
           Text("Total · " + total.endpoints).monospacedDigit()
         }
         let changes = end.changes(from: start)
+        let live =
+          store.canPlan && !store.stale && store.liveScope == scope
+          && store.snapshot?.report.complete == true && store.index != nil
         if let top = changes.first, top.delta > 0 {
-          Text("Largest increase · \(top.id) \(top.label)").font(.headline)
+          HStack {
+            Text("Largest increase · \(top.id) \(top.label)").font(.headline)
+            Spacer()
+            if live && (store.snapshot?.report.categories[top.id]?.files ?? 0) > 0 {
+              Button("Inspect current " + top.id) { store.selected = top.id }
+            }
+          }
         } else {
           Text("No category grew.")
         }
-        let live =
-          store.canPlan && store.liveScope == scope && store.snapshot?.report.complete == true
-          && store.index != nil
         if !live {
           Text("Run a complete scan to inspect current files.").foregroundStyle(.secondary)
         }
@@ -274,6 +280,7 @@ struct HistoryView: View {
       if let previous = store.history.points.last, let reason = scope.mismatch(previous.scope) {
         Text(reason).bold()
       }
+      if store.history.enabled && !store.locations.isEmpty { Button("Scan now") { store.scan() } }
       Text(
         "No matching scans in this period. With history on, start a manual scan to set a new baseline."
       )
@@ -291,11 +298,21 @@ struct HistoryView: View {
     if amount == 0 { return "0 B" }
     return (y < 0 ? "−" : "+") + (amount < 1000 ? "\(amount) B" : size(amount))
   }
-  func trend(_ points: [Observation]) -> some View {
+  func trend(_ points: [Observation], start: Observation, end: Observation) -> some View {
     let origin = points.first?.total ?? 0
-    let selected = cursor.flatMap { Self.nearest($0, in: points) }
+    let selected = cursor.flatMap { date in points.first { $0.date == date } }
+    let position = points.firstIndex { $0.id == selected?.id }
     return VStack(alignment: .leading, spacing: 8) {
-      Text("Change since first scan in period").font(.headline)
+      HStack {
+        Text("Change since first scan in period").font(.headline)
+        Spacer()
+        Button("Previous scan", systemImage: "chevron.left") {
+          cursor = points[(position ?? points.count) - 1].date
+        }.keyboardShortcut(.leftArrow, modifiers: .option).disabled(position == 0)
+        Button("Next scan", systemImage: "chevron.right") {
+          cursor = points[(position ?? -1) + 1].date
+        }.keyboardShortcut(.rightArrow, modifiers: .option).disabled(position == points.count - 1)
+      }.labelStyle(.iconOnly)
       Chart {
         ForEach(points) { point in
           PointMark(
@@ -303,8 +320,13 @@ struct HistoryView: View {
             y: .value(
               "Bytes", Double(Change(id: "Total", before: origin, after: point.total).delta))
           )
-          .symbolSize(point.id == selected?.id ? 100 : 42)
+          .symbolSize(point.id == selected?.id ? 115 : 42)
           .accessibilityLabel(stamp(point)).accessibilityValue("\(point.total.formatted()) bytes")
+          if point.id == start.id || point.id == end.id {
+            RuleMark(x: .value("Comparison", point.date)).lineStyle(
+              StrokeStyle(lineWidth: 1, dash: [3, 4])
+            ).foregroundStyle(Color.secondary)
+          }
         }
         if let selected {
           RuleMark(x: .value("Selected", selected.date)).foregroundStyle(.secondary)
@@ -320,9 +342,26 @@ struct HistoryView: View {
         }
       }.chartXScale(range: .plotDimension(padding: 12))
         .chartYScale(domain: .automatic(includesZero: true), range: .plotDimension(padding: 10))
-        .chartXSelection(value: $cursor).frame(height: 145)
+        .chartOverlay { proxy in
+          GeometryReader { geometry in
+            if let anchor = proxy.plotFrame {
+              let plot = geometry[anchor]
+              ScanTargets(
+                locations: points.compactMap { point in
+                  proxy.position(forX: point.date).map { ($0, point.date) }
+                }, cursor: $cursor
+              )
+              .frame(width: plot.width, height: plot.height)
+              .position(x: plot.midX, y: plot.midY)
+              .accessibilityHidden(true)
+            }
+          }
+        }.frame(height: 145)
       if let selected {
-        Text("\(stamp(selected)) · \(selected.total.formatted()) bytes").monospacedDigit()
+        Text(
+          "\(stamp(selected)) · \(selected.total.formatted()) bytes · "
+            + Change(id: "Total", before: origin, after: selected.total).label
+        ).monospacedDigit()
       } else {
         Text("Select a dot to inspect a complete scan. Gaps are unmeasured.").foregroundStyle(
           .secondary)
@@ -354,5 +393,25 @@ struct HistoryView: View {
         }
       }
     }
+  }
+}
+
+// Map to measured points in plot coordinates. Never infer a value between scans.
+struct ScanTargets: NSViewRepresentable {
+  let locations: [(CGFloat, Date)]
+  @Binding var cursor: Date?
+  final class Surface: NSView {
+    var selectedDate: Date?
+    var select: ((CGFloat) -> Void)?
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func mouseDown(with event: NSEvent) {
+      select?(convert(event.locationInWindow, from: nil).x)
+    }
+    override func mouseUp(with event: NSEvent) {}
+  }
+  func makeNSView(context: Context) -> Surface { Surface() }
+  func updateNSView(_ view: Surface, context: Context) {
+    view.selectedDate = cursor
+    view.select = { x in cursor = locations.min { abs($0.0 - x) < abs($1.0 - x) }?.1 }
   }
 }

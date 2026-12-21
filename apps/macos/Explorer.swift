@@ -195,6 +195,15 @@ private actor Reader {
     self.isDemo = isDemo
     query = ItemQuery(category: name)
   }
+  func resetResults(_ index: ScanIndex, delay: Bool) {
+    query.page = 0
+    query.focus = nil
+    inspected = nil
+    focused = nil
+    offset = 0
+    anchor = nil
+    load(index, delay: delay)
+  }
   func resume(_ index: ScanIndex) { if generation !== index || result == nil { load(index) } }
   func load(_ index: ScanIndex, delay: Bool = false) {
     job?.cancel()
@@ -273,13 +282,7 @@ struct ExplorerView: View {
   @State private var restoreOnEntry = true
   @FocusState private var focus: String?
   func update(_ delay: Bool = false) {
-    model.query.page = 0
-    model.query.focus = nil
-    model.inspected = nil
-    model.focused = nil
-    model.offset = 0
-    model.anchor = nil
-    model.load(index, delay: delay)
+    model.resetResults(index, delay: delay)
   }
   func field(_ key: WritableKeyPath<ItemQuery, String>) -> Binding<String> {
     Binding(
@@ -624,4 +627,50 @@ private struct EditorWindow: NSViewRepresentable {
     return view
   }
   func updateNSView(_ nsView: Probe, context: Context) {}
+}
+
+// Only the returning window can deliver text here, before SwiftUI mounts the field.
+// Apply edits directly to the saved range. Never retain or replay keyboard events.
+@MainActor final class SearchHandoff: NSView {
+  private var insert: ((String) -> Void)?
+  override var acceptsFirstResponder: Bool { true }
+  override func keyDown(with event: NSEvent) {
+    guard event.modifierFlags.intersection([.command, .control, .function]).isEmpty,
+      let text = event.characters, !text.isEmpty,
+      text.rangeOfCharacter(from: .controlCharacters) == nil,
+      let insert
+    else {
+      super.keyDown(with: event)
+      return
+    }
+    insert(text)
+  }
+  func begin(_ window: NSWindow, store: Store, model: Investigation, field: String) {
+    guard let content = window.contentView, window.attachedSheet == nil else { return }
+    insert = { [weak store, weak window, weak model] text in
+      guard let store, let window, let model, let index = store.index,
+        window.attachedSheet == nil, store.selected == model.query.category,
+        model.lastControl == field
+      else { return }
+      let key: WritableKeyPath<ItemQuery, String> = field == "search" ? \.search : \.extension
+      let before = model.query[keyPath: key]
+      let range =
+        model.range(for: field, text: before) ?? NSRange(location: 0, length: before.utf16.count)
+      let after = (before as NSString).replacingCharacters(in: range, with: text)
+      model.editRanges[field] = (
+        after, NSRange(location: range.location + text.utf16.count, length: 0)
+      )
+      model.query[keyPath: key] = after
+      model.query.collapsed.removeAll()
+      model.resetResults(index, delay: true)
+    }
+    content.addSubview(self)
+    guard window.makeFirstResponder(self) else {
+      removeFromSuperview()
+      return
+    }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+      self?.removeFromSuperview()
+    }
+  }
 }

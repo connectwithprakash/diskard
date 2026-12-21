@@ -645,6 +645,48 @@ private final class FixtureDelegate: NSObject, NSApplicationDelegate {
           store.selected = "History"
           try await settle()
           try snap("Trends" + sizeName)
+          if sizeName == "StandardLight" {
+            func plot(_ view: NSView) -> ScanTargets.Surface? {
+              if let found = view as? ScanTargets.Surface { return found }
+              for child in view.subviews { if let found = plot(child) { return found } }
+              return nil
+            }
+            guard let target = plot(window.contentView!) else {
+              print("Missing plot")
+              exit(1)
+            }
+            let frame = target.convert(target.bounds, to: nil)
+            print("Scan plot", frame, window.isKeyWindow)
+
+            for (name, x) in [("First", frame.minX + 12), ("Last", frame.maxX - 12)] {
+              for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                let click = NSEvent.mouseEvent(
+                  with: type, location: NSPoint(x: x, y: frame.midY), modifierFlags: [],
+                  timestamp: ProcessInfo.processInfo.systemUptime,
+                  windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1,
+                  pressure: 1)!
+                if type == .leftMouseDown {
+                  let hit = window.contentView!.superview?.hitTest(click.locationInWindow)
+                  guard hit === target else {
+                    print("Plot covered")
+                    exit(1)
+                  }
+                  target.mouseDown(with: click)
+                } else {
+                  target.mouseUp(with: click)
+                }
+              }
+              try await settle()
+              let expected =
+                name == "First" ? store.history.points.first : store.history.points.last
+              guard target.selectedDate != nil, target.selectedDate == expected?.date else {
+                print("Selection lost", name)
+                exit(1)
+              }
+              print("Persistent selection", name)
+              try snap("SelectedScan" + name)
+            }
+          }
           store.selected = "Applications"
           try await settle()
           let apps = store.session(for: "Applications").result
@@ -721,26 +763,23 @@ private final class FixtureDelegate: NSObject, NSApplicationDelegate {
       precondition(actual == range && offset > 0 && abs(offset - model.offset) < 2)
     }
     try snap("WindowReturn")
-    for trial in 1...5 {
+    for trial in 1...10 {
       let editor = window.firstResponder as! NSTextView
       editor.setSelectedRange(NSRange(location: 2, length: 3))
       store.selected = nil
       try await settle()
-      store.selected = "Documents"
-      for _ in 0..<1000 {
-        if let current = window.firstResponder as? NSTextView, current.string == "Field notes" {
-          let event = NSEvent.keyEvent(
-            with: .keyDown, location: .zero, modifierFlags: [],
-            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
-            context: nil, characters: "x", charactersIgnoringModifiers: "x", isARepeat: false,
-            keyCode: 7)!
-          window.sendEvent(event)
-          break
-        }
-        try await Task.sleep(for: .milliseconds(1))
-      }
+      store.openCategory("Documents", window: window)
+      let event = NSEvent.keyEvent(
+        with: .keyDown, location: .zero, modifierFlags: [],
+        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+        context: nil, characters: "x", charactersIgnoringModifiers: "x", isARepeat: false,
+        keyCode: 7)!
+      window.sendEvent(event)
       try await settle()
-      precondition(model.query.search == "Fix notes", "Immediate return: " + model.query.search)
+      guard model.query.search == "Fix notes" else {
+        print("No-wait failure", trial, model.lastControl as Any, window.isKeyWindow)
+        exit(1)
+      }
       print("Immediate edit passed", trial)
       let current = window.firstResponder as! NSTextView
       current.insertText(

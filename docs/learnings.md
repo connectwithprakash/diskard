@@ -322,3 +322,8 @@ The release script also creates a validation commit. Match the release tag to th
 - An immediate editor test can still wait for focus. Describe the synchronization point and retain a no-wait physical keyboard scenario.
 - A zero exit after discovery tests omitted the Downloads matrix twice. An explicit final marker caught it. Moving discovery to its own window with an independent fixture yielded all 12 matrix entries and both Space actions. Keep event routing independent of unrelated fixture windows.
 - Plot a small storage change on a large baseline in both appearances. The first version rounded every tick to 52.5 GB. A signed change axis distinguished 250 KB intervals and preserved the exact observation on selection.
+
+### RC preparation after build 18
+
+- The independent run reported four misses in ten valid trials while the old editor-ready test passed. Send input before reading focus, then check the resulting string and selection. Keep physical shortcut delivery separate from programmatic navigation.
+- Two identical endpoint captures exposed a false-positive chart test. Record whether the window is key, verify native hit testing and assert the selected timestamp after release. Direct delivery to a plot in an inactive window cannot establish foreground pointer routing.

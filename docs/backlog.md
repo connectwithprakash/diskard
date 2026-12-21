@@ -244,3 +244,7 @@ While a refresh runs, publish 1,000 progress changes. The counter must receive a
 - B18A. Return to page two with eld selected in Field notes. Immediately typing x replaces the selection. Preserve offset and extension focus.
 - B18B. Hide and unhide one named discovery with the keyboard. Preserve selection, identify the protected copy, use exact thresholds and singular labels.
 - B18C. Compare same-scope scans in 7/30/90 days. Inspect an observation and the biggest category increases. Never interpolate missing measurements or project capacity.
+
+### RC1 review corrections
+- RC03. On returning from Overview to an edited category, accept the first printable key even before the editor mounts. Never forward input to another window, field or category.
+- RC04. Persist a selected measurement after release, step by actual observations, distinguish the period baseline from comparison endpoints and keep gaps unmeasured.
