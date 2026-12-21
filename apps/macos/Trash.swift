@@ -92,9 +92,10 @@ extension Store {
         }
         guard let home = plan.root else { return item.row.url.deletingLastPathComponent() }
         if let project = XcodeEvidence.project(item.row, home: home) { return project }
+        if !item.cache { return item.row.url.deletingLastPathComponent() }
         return URL(fileURLWithPath: home, isDirectory: true)
           .appendingPathComponent(
-            item.cache ? ".npm/_cacache/content-v2/sha512" : "Downloads", isDirectory: true)
+            ".npm/_cacache/content-v2/sha512", isDirectory: true)
       }
     ).sorted { $0.path < $1.path }
   }
@@ -184,6 +185,7 @@ extension Store {
 }
 
 struct Receipt: View {
+  @State private var selectedOutcome: String?
   @ObservedObject var store: Store
   var body: some View {
     let run = store.cleanup
@@ -208,7 +210,8 @@ struct Receipt: View {
         ).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       }
       // Native list rows keep adjacent static outcomes separate in the accessibility tree.
-      List(Array(run.records.enumerated()), id: \.element.id) { position, entry in
+      List(Array(run.records.enumerated()), id: \.element.id, selection: $selectedOutcome) {
+        position, entry in
         VStack(alignment: .leading, spacing: DiskStyle.gap) {
           VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .top) {
@@ -228,7 +231,7 @@ struct Receipt: View {
               .accessibilityLabel("Show in Trash: " + entry.item.row.actionName)
           }
 
-        }
+        }.tag(entry.id)
       }.listStyle(.plain).accessibilityLabel("Cleanup outcomes")
       if run.running {
         ProgressView(

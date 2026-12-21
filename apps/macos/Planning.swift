@@ -34,9 +34,9 @@ struct PlannedItem: Identifiable {
         "Xcode build log · Registered in the build manifest. Moving it removes diagnostic history."
     }
     if ["dmg", "pkg", "zip"].contains(row.url.pathExtension.lowercased()) {
-      return "Downloaded archive or installer · Keep a copy if you cannot download it again."
+      return "Archive or installer · Keep a copy if you cannot download it again."
     }
-    return "Personal document · This may be your only copy."
+    return "Personal file · This may be your only copy."
   }
 }
 
@@ -67,12 +67,55 @@ struct Planning {
     self.defaults = defaults
     excluded = Set(defaults?.stringArray(forKey: isDemo ? "sample.hidden.v1" : "hidden.v1") ?? [])
   }
+  static let personalFolders: Set<String> = [
+    "Documents", "Downloads", "Desktop", "Music", "Pictures", "Movies",
+  ]
+  static let personalTypes: Set<String> = [
+    "pdf", "txt", "md", "rtf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "csv",
+    "jpg", "jpeg", "png", "heic", "gif", "tiff", "webp", "mov", "mp4", "m4v", "mkv",
+    "mp3", "m4a", "wav", "aac", "flac", "zip", "dmg", "pkg", "7z", "tar", "gz",
+  ]
+  static func personalPath(_ row: ItemRow, home: String) -> Bool {
+    guard row.path.hasPrefix(home + "/"), !row.folder, !row.name.hasPrefix("."),
+      personalTypes.contains(row.url.pathExtension.lowercased())
+    else { return false }
+    let parts = row.path.dropFirst(home.count + 1).components(separatedBy: "/")
+    guard parts.count >= 2, personalFolders.contains(parts[0]) else { return false }
+    let managed: Set<String> = [
+      "library", "node_modules", "vendor", "deriveddata", "pods", "itunes", "music media",
+      "media.localized", "garageband",
+    ]
+    return parts.dropLast().allSatisfy {
+      !$0.isEmpty && !$0.hasPrefix(".") && !managed.contains($0.lowercased())
+        && ![
+          "app", "bundle", "framework", "photoslibrary", "musiclibrary", "photolibrary",
+          "xcodeproj", "xcworkspace", "pkg", "pages", "numbers", "key", "rtfd",
+        ].contains(($0 as NSString).pathExtension.lowercased())
+    } && !row.path.lowercased().hasPrefix(home.lowercased() + "/music/music/")
+  }
+
+  static func personalFile(_ row: ItemRow, home: String) -> Bool {
+    guard personalPath(row, home: home), row.access() == .local else { return false }
+    var parent = row.url.deletingLastPathComponent()
+    while parent.path != home {
+      guard parent.path.hasPrefix(home + "/"),
+        let flags = try? parent.resourceValues(forKeys: [
+          .isPackageKey, .isHiddenKey, .isUbiquitousItemKey,
+        ]),
+        flags.isPackage == false, flags.isHidden == false, flags.isUbiquitousItem != true
+      else { return false }
+      parent.deleteLastPathComponent()
+    }
+    var file = stat()
+    return lstat(row.path, &file) == 0 && file.st_mode & 0o111 == 0
+      && file.st_flags & UInt32(UF_HIDDEN) == 0
+  }
+
   static func allowed(_ row: ItemRow, home: String?, cache: Bool, isDemo: Bool = false) -> Bool {
     if isDemo {
       guard !row.folder, row.identity?.hasPrefix("0:") == true else { return false }
       if cache { return row.path.hasPrefix(DemoLibrary.mac + "/.npm/") }
-      return row.url.deletingLastPathComponent().path == DemoLibrary.downloads
-        && ["pdf", "txt", "dmg", "zip"].contains(row.url.pathExtension)
+      return personalPath(row, home: DemoLibrary.mac)
     }
     guard let home, !row.folder, row.identity != nil else { return false }
     if cache {
@@ -80,10 +123,7 @@ struct Planning {
     } else if row.path.hasPrefix(home + "/Library/Developer/Xcode/DerivedData/") {
       guard row.access() == .local, XcodeEvidence.verified(row, home: home) else { return false }
     } else {
-      guard row.url.deletingLastPathComponent().path == home + "/Downloads",
-        !row.name.hasPrefix("."),
-        ["pdf", "txt", "md", "dmg", "pkg", "zip"].contains(row.url.pathExtension.lowercased())
-      else { return false }
+      guard personalFile(row, home: home) else { return false }
     }
     guard row.access() == .local else { return false }
     var info = stat()
@@ -182,8 +222,15 @@ extension Store {
     if plan.items.contains(where: { $0.row.path == row.path }) {
       return "Remove the unavailable selection from review before inspecting this file again."
     }
-    if row.url.deletingLastPathComponent().path == (plan.root ?? "") + "/Downloads" {
-      return "Inspection only · Requires a supported, local, unlinked file you own."
+    if let home = isDemo ? DemoLibrary.mac : plan.root, row.path.hasPrefix(home + "/"),
+      let folder = row.path.dropFirst(home.count + 1).split(separator: "/").first,
+      Planning.personalFolders.contains(String(folder))
+    {
+      if !Planning.personalTypes.contains(row.url.pathExtension.lowercased()) {
+        return "Inspection only · This file type isn’t supported for cleanup."
+      }
+      return
+        "Inspection only · Choose a local file you own outside hidden folders, packages and managed libraries. Linked or executable files are protected."
     }
     if let group = snapshot?.report.artifacts?.first(where: {
       row.path.hasPrefix($0.path + "/") && $0.kind != "unknown"
@@ -221,10 +268,10 @@ struct SelectionControl: View {
   let row: ItemRow
   var body: some View {
     Toggle(
-      "Include in plan",
+      "Include in cleanup",
       isOn: Binding(get: { store.plan.contains(row) }, set: { store.chooseItem(row, $0) })
     )
-    .toggleStyle(.checkbox).accessibilityLabel("Include " + row.actionName + " in plan")
+    .toggleStyle(.checkbox).accessibilityLabel("Include " + row.actionName + " in cleanup")
   }
 }
 
@@ -243,7 +290,8 @@ struct PlanTray: View {
           ).foregroundStyle(.secondary)
         }.accessibilityElement(children: .combine)
         Spacer()
-        Button("Clear") { store.plan.clear() }.help("Clear selection").accessibilityLabel("Clear selection")
+        Button("Clear") { store.plan.clear() }.help("Clear selection").accessibilityLabel(
+          "Clear selection")
         Button("Review") { store.reviewPlan() }.buttonStyle(.borderedProminent).disabled(
           store.worker != nil)
       }.diskPanel()

@@ -323,8 +323,12 @@ import SwiftUI
       precondition(
         names.contains(row.name) && row.path.hasSuffix(row.name)
           && row.actionName.contains(row.name))
-      precondition(store.candidate(row) == nil)
+      precondition(store.candidate(row) != nil)
     }
+    store.chooseItem(rows[0], true)
+    store.locations.indices.forEach { store.locations[$0].fresh = false }
+    precondition(store.requiredFolders.map(\.path) == [deep.path])
+    store.chooseItem(rows[0], false)
     session.inspect(rows[0])
     store.selected = "Documents"
     try capture(store, "UnicodeCompact", width: 760, height: 520)
@@ -750,6 +754,10 @@ import SwiftUI
     query.search = "Field notes"
     query.page = 1
     precondition(store.index!.page(query)!.page == 1)
+    let personal = store.index!.page(query)!.rows.first { !$0.folder }!
+    store.chooseItem(personal, true)
+    precondition(store.plan.items.map(\.id) == [personal.key])
+    store.chooseItem(personal, false)
     store.growSample()
     try await wait(store)
     precondition(

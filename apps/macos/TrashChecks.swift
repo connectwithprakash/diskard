@@ -28,6 +28,13 @@ import AppKit
   func verify(_ home: URL) async throws {
     let fm = FileManager.default
     let store = Store(defaults: nil, home: home.path)
+    let left = home.appendingPathComponent("Documents/Trip/twin.txt")
+    let right = home.appendingPathComponent("Desktop/Trip/twin.txt")
+    for file in [left, right] {
+      try fm.createDirectory(
+        at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+      try Data(file.path.utf8).write(to: file)
+    }
     store.add([home])
     store.scan()
     func settle() async throws {
@@ -41,6 +48,29 @@ import AppKit
       query.search = name
       return store.index!.page(query)!.rows.first { $0.name == name }!
     }
+    let twins = ItemQuery(category: "Documents", search: "twin.txt")
+    let pair = store.index!.page(twins)!.rows.filter { !$0.folder }
+    precondition(pair.count == 2 && pair.allSatisfy { store.candidate($0) != nil })
+    let chosen = pair.first { $0.path == left.path }!
+    store.chooseItem(chosen, true)
+    store.locations[0].fresh = false
+    precondition(store.requiredFolders.map(\.path) == [left.deletingLastPathComponent().path])
+    store.locations[0].fresh = true
+    store.reviewPlan()
+    store.plan.validate()
+    store.confirmMove()
+    try await settle()
+    guard case .moved(let destination?) = store.cleanup.records.first?.result else { exit(1) }
+    let untouched = try Data(contentsOf: right)
+    precondition(untouched == Data(right.path.utf8) && !fm.fileExists(atPath: left.path))
+    try fm.moveItem(at: destination, to: left)
+    store.scan()
+    try await settle()
+    let recovered = try Data(contentsOf: left)
+    precondition(
+      recovered == Data(left.path.utf8)
+        && store.index!.page(twins)!.rows.contains { $0.key == chosen.key })
+    print("Nested selective move, twin preservation and restored identity passed")
     let first = row("approved.txt")
     let second = row("changed.txt")
     let expected = try Data(contentsOf: first.url)
