@@ -21,7 +21,7 @@ for scope, count in (("small", 200), ("large", 100_000)):
             sub.mkdir()
         (sub / f"{i}.txt").touch(exist_ok=False)
 
-apps = dict(zip(("B14", "B15"), sys.argv[1:], strict=True))
+apps = dict(zip(("baseline", "candidate"), sys.argv[1:], strict=True))
 samples = {version: [] for version in apps}
 for phase, scope in enumerate(["small"] * 4 + ["large"] * 4):
     for version, app in apps.items():
