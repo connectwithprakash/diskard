@@ -296,6 +296,26 @@ import SwiftUI
   @MainActor static func identityFixture(_ root: URL) async throws {
     let fm = FileManager.default
     let home = root.appendingPathComponent("Identity")
+    func eligible(_ relative: String) -> Bool {
+      Planning.personalPath(
+        ItemRow(
+          path: home.path + "/" + relative, depth: 0, folder: false,
+          expanded: false, files: 1, bytes: 1, modified: nil, identity: nil), home: home.path)
+    }
+    for name in [
+      "Documents/Trip/Plan.docx", "Desktop/notes.txt", "Pictures/Travel/IMG.JPG", "Movies/Clip.mp4",
+      "Music/Album/Track.wav", "Downloads/Archive/File.zip",
+    ] {
+      precondition(eligible(name))
+    }
+    for name in [
+      "Documents/../Library/x.txt", "Pictures/Library.photoslibrary/originals/x.jpg",
+      "Documents/.cache/x.txt", "Music/Music/Media/x.mp3", "Desktop/Test.app/Contents/x.pdf",
+      "Downloads/node_modules/pkg/readme.md", "Documents/code.swift", "Library/x.txt",
+      "Documents/.hidden.txt",
+    ] {
+      precondition(!eligible(name))
+    }
     let deep = home.appendingPathComponent("Downloads/One/Two/Three/Four/Five/Six/Seven/Eight")
     try fm.createDirectory(at: deep, withIntermediateDirectories: true)
     let prefix = String(repeating: "Quarterly-", count: 12)
@@ -531,6 +551,31 @@ import SwiftUI
     window.makeKeyAndOrderFront(nil)
     defer { window.orderOut(nil) }
     try await Task.sleep(for: .milliseconds(450))
+    func tableIn(_ view: NSView) -> NSTableView? {
+      if let table = view as? NSTableView { return table }
+      for child in view.subviews {
+        if let table = tableIn(child) { return table }
+      }
+      return nil
+    }
+    let table = tableIn(window.contentView!)!
+    precondition(window.makeFirstResponder(table))
+    let original = store.cleanup.records.map(\.id)
+    for index in original.count > 1 ? [0, 1, 0] : [0] {
+      let up = index < table.selectedRow
+      let arrow = String(UnicodeScalar(up ? NSUpArrowFunctionKey : NSDownArrowFunctionKey)!)
+      let event = NSEvent.keyEvent(
+        with: .keyDown, location: .zero, modifierFlags: [.function, .numericPad],
+        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+        context: nil,
+        characters: arrow, charactersIgnoringModifiers: arrow, isARepeat: false,
+        keyCode: up ? 126 : 125)!
+      window.sendEvent(event)
+      try await Task.sleep(for: .milliseconds(90))
+      precondition(table.selectedRowIndexes == IndexSet(integer: index))
+    }
+    precondition(original == store.cleanup.records.map(\.id))
+    print("Receipt keyboard selection passed", original.count)
     let count = inspectAX(window, "Receipt")
     print("Receipt AX rows", count, "expected", store.cleanup.records.count)
     precondition(count == store.cleanup.records.count)

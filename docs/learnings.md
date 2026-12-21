@@ -273,3 +273,9 @@ The first 100k pair differed by 44 percent on initial scan. Four alternating pai
 ## Beta 8 handoff · agent-stack
 
 The release script also creates a validation commit. Match the release tag to the tested source commit and the hosted job to the validation commit. Check both archive bytes and the published checksum before replacing review links. Keep dated evidence sections outside substitutions. Verify the active guide, each embedded role prompt and the new regression queue after writing. A local iCloud read verifies the saved note, not arrival on a second device.
+
+### Beta 9 · selective cleanup and accessibility
+
+- Separate the reviewed file identity, the folder that grants write access and the receipt's current keyboard row. Test same-name siblings with distinct payloads and verify restored identity after rescan. A programmatic fresh flag tests folder planning only, not a real user cancel in the system panel.
+- An accessible row count can pass even when users cannot navigate the results. A SwiftUI outline list rejected a direct moveDown selector in the test harness. Send window-local arrow events and inspect selected indexes separately from accessible labels and real VoiceOver speech.
+- Merge follow-up reports by build and lane. A successful repeat can close a narrow observation without rating a broader check. Keep independent scores and engineering evidence separate.
