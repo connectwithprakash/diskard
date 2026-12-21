@@ -5,7 +5,7 @@ import XCTest
 
 final class TipChecks: XCTestCase {
   @MainActor func testSimulatedTip() async throws {
-    let url = try XCTUnwrap(Bundle.module.url(forResource: "Tips", withExtension: "storekit"))
+    let url = try XCTUnwrap(Bundle.main.url(forResource: "Tips", withExtension: "storekit"))
     let session = try SKTestSession(contentsOf: url)
     session.disableDialogs = true
     let id = "org.diskard.Mac.tip.coffee"

@@ -1,0 +1,35 @@
+name: TipTests
+settings:
+  base:
+    CODE_SIGN_IDENTITY: "-"
+    GENERATE_INFOPLIST_FILE: YES
+    SWIFT_VERSION: "5.0"
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+targets:
+  TipHost:
+    type: application
+    platform: macOS
+    sources:
+      - Host.swift
+      - path: Tests/Tips.storekit
+        buildPhase: resources
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: org.diskard.TipHost
+  HostedTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - Tests/TipChecks.swift
+    dependencies:
+      - target: TipHost
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: org.diskard.TipHost.tests
+      TEST_HOST: "$(BUILT_PRODUCTS_DIR)/TipHost.app/Contents/MacOS/TipHost"
+      BUNDLE_LOADER: "$(TEST_HOST)"
+schemes:
+  TipHost:
+    build:
+      targets:
+        TipHost: all
+    test:
+      targets: [HostedTests]

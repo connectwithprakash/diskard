@@ -1,11 +1,12 @@
 name: Isolated Mac Trash verification
 on:
   push:
-    branches: [validation/mac-beta9]
+    branches: [validation/mac-beta9, validation/tip-beta9]
 permissions:
   contents: read
 jobs:
   recovery:
+    if: github.ref_name == 'validation/mac-beta9'
     strategy:
       fail-fast: false
       matrix:
@@ -27,7 +28,7 @@ jobs:
           bash apps/macos/build.sh --sandbox-test
           bash apps/macos/build.sh --test
   simulated-tip:
-    runs-on: macos-26
+    runs-on: macos-15-intel
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
