@@ -907,6 +907,47 @@ import SwiftUI
       "DM01-DM03 demo isolation, navigation, change, history, failure, retry, restore and reset passed"
     )
   }
+  @MainActor static func expansion(_ root: URL) async throws {
+    let home = root.appendingPathComponent("Discover")
+    let docs = home.appendingPathComponent("Documents")
+    let fm = FileManager.default
+    try fm.createDirectory(at: docs, withIntermediateDirectories: true)
+    for name in ["one.txt", "two.txt", "bad.txt"] {
+      try Data((name == "bad.txt" ? "bbbb" : "aaaa").utf8).write(
+        to: docs.appendingPathComponent(name))
+    }
+    let old = docs.appendingPathComponent("old.dmg")
+    try Data("installer".utf8).write(to: old)
+    try fm.setAttributes(
+      [.modificationDate: Date(timeIntervalSince1970: 1_000_000_000)], ofItemAtPath: old.path)
+    let store = Store(defaults: nil, home: home.path)
+    store.add([home])
+    store.interval = 1
+    store.tick(.distantFuture)
+    try await wait(store)
+    let report = store.snapshot!.report
+    let categories = Array(report.categories.keys)
+    let index = store.index!
+    let matches = try Discovery.find(
+      index, categories: categories, home: home.path, demo: false, duplicates: true)
+    precondition(matches.count == 1 && matches[0].file.name == "two.txt")
+    let large = try Discovery.find(
+      index, categories: categories, home: home.path, demo: false, duplicates: false)
+    precondition(large.map { $0.file.name } == ["old.dmg"])
+    let keeper = matches[0].keep!
+    store.plan.add(PlannedItem(row: matches[0].file, cache: false, keep: keeper))
+    store.chooseItem(keeper, true)
+    store.tick(.distantFuture)
+    precondition(store.plan.items.count == 1 && store.worker == nil)
+    try Data("edit".utf8).write(to: keeper.url)
+    store.plan.validate()
+    precondition(!store.plan.checked && !store.plan.invalid.isEmpty)
+    store.interval = 0
+    precondition(store.nextScan == nil)
+    let tiles = StorageTools.tiles(report.slices, in: CGRect(x: 0, y: 0, width: 100, height: 100))
+    precondition(abs(tiles.reduce(0.0) { $0 + $1.1.width * $1.1.height } - 10000) < 0.01)
+    print("EX01-04 exact comparison, keeper, old installer, scheduling and map passed")
+  }
   @MainActor static func main() async throws {
     _ = NSApplication.shared
     let fm = FileManager.default
@@ -920,6 +961,7 @@ import SwiftUI
       [UInt64(0), 1, 2].map(examinedCount) == [
         "0 entries examined", "1 entry examined", "2 entries examined",
       ])
+    try await expansion(root)
     let probe = Store(defaults: nil)
     var refreshes = 0
     let observer = probe.objectWillChange.sink { refreshes += 1 }

@@ -107,6 +107,26 @@ struct Location: Identifiable {
     defaults?.removeObject(forKey: isDemo ? "sample.summary.v1" : "summary.v1")
     defaults?.set(true, forKey: isDemo ? "sample.needsReconciliation" : "needsReconciliation")
   }
+  @Published var toolsOpen = false
+  @Published var interval = 0 {
+    didSet {
+      guard !isDemo else { return }
+      defaults?.set(interval, forKey: "schedule.days")
+      nextScan = interval == 0 ? nil : Date().addingTimeInterval(Double(interval) * 86400)
+    }
+  }
+  @Published var nextScan: Date? {
+    didSet { if !isDemo { defaults?.set(nextScan, forKey: "schedule.next") } }
+  }
+  func tick(_ now: Date) {
+    guard !isDemo, interval > 0, let due = nextScan, now >= due, !locations.isEmpty,
+      expired.isEmpty, worker == nil, !toolsOpen, !plan.reviewing, !plan.showingExcluded,
+      !reviewing,
+      !cleanup.running, !cleanup.showing, plan.items.isEmpty, selected == nil
+    else { return }
+    nextScan = now.addingTimeInterval(Double(interval) * 86400)
+    scan(manual: false)
+  }
   @Published var plan: Planning
   private(set) var index: ScanIndex?
   private var investigations: [ArtifactPage: ArtifactSelection] = [:]
@@ -193,6 +213,12 @@ struct Location: Identifiable {
     historyFile: URL? = nil, isDemo: Bool = false
   ) {
     self.isDemo = isDemo
+    if !isDemo, let days = defaults?.integer(forKey: "schedule.days"), [1, 7].contains(days) {
+      interval = days
+      nextScan =
+        defaults?.object(forKey: "schedule.next") as? Date
+        ?? Date().addingTimeInterval(Double(days) * 86400)
+    }
     appearance =
       Appearance(
         rawValue: defaults?.string(forKey: isDemo ? "sample.appearance" : "appearance") ?? "")

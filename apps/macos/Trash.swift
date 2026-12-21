@@ -45,6 +45,13 @@ struct MoveRecord: Identifiable {
       (reference as NSURL).filePathURL?.path == row.path,
       Planning.allowed(row, home: home, cache: item.cache)
     else { return .skipped }
+    if let keep = item.keep {
+      guard paths.contains(where: { $0 == "/" || keep.path.hasPrefix($0 + "/") }),
+        Discovery.equal(row, keep, home: home),
+        Planning.allowed(row, home: home, cache: item.cache),
+        (reference as NSURL).filePathURL?.path == row.path
+      else { return .skipped }
+    }
     var destination: NSURL?
     do {
       try fm.trashItem(at: reference, resultingItemURL: &destination)
@@ -172,7 +179,7 @@ extension Store {
     guard canPlan, plan.items.isEmpty, !cleanup.running else { return }
     for entry in cleanup.retryable {
       if let item = candidate(entry.item.row), item.cache == entry.item.cache {
-        plan.add(item)
+        plan.add(entry.item)
       }
     }
     cleanup.showing = false

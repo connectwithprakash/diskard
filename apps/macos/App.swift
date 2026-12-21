@@ -30,6 +30,7 @@ struct SessionContent: View {
       .onAppear { store.launch() }.onReceive(
         Timer.publish(every: 3600, on: .main, in: .common).autoconnect()
       ) { store.history.prune($0) }
+      .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { store.tick($0) }
       .onDisappear {
         store.cleanup.stopping = true
         store.plan.clear()

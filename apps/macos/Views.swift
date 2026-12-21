@@ -127,6 +127,10 @@ struct Content: View {
                 }
               }
               Spacer()
+              if store.selected == nil && store.canPlan {
+                Button("Explore…") { store.toolsOpen = true }.help(
+                  "Storage map, large files and duplicates")
+              }
               if !store.cleanup.records.isEmpty {
                 Button("Receipt") { store.cleanup.showing = true }
               }
@@ -263,6 +267,7 @@ struct Content: View {
           }.padding(DiskStyle.page).frame(
             maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading
           )
+          .sheet(isPresented: $store.toolsOpen) { StorageTools(store: store) }
           .sheet(
             isPresented: Binding(
               get: { store.cleanup.showing || store.plan.reviewing },
@@ -662,6 +667,10 @@ struct StorageSettings: View {
         Link(
           "View the project on GitHub",
           destination: URL(string: "https://github.com/connectwithprakash/diskard")!)
+      }
+      if !store.isDemo {
+        MonitorSettings(store: store)
+        TipSettings()
       }
     }.formStyle(.grouped).frame(width: 530, height: 560)
   }

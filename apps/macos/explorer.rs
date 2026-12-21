@@ -47,6 +47,7 @@ struct File {
 #[serde(default)]
 pub struct Query {
     category: String,
+    inventory: bool,
     group: Option<PathBuf>,
     search: String,
     extension: String,
@@ -244,6 +245,31 @@ impl Index {
 
     pub fn query(&self, mut q: Query) -> Option<Value> {
         let tree = self.0.get(q.category.as_str())?;
+        if q.inventory {
+            let mut rows = Vec::new();
+            let mut next = q.page;
+            for d in tree.dirs.iter().skip(q.page) {
+                next += 1;
+                for f in &d.files {
+                    if f.bytes < q.minimum {
+                        continue;
+                    }
+                    let Some(stamp) = f.modified else { continue };
+                    let path = d.path.join(tree.name(f));
+                    if let Some(path) = path.to_str() {
+                        rows.push(json!({"path":path,"folder":false,"depth":0,"expanded":false,
+                        "files":1,"bytes":f.bytes,"modified":stamp,
+                        "identity":format!("{}:{}:{}:{}:{}",f.device,f.inode,f.bytes,stamp,f.nanos)}));
+                    }
+                }
+                if rows.len() >= 512 || next - q.page >= 512 {
+                    break;
+                }
+            }
+            return Some(
+                json!({"files":rows.len(),"bytes":0,"total":tree.dirs.len(),"page":next,"rows":rows}),
+            );
+        }
         q.search = q.search.trim().to_lowercase();
         q.extension = q.extension.trim().trim_start_matches('.').to_lowercase();
         Some(tree.page(&q))

@@ -125,7 +125,7 @@ fn library(sample: Sample) -> Option<(Index, serde_json::Value)> {
         add(
             "Documents",
             &format!("Documents/Research/Field notes from the northern coast - edition {n:03}.pdf"),
-            n * 150_000,
+            if n <= 3 { 300_000 } else { n * 150_000 },
         );
     }
     let artifacts = index.artifacts(Some(home));

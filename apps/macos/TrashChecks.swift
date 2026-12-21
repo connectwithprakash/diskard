@@ -71,6 +71,28 @@ import AppKit
       recovered == Data(left.path.utf8)
         && store.index!.page(twins)!.rows.contains { $0.key == chosen.key })
     print("Nested selective move, twin preservation and restored identity passed")
+    try untouched.write(to: left)
+    store.scan()
+    try await settle()
+    let found = try Discovery.find(
+      store.index!, categories: ["Documents"], home: home.path, demo: false, duplicates: true)
+    guard let duplicate = found.first(where: { $0.file.path == left.path }),
+      let keeper = duplicate.keep, keeper.path == right.path
+    else { exit(1) }
+    store.plan.add(PlannedItem(row: duplicate.file, cache: false, keep: keeper))
+    store.reviewPlan()
+    store.plan.validate()
+    store.confirmMove()
+    try await settle()
+    guard case .moved(let trash?) = store.cleanup.records.first?.result else { exit(1) }
+    let retained = try Data(contentsOf: right)
+    precondition(retained == untouched)
+    try fm.moveItem(at: trash, to: left)
+    let restoredCopy = try Data(contentsOf: left)
+    precondition(restoredCopy == untouched)
+    store.scan()
+    try await settle()
+    print("EX01 verified duplicate Trash, preserved keeper and recovery")
     let first = row("approved.txt")
     let second = row("changed.txt")
     let expected = try Data(contentsOf: first.url)

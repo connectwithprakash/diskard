@@ -1,0 +1,368 @@
+import CryptoKit
+import StoreKit
+import SwiftUI
+
+struct Discovery: Identifiable, Sendable {
+  let file: ItemRow
+  let reason: String
+  var keep: ItemRow? = nil
+  var id: String { file.key }
+
+  static func stream(_ row: ItemRow, _ body: (FileHandle) throws -> Void) throws {
+    let fd = open(row.path, O_RDONLY | O_NOFOLLOW_ANY | O_NONBLOCK | O_CLOEXEC)
+    guard fd >= 0 else { throw CocoaError(.fileReadNoPermission) }
+    let file = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+    defer { try? file.close() }
+    var s = stat()
+    guard fstat(fd, &s) == 0, s.st_mode & S_IFMT == S_IFREG, s.st_uid == getuid(), s.st_nlink == 1,
+      ItemRow.resident(flags: s.st_flags, name: row.name),
+      row.identity
+        == "\(UInt32(bitPattern:s.st_dev)):\(s.st_ino):\(s.st_size):\(s.st_mtimespec.tv_sec):\(s.st_mtimespec.tv_nsec)"
+    else { throw CocoaError(.fileReadUnknown) }
+    try body(file)
+  }
+  static func digest(_ row: ItemRow) throws -> Data {
+    var hash = SHA256()
+    try stream(row) { handle in
+      while let data = try handle.read(upToCount: 1_048_576), !data.isEmpty {
+        try Task.checkCancellation()
+        hash.update(data: data)
+      }
+    }
+    return Data(hash.finalize())
+  }
+  static func equal(_ a: ItemRow, _ b: ItemRow, home: String?) -> Bool {
+    guard a.path != b.path, a.bytes == b.bytes,
+      [a, b].allSatisfy({ Planning.allowed($0, home: home, cache: false) })
+    else { return false }
+    do {
+      try stream(a) { left in
+        try stream(b) { right in
+          var count: UInt64 = 0
+          while let data = try left.read(upToCount: 1_048_576), !data.isEmpty {
+            try Task.checkCancellation()
+            guard try right.read(upToCount: data.count) == data else {
+              throw CocoaError(.fileReadCorruptFile)
+            }
+            count += UInt64(data.count)
+          }
+          guard count == a.bytes, (try right.read(upToCount: 1))?.isEmpty != false else {
+            throw CocoaError(.fileReadUnknown)
+          }
+        }
+      }
+      return a.access() == .local && b.access() == .local
+    } catch { return false }
+  }
+  static func find(
+    _ index: ScanIndex, categories: [String], home: String?, demo: Bool, duplicates: Bool
+  ) throws -> [Discovery] {
+    var result = [Discovery]()
+    var buckets = [UInt64: [ItemRow]]()
+    let root = demo ? DemoLibrary.mac : home
+    guard let root else { throw CocoaError(.fileReadNoPermission) }
+    for category in categories.sorted() {
+      var query = ItemQuery(category: category, inventory: true, minimum: duplicates ? 1 : 0)
+      while true {
+        try Task.checkCancellation()
+        guard let batch = index.page(query) else { throw CocoaError(.fileReadUnknown) }
+        for row in batch.rows where Planning.personalPath(row, home: root) {
+          if duplicates {
+            buckets[row.bytes, default: []].append(row)
+            continue
+          }
+          let old =
+            ["pkg", "dmg"].contains(row.url.pathExtension.lowercased())
+            && (row.modified ?? Int64.max) < Int64(Date().timeIntervalSince1970) - 90 * 86400
+          guard old || row.bytes >= 100_000_000,
+            Planning.allowed(row, home: home, cache: false, isDemo: demo)
+          else { continue }
+          result.append(
+            Discovery(
+              file: row,
+              reason: old ? "Installer modified over 90 days ago" : "Large file · 100 MB or more"))
+        }
+        if batch.page >= batch.total { break }
+        query.page = batch.page
+      }
+    }
+    for group in buckets.values where group.count > 1 {
+      var originals = [Data: ItemRow]()
+      for row in group.sorted(by: { $0.path < $1.path }) {
+        try Task.checkCancellation()
+        guard Planning.allowed(row, home: home, cache: false, isDemo: demo) else { continue }
+        let key: Data
+        if demo {
+          guard row.path.hasPrefix(DemoLibrary.mac + "/Documents/Research/Field notes"),
+            row.bytes == 300000
+          else { continue }
+          key = Data()
+        } else {
+          guard let digest = try? digest(row) else { continue }
+          key = digest
+        }
+        if let other = originals[key] {
+          if demo || equal(row, other, home: home) {
+            result.append(
+              Discovery(
+                file: row, reason: demo ? "Simulated duplicate" : "Identical contents", keep: other)
+            )
+          }
+        } else {
+          originals[key] = row
+        }
+      }
+    }
+    try Task.checkCancellation()
+    return result.sorted {
+      $0.file.bytes == $1.file.bytes ? $0.file.path < $1.file.path : $0.file.bytes > $1.file.bytes
+    }
+  }
+}
+
+struct StorageTools: View {
+  @ObservedObject var store: Store
+  @State private var tab = 0
+  @State private var results = [Discovery]()
+  @State private var busy = false
+  @State private var status = ""
+  @State private var operation: Task<[Discovery], Error>?
+  @State private var hidden = false
+  @State private var generation = UUID()
+  static func tiles(_ slices: [Slice], in rect: CGRect) -> [(Slice, CGRect)] {
+    let items = slices.filter { $0.group.bytes > 0 }
+    guard let first = items.first else { return [] }
+    if items.count == 1 { return [(first, rect)] }
+    let total = items.reduce(0.0) { $0 + Double($1.group.bytes) }
+    var n = 1
+    var sum = Double(first.group.bytes)
+    while sum < total / 2 && n < items.count - 1 {
+      sum += Double(items[n].group.bytes)
+      n += 1
+    }
+    let wide = rect.width > rect.height
+    let (a, b) = rect.divided(
+      atDistance: (wide ? rect.width : rect.height) * sum / total,
+      from: wide ? .minXEdge : .minYEdge)
+    return tiles(Array(items.prefix(n)), in: a) + tiles(Array(items.dropFirst(n)), in: b)
+  }
+  func stop() {
+    generation = UUID()
+    operation?.cancel()
+    operation = nil
+    busy = false
+  }
+  func run() {
+    guard let index = store.index, let report = store.snapshot?.report, store.canPlan else {
+      return
+    }
+    let demo = store.isDemo
+    let home = store.plan.root
+    let duplicates = tab == 2
+    let categories = Array(report.categories.keys)
+    let token = UUID()
+    generation = token
+    busy = true
+    status = ""
+    results = []
+    let task = Task.detached(priority: .utility) {
+      try Discovery.find(
+        index, categories: categories, home: home, demo: demo, duplicates: duplicates)
+    }
+    operation = task
+    Task {
+      let response = await task.result
+      guard generation == token else { return }
+      busy = false
+      guard index === store.index, store.canPlan else {
+        status = "Scan changed. Refresh and try again."
+        return
+      }
+      switch response {
+      case .success(let items):
+        results = items
+        status = items.isEmpty ? "No eligible matches in scanned locations." : ""
+      case .failure: status = "Couldn’t finish checking files. Try again."
+      }
+    }
+  }
+  func open(_ category: String) {
+    store.toolsOpen = false
+    store.selected = category
+  }
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      HStack {
+        Text("Explore storage").font(.title2.bold())
+        Spacer()
+        Button("Done") { store.toolsOpen = false }.keyboardShortcut(.cancelAction)
+      }
+      Picker("View", selection: $tab) {
+        Text("Storage map").tag(0)
+        Text("Large files & installers").tag(1)
+        Text("Duplicates").tag(2)
+      }.labelsHidden().pickerStyle(.segmented)
+      if tab == 0, let report = store.snapshot?.report {
+        GeometryReader { area in
+          ForEach(Self.tiles(report.slices, in: CGRect(origin: .zero, size: area.size)), id: \.0.id)
+          { slice, rect in
+            Button {
+              open(slice.id)
+            } label: {
+              ZStack {
+                RoundedRectangle(cornerRadius: 6).fill(slice.color.opacity(0.22))
+                if rect.width > 74 && rect.height > 42 {
+                  VStack {
+                    Text(slice.id).bold().lineLimit(1)
+                    Text(size(slice.group.bytes))
+                  }.padding(4)
+                }
+              }.frame(width: max(0, rect.width - 2), height: max(0, rect.height - 2)).clipped()
+            }.buttonStyle(.plain).position(x: rect.midX, y: rect.midY).accessibilityLabel(
+              slice.id + ", " + size(slice.group.bytes))
+          }
+        }.frame(height: 164)
+        List(report.slices) { slice in
+          Button {
+            open(slice.id)
+          } label: {
+            HStack {
+              Label(slice.id, systemImage: slice.symbol)
+              Spacer()
+              Text(size(slice.group.bytes))
+            }.contentShape(Rectangle())
+          }.buttonStyle(.plain)
+        }
+      } else {
+        Text(
+          tab == 2
+            ? store.copyForMode(
+              "Compare eligible local files byte for byte. Large files can take time. One matching copy stays protected.",
+              "Compare fictional files only. No personal files are read.")
+            : "Review personal files over 100 MB and installers at least 90 days old. Check that you still need each file."
+        ).fixedSize(horizontal: false, vertical: true)
+        HStack {
+          if busy {
+            ProgressView().controlSize(.small)
+            Button("Stop") {
+              stop()
+              status = "Stopped."
+            }
+          } else {
+            Button(tab == 2 ? "Compare files" : "Find files") { run() }.scanAction()
+          }
+          Spacer()
+          Toggle("Show hidden", isOn: $hidden)
+        }
+        if !status.isEmpty { Text(status).foregroundStyle(.secondary) }
+        List(results.filter { hidden || !store.plan.hidden($0.file) }) { match in
+          VStack(alignment: .leading, spacing: 5) {
+            HStack {
+              Text(match.reason).font(.headline)
+              Spacer()
+              Text(size(match.file.bytes))
+            }
+            Text(match.file.path).textSelection(.enabled)
+            if let keep = match.keep {
+              Text("Keep · " + keep.path).foregroundStyle(.secondary).textSelection(.enabled)
+            }
+            HStack {
+              let row = match.file
+              let blocked = store.plan.items.contains {
+                $0.row.path == match.keep?.path || $0.keep?.path == row.path
+              }
+              Toggle(
+                "Include in cleanup",
+                isOn: Binding(
+                  get: { store.plan.contains(row) },
+                  set: { value in
+                    if !value {
+                      store.plan.remove(row.key)
+                    } else if var item = store.candidate(row) {
+                      item.keep = match.keep
+                      store.plan.add(item)
+                    }
+                  })
+              ).disabled(blocked).accessibilityLabel("Include " + row.actionName)
+              Spacer()
+              if !store.isDemo {
+                Button("Reveal") {
+                  if row.access() == .local {
+                    NSWorkspace.shared.activateFileViewerSelecting([row.url])
+                  }
+                }
+              }
+              Button(store.plan.hidden(row) ? "Unhide" : "Hide") {
+                store.plan.hide(row, !store.plan.hidden(row))
+              }
+            }
+          }.padding(.vertical, 5)
+        }
+        Text("\(store.plan.items.count) selected · Choose Done to review your plan.")
+          .foregroundStyle(.secondary)
+      }
+    }.padding(20).frame(width: 560, height: 410)
+      .onChange(of: tab) {
+        stop()
+        results = []
+        status = ""
+      }.onDisappear { stop() }
+  }
+}
+
+struct MonitorSettings: View {
+  @ObservedObject var store: Store
+  var body: some View {
+    Section("Storage monitoring") {
+      Picker("Refresh", selection: $store.interval) {
+        Text("Off").tag(0)
+        Text("Daily").tag(1)
+        Text("Weekly").tag(7)
+      }
+      if let due = store.nextScan {
+        Text("Next refresh · " + due.formatted())
+        Text("Runs while Overview is open. Pauses during cleanup. Never moves files.").font(
+          .caption)
+      }
+      if let space = store.capacityNow {
+        Label(
+          size(space.free) + " available" + (space.free < 10_000_000_000 ? " · Low space" : ""),
+          systemImage: "internaldrive")
+      }
+    }
+  }
+}
+
+struct TipSettings: View {
+  static let id = "org.diskard.Mac.tip.coffee"
+  @State private var product: Product?
+  @State private var status = ""
+  @State private var busy = false
+  var body: some View {
+    Section("Support Diskard") {
+      Text("All features are free. A one-time tip helps fund development.")
+      Button(product.map { "Leave a tip · " + $0.displayPrice } ?? "Check tip availability") {
+        busy = true
+        Task {
+          defer { busy = false }
+          do {
+            if let product {
+              switch try await product.purchase() {
+              case .success(.verified(let transaction)):
+                await transaction.finish()
+                status = "Thank you for supporting Diskard."
+              case .userCancelled: status = "Cancelled."
+              case .pending: status = "Awaiting approval."
+              default: status = "Purchase couldn’t be verified."
+              }
+            } else {
+              product = try await Product.products(for: [Self.id]).first { $0.type == .consumable }
+              status = product == nil ? "Tips are unavailable in this build." : ""
+            }
+          } catch { status = "Store unavailable. Please try later." }
+        }
+      }.disabled(busy)
+      if !status.isEmpty { Text(status) }
+    }
+  }
+}

@@ -21,6 +21,7 @@ extension ItemRow {
 struct PlannedItem: Identifiable {
   let row: ItemRow
   let cache: Bool
+  var keep: ItemRow? = nil
   var id: String { row.key }
   var risk: String {
     if cache {
@@ -178,12 +179,20 @@ struct Planning {
     guard !contains(item.row), !items.contains(where: { $0.row.path == item.row.path }) else {
       return
     }
+    guard
+      !items.contains(where: { $0.keep?.path == item.row.path || $0.row.path == item.keep?.path })
+    else { return }
     items.append(item)
     checked = false
   }
   mutating func validate() {
     for item in items where !Self.allowed(item.row, home: root, cache: item.cache, isDemo: isDemo) {
       invalid.insert(item.id)
+    }
+    for item in items {
+      if let keep = item.keep, !Self.allowed(keep, home: root, cache: false, isDemo: isDemo) {
+        invalid.insert(item.id)
+      }
     }
     checked = invalid.isEmpty && !items.isEmpty
   }
@@ -211,7 +220,8 @@ extension Store {
     return Set(shown.prefix(plan.expanded ? shown.count : 2).map(\.key))
   }
   func candidate(_ row: ItemRow) -> PlannedItem? {
-    guard canPlan, !plan.items.contains(where: { $0.row.path == row.path && $0.id != row.key })
+    guard canPlan, !plan.items.contains(where: { $0.keep?.path == row.path }),
+      !plan.items.contains(where: { $0.row.path == row.path && $0.id != row.key })
     else { return nil }
     let cache = suggestions.contains { $0.key == row.key }
     guard Planning.allowed(row, home: plan.root, cache: cache, isDemo: isDemo) else { return nil }
@@ -325,6 +335,7 @@ struct PlanReview: View {
               }
               Text(item.row.path).font(.callout).textSelection(.enabled).fixedSize(
                 horizontal: false, vertical: true)
+              if let keep = item.keep { Text("Keep · " + keep.path).textSelection(.enabled) }
               Text(item.risk).foregroundStyle(.secondary)
               if item.cache && store.plan.hidden(item.row) { Text("Hidden from suggestions") }
               if store.plan.invalid.contains(item.id) {
