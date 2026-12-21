@@ -279,3 +279,12 @@ The release script also creates a validation commit. Match the release tag to th
 - Separate the reviewed file identity, the folder that grants write access and the receipt's current keyboard row. Test same-name siblings with distinct payloads and verify restored identity after rescan. A programmatic fresh flag tests folder planning only, not a real user cancel in the system panel.
 - An accessible row count can pass even when users cannot navigate the results. A SwiftUI outline list rejected a direct moveDown selector in the test harness. Send window-local arrow events and inspect selected indexes separately from accessible labels and real VoiceOver speech.
 - Merge follow-up reports by build and lane. A successful repeat can close a narrow observation without rating a broader check. Keep independent scores and engineering evidence separate.
+
+### Expanded Beta 9 · comparison and payment testing
+
+- Bind a duplicate recommendation to both identities. Preserve the keeper through retry, check both files before execution and compare the streams again. Test equal lengths with unequal contents and replace the keeper after selection. Byte equality says nothing about actual free space.
+- Bound native inventory transfers inside one directory. Paging by directory alone still sends an entire large folder. The 1,025-file case checks 512, 512 and 1 unique paths.
+- Standalone StoreKitTest initialization aborted in XCTestLibrary on the development Mac and surfaced a crash dialog. Linking XCTest alone did not solve this. Use an isolated XCTest target and disposable runner from the outset. Keep test prices and product simulations separate from production approval.
+- Running native builds alongside Rust documentation tests sharing the same output directory produced E0460. Sequential verification passed. Check both exit codes and final scenario markers.
+- Give independent experiments their own named workflow and validation branch. Bundling an unrelated failing StoreKit job with recovery generated misleading Trash failure alerts. Keep failure reporting enabled. Confirm the final run of each workflow on the same revision, including executed test counts.
+- For StoreKit use an app-hosted XCTest and match the framework architecture. The package-only transaction returned notEntitled, and Intel Xcode 16.4 reported an arm64e-only StoreKitTest framework. The Apple Silicon hosted test passed. A test host does not verify purchase UI or live configuration.

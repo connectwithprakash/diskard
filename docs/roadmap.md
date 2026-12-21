@@ -30,7 +30,7 @@ These numbers sequence product milestones. They do not retag the [Rust release](
 | v0.6 | Explorer can resolve and distinguish targets. | Start with reviewed local files such as downloaded installers. All planning is read-only. Validate the multi-category flow with synthetic candidates if access is restricted. |
 | v0.7 | Review and identity checks pass. | Restrict writes to validated local items. Verify recovery through Trash before considering an in-app restore action. |
 | v0.8 | Safe execution is proven for the initial set. | Prioritize Xcode build outputs and package caches. Surface other tools read-only when confidently identified. Unknown ownership stays locked. |
-| v0.9 | Category identities and permission scope are stable. | Manual scans only. Require opt-in for local aggregate snapshots. Decide payment feasibility here. A delayed tip option never blocks free distribution. |
+| v0.9 | Category identities and permission scope are stable. | Manual scans by default. Beta 9 adds optional scheduled refresh while Overview is open. Require opt-in for local aggregate snapshots. Decide payment feasibility here. A delayed tip option never blocks free distribution. |
 | v1.0 | Beta findings are triaged and feature scope is frozen. | Fix defects, validate clean installation and upgrade, publish support and privacy information. An approved build awaiting publication is a release candidate. |
 
 ## Release discipline
@@ -42,7 +42,7 @@ These numbers sequence product milestones. They do not retag the [Rust release](
 
 ## Expanded release gates
 
-Beta 9 (build 16) completes UC01-04, EX01-05 and H07. Explicit content comparison adds I/O, so require opt-in and cancellation. Schedules operate while open to avoid a privileged helper. Store availability never gates cleanup.
+Beta 9 (build 16) targets UC01-04, EX01-05 and H07. Explicit content comparison adds I/O, so require opt-in and cancellation. Schedules operate while open to avoid a privileged helper. Store availability never gates cleanup.
 
 Beta 10 freezes features and closes review, accessibility, onboarding, performance and consistency gaps. RC1 repeats all gates on the signed candidate before free v1.0 distribution.
 
