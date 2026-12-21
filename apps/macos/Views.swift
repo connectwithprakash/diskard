@@ -205,7 +205,10 @@ struct Content: View {
                         HStack {
                           Label("Startup disk", systemImage: "internaldrive").font(.headline)
                           Spacer()
-                          Text("\(size(v.free)) available").font(.title3.bold()).monospacedDigit()
+                          Text(
+                            "\(size(v.free)) available"
+                              + (v.free < 10_000_000_000 ? " · Low space" : "")
+                          ).font(.title3.bold()).monospacedDigit()
                         }
                         ProgressView(value: Double(v.total - v.free), total: Double(v.total))
                           .accessibilityLabel("Used storage")

@@ -753,6 +753,21 @@ import SwiftUI
     store.scanMac()
     try await wait(store)
     let base = store.snapshot!.report
+    let demoMatches = try Discovery.find(
+      store.index!, categories: Array(base.categories.keys), home: nil, demo: true, duplicates: true
+    )
+    precondition(demoMatches.count == 2 && demoMatches.allSatisfy { $0.keep != nil })
+    for dark in [false, true] {
+      let view = NSHostingView(
+        rootView: StorageTools(store: store).background(Color(nsColor: .windowBackgroundColor)))
+      view.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+      view.frame = NSRect(x: 0, y: 0, width: 560, height: 410)
+      view.layoutSubtreeIfNeeded()
+      let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+      view.cacheDisplay(in: view.bounds, to: rep)
+      try rep.representation(using: .png, properties: [:])!.write(
+        to: URL(fileURLWithPath: "target/mac/Map" + (dark ? "Dark" : "Light") + ".png"))
+    }
     precondition(
       base.files > 200 && base.categories.count == 8 && base.complete
         && store.suggestions.count == 2)

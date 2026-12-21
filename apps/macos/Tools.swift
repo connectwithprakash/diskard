@@ -84,6 +84,7 @@ struct Discovery: Identifiable, Sendable {
         }
         if batch.page >= batch.total { break }
         query.page = batch.page
+        query.offset = batch.offset ?? 0
       }
     }
     for group in buckets.values where group.count > 1 {
@@ -213,25 +214,31 @@ struct StorageTools: View {
                 RoundedRectangle(cornerRadius: 6).fill(slice.color.opacity(0.22))
                 if rect.width > 74 && rect.height > 42 {
                   VStack {
-                    Text(slice.id).bold().lineLimit(1)
+                    Text(slice.id).bold().lineLimit(1).minimumScaleFactor(0.8)
                     Text(size(slice.group.bytes))
                   }.padding(4)
                 }
               }.frame(width: max(0, rect.width - 2), height: max(0, rect.height - 2)).clipped()
-            }.buttonStyle(.plain).position(x: rect.midX, y: rect.midY).accessibilityLabel(
+            }.buttonStyle(.plain).help(slice.id + " · " + size(slice.group.bytes)).position(
+              x: rect.midX, y: rect.midY
+            ).accessibilityLabel(
               slice.id + ", " + size(slice.group.bytes))
           }
         }.frame(height: 164)
-        List(report.slices) { slice in
-          Button {
-            open(slice.id)
-          } label: {
-            HStack {
-              Label(slice.id, systemImage: slice.symbol)
-              Spacer()
-              Text(size(slice.group.bytes))
-            }.contentShape(Rectangle())
-          }.buttonStyle(.plain)
+        ScrollView {
+          VStack(spacing: 10) {
+            ForEach(report.slices) { slice in
+              Button {
+                open(slice.id)
+              } label: {
+                HStack {
+                  Label(slice.id, systemImage: slice.symbol)
+                  Spacer()
+                  Text(size(slice.group.bytes))
+                }.contentShape(Rectangle())
+              }.buttonStyle(.plain)
+            }
+          }
         }
       } else {
         Text(
@@ -335,6 +342,14 @@ struct MonitorSettings: View {
 
 struct TipSettings: View {
   static let id = "org.diskard.Mac.tip.coffee"
+  static func settleTips() async {
+    for await update in StoreKit.Transaction.unfinished {
+      if case .verified(let tip) = update, tip.productID == id { await tip.finish() }
+    }
+    for await update in StoreKit.Transaction.updates {
+      if case .verified(let tip) = update, tip.productID == id { await tip.finish() }
+    }
+  }
   @State private var product: Product?
   @State private var status = ""
   @State private var busy = false
@@ -348,7 +363,7 @@ struct TipSettings: View {
           do {
             if let product {
               switch try await product.purchase() {
-              case .success(.verified(let transaction)):
+              case .success(.verified(let transaction)) where transaction.productID == Self.id:
                 await transaction.finish()
                 status = "Thank you for supporting Diskard."
               case .userCancelled: status = "Cancelled."

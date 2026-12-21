@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 struct ItemQuery: Encodable, Equatable, Sendable {
   let category: String
   var inventory = false
+  var offset = 0
   var group: String?
   var search = ""
   var `extension` = ""
@@ -38,6 +39,7 @@ struct ItemQuery: Encodable, Equatable, Sendable {
 
 struct ItemPage: Decodable, Sendable {
   let page, total: Int
+  let offset: Int?
   let files, bytes: UInt64
   let focus: String?
   let rows: [ItemRow]
@@ -307,7 +309,8 @@ struct ExplorerView: View {
       TextField("Extension", text: field(\.extension)).focused($focus, equals: "extension").frame(
         width: DiskStyle.extensionWidth
       ).textFieldStyle(
-        .roundedBorder).accessibilityLabel("File extension")
+        .roundedBorder
+      ).accessibilityLabel("File extension")
     }
     HStack(spacing: DiskStyle.gap) {
       Menu(model.query.minimum == 0 ? "Any size" : "≥ " + size(model.query.minimum)) {

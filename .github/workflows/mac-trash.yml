@@ -26,3 +26,14 @@ jobs:
           bash apps/macos/build.sh --trash-test
           bash apps/macos/build.sh --sandbox-test
           bash apps/macos/build.sh --test
+  simulated-tip:
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Simulate a consumable in XCTest
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: bash apps/macos/tip-test.sh

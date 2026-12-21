@@ -27,6 +27,7 @@ struct SessionContent: View {
   var body: some View {
     Content(store: store).preferredColorScheme(store.appearance.scheme)
       .navigationTitle(store.isDemo ? "Diskard · Demo Mode" : "Diskard")
+      .task { if !store.isDemo { await TipSettings.settleTips() } }
       .onAppear { store.launch() }.onReceive(
         Timer.publish(every: 3600, on: .main, in: .common).autoconnect()
       ) { store.history.prune($0) }

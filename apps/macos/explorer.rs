@@ -48,6 +48,7 @@ struct File {
 pub struct Query {
     category: String,
     inventory: bool,
+    offset: usize,
     group: Option<PathBuf>,
     search: String,
     extension: String,
@@ -248,9 +249,13 @@ impl Index {
         if q.inventory {
             let mut rows = Vec::new();
             let mut next = q.page;
-            for d in tree.dirs.iter().skip(q.page) {
-                next += 1;
-                for f in &d.files {
+            let mut offset = q.offset;
+            'batch: for d in tree.dirs.iter().skip(q.page) {
+                for f in d.files.iter().skip(offset) {
+                    if rows.len() == 512 {
+                        break 'batch;
+                    }
+                    offset += 1;
                     if f.bytes < q.minimum {
                         continue;
                     }
@@ -262,12 +267,14 @@ impl Index {
                         "identity":format!("{}:{}:{}:{}:{}",f.device,f.inode,f.bytes,stamp,f.nanos)}));
                     }
                 }
+                offset = 0;
+                next += 1;
                 if rows.len() >= 512 || next - q.page >= 512 {
                     break;
                 }
             }
             return Some(
-                json!({"files":rows.len(),"bytes":0,"total":tree.dirs.len(),"page":next,"rows":rows}),
+                json!({"files":rows.len(),"bytes":0,"total":tree.dirs.len(),"page":next,"offset":offset,"rows":rows}),
             );
         }
         q.search = q.search.trim().to_lowercase();
@@ -486,6 +493,39 @@ impl Tree {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn inventory_resumes_inside_a_large_directory() {
+        let mut index = Index::default();
+        let root = Path::new("/root");
+        let meta = std::fs::metadata("Cargo.toml").unwrap();
+        for i in 0..1025 {
+            index.record("Documents", root, &root.join(format!("{i}.pdf")), &meta);
+        }
+        index.finish();
+        let mut cursor = 0;
+        let mut offset = 0;
+        let mut paths = HashSet::new();
+        for count in [512, 512, 1] {
+            let result = index
+                .query(Query {
+                    inventory: true,
+                    category: "Documents".into(),
+                    page: cursor,
+                    offset,
+                    ..Query::default()
+                })
+                .unwrap();
+            let rows = result["rows"].as_array().unwrap();
+            assert_eq!(rows.len(), count);
+            for row in rows {
+                assert!(paths.insert(row["path"].as_str().unwrap().to_owned()));
+            }
+            cursor = result["page"].as_u64().unwrap() as usize;
+            offset = result["offset"].as_u64().unwrap() as usize;
+        }
+        assert_eq!(cursor, index.0["Documents"].dirs.len());
+    }
 
     #[test]
     fn compact_pages_preserve_boundaries_and_focus() {
