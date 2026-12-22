@@ -292,32 +292,44 @@ struct SelectionControl: View {
   }
 }
 
-struct ReviewPlanButton: View {
+// Restore AppKit's actual key target after dismissal, even when the user's
+// keyboard preferences skip ordinary buttons in the Tab loop.
+struct ReviewPlanButton: NSViewRepresentable {
   @ObservedObject var store: Store
   var title = "Review"
-  @State private var initiated = false
-  @FocusState private var focused: Bool
-
-  private func open() {
-    store.reviewPlan()
-    initiated = store.plan.reviewing
+  final class Control: NSButton {
+    weak var store: Store?
+    override var acceptsFirstResponder: Bool { isEnabled }
+    override func keyDown(with event: NSEvent) {
+      guard event.keyCode == 49,
+        event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty
+      else {
+        super.keyDown(with: event)
+        return
+      }
+      if !event.isARepeat { performClick(nil) }
+    }
+    @objc func presentReview() {
+      guard let store, isEnabled, !store.plan.reviewing, !store.cleanup.showing else { return }
+      store.reviewPlan()
+      if store.plan.reviewing { store.reviewOrigin = self }
+    }
   }
 
-  var body: some View {
-    Button(title, action: open)
-      .focused($focused)
-      .onKeyPress(.space, phases: .down) { key in
-        guard focused, key.modifiers.isEmpty, !store.plan.reviewing else { return .ignored }
-        open()
-        return .handled
-      }
-      .onChange(of: store.plan.reviewing) {
-        guard initiated, !store.plan.reviewing else { return }
-        initiated = false
-        if !store.cleanup.showing && !store.plan.items.isEmpty {
-          focused = true
-        }
-      }
+  func makeNSView(context: Context) -> Control {
+    let button = Control()
+    button.bezelStyle = .rounded
+    button.setButtonType(.momentaryPushIn)
+    button.target = button
+    button.action = #selector(Control.presentReview)
+    return button
+  }
+  func updateNSView(_ button: Control, context: Context) {
+    button.title = title
+    button.store = store
+    button.isEnabled = context.environment.isEnabled
+    button.bezelColor = title == "Review" ? .controlAccentColor : nil
+    button.invalidateIntrinsicContentSize()
   }
 }
 
@@ -342,7 +354,7 @@ struct PlanTray: View {
         Spacer()
         Button("Clear plan") { store.plan.clear() }.help("Clear plan").accessibilityLabel(
           "Clear plan")
-        ReviewPlanButton(store: store).buttonStyle(.borderedProminent).disabled(
+        ReviewPlanButton(store: store).fixedSize().disabled(
           store.worker != nil)
       }.diskPanel()
     }

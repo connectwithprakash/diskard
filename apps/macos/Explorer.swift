@@ -443,7 +443,7 @@ struct ExplorerView: View {
           Button("Remove stale item") { store.plan.remove(row.key) }.accessibilityLabel(
             "Remove stale " + row.actionName)
         } else if store.retainedByPlan(row) {
-          ReviewPlanButton(store: store, title: "Review plan")
+          ReviewPlanButton(store: store, title: "Review plan").fixedSize()
         } else if item != nil {
           SelectionControl(store: store, row: row)
         } else if model.access == .changed {

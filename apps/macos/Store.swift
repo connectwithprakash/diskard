@@ -156,6 +156,17 @@ struct Location: Identifiable {
   @Published var message = ""
   @Published var started = false
   @Published var stale = false
+  weak var reviewOrigin: NSButton?
+  func restoreReviewFocus() {
+    defer { reviewOrigin = nil }
+    guard let origin = reviewOrigin, origin.isEnabled, !plan.items.isEmpty else { return }
+    DispatchQueue.main.async { [weak origin] in
+      guard let origin, let window = origin.window, window.attachedSheet == nil,
+        !origin.isHiddenOrHasHiddenAncestor
+      else { return }
+      window.makeFirstResponder(origin)
+    }
+  }
   @Published var reviewing = false
   func openCategory(_ name: String, window: NSWindow?) {
     if let window, let model = sessions[name], let field = model.lastControl,

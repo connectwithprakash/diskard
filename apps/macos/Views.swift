@@ -335,7 +335,7 @@ struct Content: View {
                   store.cleanup.showing = false
                   store.plan.reviewing = false
                 }
-              })
+              }), onDismiss: { store.restoreReviewFocus() }
           ) { CleanupSheet(store: store) }
           .sheet(isPresented: $store.plan.showingExcluded) {
             VStack {

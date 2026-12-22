@@ -61,8 +61,19 @@ import SwiftUI
     await wait()
     let ids = store.plan.items.map(\.id)
     require(ids.count == 2 && main.isKeyWindow, "review setup")
-    // The rightmost action on the populated tray opens Review.
-    let location = NSPoint(x: main.contentView!.bounds.width - 66, y: 49)
+    func reviewButton(_ view: NSView) -> ReviewPlanButton.Control? {
+      if let button = view as? ReviewPlanButton.Control, button.title == "Review" { return button }
+      for child in view.subviews {
+        if let found = reviewButton(child) { return found }
+      }
+      return nil
+    }
+    guard let origin = reviewButton(main.contentView!) else {
+      print("Missing Review button")
+      exit(1)
+    }
+    let rect = origin.convert(origin.bounds, to: nil)
+    let location = NSPoint(x: rect.midX, y: rect.midY)
     func click(_ type: NSEvent.EventType) -> NSEvent {
       NSEvent.mouseEvent(
         with: type, location: location, modifierFlags: [],
@@ -88,6 +99,8 @@ import SwiftUI
         main.attachedSheet == nil && main.isKeyWindow && store.plan.items.map(\.id) == ids
           && !store.cleanup.running && store.demo.removed.isEmpty, "cancel retains selection")
       if attempt == 1 {
+        print("Review return target", String(describing: main.firstResponder.map { type(of: $0) }))
+        require(main.firstResponder === origin, "Review first responder")
         key(main, " ", 49, [])
         await wait()
       }
