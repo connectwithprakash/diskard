@@ -21,7 +21,7 @@ Run `bash apps/macos/build.sh --offline-test` on a Mac in a graphical session. C
 Record build, ZIP digest, OS, architecture, fixture, observed outcome and sanitized evidence per check. Keep these steps separate from the Demo review. Use disposable profiles and invented data only.
 
 1. On a clean macOS 14 Apple Silicon snapshot, download through Safari. Verify the checksum and preserve quarantine. Disconnect the guest network before Finder launch. Record Gatekeeper behavior without overrides. Try Demo, search, cancel, simulate mixed failure, retry and restore. Relaunch. Repeat with a synthetic scope, testing read access and refresh only.
-2. From a separate snapshot, save a synthetic scope and history in build 17 with an unconfirmed plan. Quit and launch the candidate. Check the correct mode, history scope and consent. Verify no move, new grant or plan execution occurred.
+2. From a separate snapshot, save a synthetic scope and history in build 18 with an unconfirmed plan. Quit and launch the candidate. Check the correct mode, history scope and consent. Verify no move, new grant or plan execution occurred.
 3. With VoiceOver already enabled in a test profile, tab into a mixed Demo receipt. Navigate Down, Down, Up. Record exact speech for status, path and amount, then dismiss and verify focus. Repeat for same-name entries, compact and standard sizes and both appearances. Keep speech and keyboard evidence distinct.
 4. In a dedicated provider test account prepare two identical local documents and a third evicted copy. Confirm eviction via metadata before testing. Scan the fixture and try duplicate discovery. Verify the evicted entry cannot preview or enter a plan. Recheck residency and provider transfer evidence without opening its contents. Repeat eviction between selection and review. Stop before moving anything.
 5. On the store candidate use only an approved test storefront and test identity. Verify localized price, cancel, pending, verified completion, relaunch and offline fallback. Confirm every free feature remains available. Stop if the environment could charge a real account.
@@ -43,3 +43,11 @@ All 13 reports in run 11B06EA4-3898-46E6-85E4-D4B12DDE95ED matched the Obsidian 
 Keep the public checksum pinned to build 18. The local work has no release designation. Before promotion, assign a fresh build number and repeat the signed artifact gates. The earlier hosted permission, recovery, performance and StoreKit checks do not certify these edits.
 
 Final local run: 58 workspace tests and 11 browser tests passed. The network-denied native suite completed all 12 window cases, 10 of 10 immediate replacements, both endpoint assertions, both focused visibility actions and all three receipt cases.
+
+## Build 19 private review
+
+Source c0d477f, version 0.9.0 (19), Apple Silicon. SHA-256 of the notarized and stapled ZIP is `9a800e5869e7b51ab6b2c50efaa72cd01c28074fac113da020a21eca73e0cd9d`. The public release pins still identify Beta 11. The Developer ID signature, entitlements, archive integrity, ticket and Gatekeeper checks passed. The copy in Review Builds matched after readback. Remote hydration and actual launch are separate checks.
+
+Local validation passed formatting, strict Clippy, 58 Rust and 11 browser tests. The network-denied native executable finished all 12 window cases, both persistent plot selections, ten immediate edits, the receipt checks, focused Hide and Unhide and the final recovery marker. This uses synthetic inputs. No real payment or personal cleanup was performed.
+
+Hosted checks are configured for the validation branch with e2826f4 as the comparison revision. Until those jobs execute, do not transfer earlier hosted performance, permission, recovery or StoreKit results to build 19. [GitHub retired its macOS 14 image](https://github.com/actions/runner-images/issues/13518). Keep macOS 14 first launch, upgrade and disconnected launch on a separate disposable guest. Use a provider test account for real eviction and a prepared accessibility profile for physical keyboard and speech. Preserve the existing controlled handoff above.

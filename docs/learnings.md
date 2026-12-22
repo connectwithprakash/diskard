@@ -327,3 +327,8 @@ The release script also creates a validation commit. Match the release tag to th
 
 - The independent run reported four misses in ten valid trials while the old editor-ready test passed. Send input before reading focus, then check the resulting string and selection. Keep physical shortcut delivery separate from programmatic navigation.
 - Two identical endpoint captures exposed a false-positive chart test. Record whether the window is key, verify native hit testing and assert the selected timestamp after release. Direct delivery to a plot in an inactive window cannot establish foreground pointer routing.
+
+### Private review delivery
+
+- The local preview and the final stapled archive share a filename. Pin the digest of the final signing directory and verify the staged vault copy against it. Have the receiving Mac verify it again before extraction. Keep the extracted application outside synced storage.
+- Review the validation branch visibility separately from release visibility. On a public repository a branch can expose candidate source even with no release asset. Keep hosted checks pending when that disclosure requires a decision.
