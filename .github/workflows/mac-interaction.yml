@@ -1,13 +1,13 @@
 name: Isolated Mac interaction comparison
 on:
   push:
-    branches: [validation/mac-rc1-b20]
+    branches: [validation/mac-rc1-b20-intel]
 permissions:
   contents: read
 jobs:
   compare:
-    runs-on: macos-26
-    timeout-minutes: 20
+    runs-on: macos-15-intel
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v6
         with:
