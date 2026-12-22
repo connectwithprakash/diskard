@@ -1,6 +1,6 @@
 # RC1 verification ledger
 
-**Hold RC1 designation.** See the [build 20 verification record](build20-verification.md) for the current candidate.
+**Hold RC1 designation.** See [build 21 preparation and remaining gates](rc1-review.md) and the [public build 20 evidence](build20-verification.md).
 
 ## Historical build 18 baseline
 
