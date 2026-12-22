@@ -248,3 +248,10 @@ While a refresh runs, publish 1,000 progress changes. The counter must receive a
 ### RC1 review corrections
 - RC03. On returning from Overview to an edited category, accept the first printable key even before the editor mounts. Never forward input to another window, field or category.
 - RC04. Persist a selected measurement after release, step by actual observations, distinguish the period baseline from comparison endpoints and keep gaps unmeasured.
+
+### Build 20, build 19 review follow-up
+
+- RC04. From each of 2, 12 and 20 measurements, one Option arrow must select the same adjacent scan as the matching button. Stop at endpoints, preserve comparison dates and skip gaps.
+- Large files. Reach Hide, Show hidden and Unhide from the sheet by keyboard, including with default keyboard navigation. Keep the plan intact.
+- Overview. Align category tracks with or without counts. Keep application file counts out of speech and display.
+- Duplicates. Explain a protected copy in its inspector and offer Review. Remove the guidance when the plan clears.

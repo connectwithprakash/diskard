@@ -1,7 +1,7 @@
 name: Isolated Mac interaction comparison
 on:
   push:
-    branches: [validation/mac-rc1-b19]
+    branches: [validation/mac-rc1-b20]
 permissions:
   contents: read
 jobs:
@@ -14,7 +14,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v6
         with:
-          ref: e2826f47a8256394b442cd2e3a0a9b5ba608a07b
+          ref: c0d477fea06e5f144642cbebd6e613f519d0c6c8
           path: baseline
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
@@ -31,3 +31,13 @@ jobs:
       - name: Check regression fixtures
         if: always()
         run: bash apps/macos/build.sh --offline-test
+      - name: Verify Demo state across revisions in separate processes
+        if: always()
+        run: |
+          cp apps/macos/{build.sh,UpgradeChecks.swift} baseline/apps/macos/
+          bash baseline/apps/macos/build.sh --upgrade-check
+          bash apps/macos/build.sh --upgrade-check
+          suite=$(uuidgen)
+          state=$(mktemp -d)
+          baseline/target/mac/UpgradeChecks seed "$suite" "$state"
+          target/mac/UpgradeChecks verify "$suite" "$state"

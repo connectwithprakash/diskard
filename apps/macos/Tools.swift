@@ -125,13 +125,47 @@ struct Discovery: Identifiable, Sendable {
 }
 
 // Preserve a distinct keyboard and accessibility target inside each discovery row.
+// A lazy row can be re-created after scrolling. Consume a focus request only once.
+final class DiscoveryFocus {
+  var consumed = false
+}
+
 struct VisibilityButton: NSViewRepresentable {
   let title: String
   let row: ItemRow
+  let request: DiscoveryFocus?
   let action: () -> Void
   final class Control: NSButton {
     var handler: (() -> Void)?
+    var navigate: ((String?, Int) -> Void)?
+    var rowKey: String?
+    private weak var request: DiscoveryFocus?
+    func requestFocus(_ token: DiscoveryFocus?) {
+      request = token
+      applyFocus()
+    }
+    override func viewDidMoveToWindow() {
+      super.viewDidMoveToWindow()
+      applyFocus()
+    }
+    private func applyFocus() {
+      guard request?.consumed == false, window != nil else { return }
+      DispatchQueue.main.async { [weak self] in
+        guard let self, let request, !request.consumed, let window else { return }
+        request.consumed = window.makeFirstResponder(self)
+      }
+    }
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+      guard let navigate, event.type == .keyDown,
+        event.modifierFlags.intersection([.option, .command, .shift, .control]) == .option,
+        event.keyCode == 125 || event.keyCode == 126,
+        !(window?.firstResponder is NSTextView), !isHiddenOrHasHiddenAncestor
+      else { return super.performKeyEquivalent(with: event) }
+      navigate((window?.firstResponder as? Control)?.rowKey, event.keyCode == 125 ? 1 : -1)
+      return true
+    }
     override var acceptsFirstResponder: Bool { isEnabled }
+    override var canBecomeKeyView: Bool { isEnabled && !isHiddenOrHasHiddenAncestor }
     @objc func activateVisibility() { handler?() }
     override func keyDown(with event: NSEvent) {
       if event.keyCode == 49
@@ -155,8 +189,31 @@ struct VisibilityButton: NSViewRepresentable {
     button.title = title
     button.setAccessibilityLabel(title + " " + row.actionName)
     button.setAccessibilityIdentifier("discovery-visibility-" + row.fingerprint)
+    button.rowKey = row.key
+    button.requestFocus(request)
     button.handler = action
     button.invalidateIntrinsicContentSize()
+  }
+}
+
+// Keep the reversal control in the same AppKit key loop as the row actions.
+struct HiddenFilesToggle: NSViewRepresentable {
+  @Binding var shown: Bool
+  let request: DiscoveryFocus?
+  let navigate: (String?, Int) -> Void
+  func makeNSView(context: Context) -> VisibilityButton.Control {
+    let button = VisibilityButton.Control()
+    button.setButtonType(.switch)
+    button.title = "Show hidden"
+    button.target = button
+    button.action = #selector(VisibilityButton.Control.activateVisibility)
+    return button
+  }
+  func updateNSView(_ button: VisibilityButton.Control, context: Context) {
+    button.state = shown ? .on : .off
+    button.handler = { shown.toggle() }
+    button.navigate = navigate
+    button.requestFocus(request)
   }
 }
 
@@ -174,7 +231,12 @@ struct StorageTools: View {
   @State private var status = ""
   @State private var operation: Task<[Discovery], Error>?
   @State private var hidden = false
-  @FocusState private var actionFocus: String?
+  @State private var focusRequest: DiscoveryFocus?
+  @State private var focusKey: String?
+  func focusAction(_ key: String?) {
+    focusKey = key
+    focusRequest = DiscoveryFocus()
+  }
   @State private var generation = UUID()
   static func tiles(_ slices: [Slice], in rect: CGRect) -> [(Slice, CGRect)] {
     let items = slices.filter { $0.group.bytes > 0 }
@@ -208,6 +270,7 @@ struct StorageTools: View {
     let duplicates = tab == 2
     let categories = Array(report.categories.keys)
     let token = UUID()
+    focusRequest = nil
     generation = token
     busy = true
     status = ""
@@ -294,76 +357,96 @@ struct StorageTools: View {
               "Compare fictional files only. No personal files are read.")
             : "Review personal files of 100 MB or more and installers last modified more than 90 days ago. Check that you still need each file."
         ).fixedSize(horizontal: false, vertical: true)
-        HStack {
-          if busy {
-            ProgressView().controlSize(.small)
-            Button("Stop") {
-              stop()
-              status = "Stopped."
+        ScrollViewReader { proxy in
+          let visible = results.filter { hidden || !store.plan.hidden($0.file) }
+          HStack {
+            if busy {
+              ProgressView().controlSize(.small)
+              Button("Stop") {
+                stop()
+                status = "Stopped."
+              }
+            } else {
+              Button(tab == 2 ? "Compare files" : "Find files") { run() }.scanAction()
             }
-          } else {
-            Button(tab == 2 ? "Compare files" : "Find files") { run() }.scanAction()
+            Spacer()
+            if !results.isEmpty {
+              Text("⌥↑ ↓ to focus · Space to toggle").font(.caption).foregroundStyle(.secondary)
+            }
+            HiddenFilesToggle(shown: $hidden, request: focusKey == nil ? focusRequest : nil) {
+              current, direction in
+              let index = current.flatMap { key in visible.firstIndex { $0.id == key } }
+              let next = (index ?? (direction > 0 ? -1 : visible.count)) + direction
+              if visible.indices.contains(next) {
+                let key = visible[next].id
+                focusAction(key)
+                proxy.scrollTo(key, anchor: .center)
+              } else {
+                focusAction(nil)
+              }
+            }.fixedSize()
           }
-          Spacer()
-          Toggle("Show hidden", isOn: $hidden).focused($actionFocus, equals: "hidden")
-        }
-        if !status.isEmpty { Text(status).foregroundStyle(.secondary) }
-        ScrollView {
-          LazyVStack(alignment: .leading, spacing: 8) {
-            ForEach(results.filter { hidden || !store.plan.hidden($0.file) }) { match in
-              VStack(alignment: .leading, spacing: 5) {
-                HStack {
-                  Text(match.reason).font(.headline)
-                  Spacer()
-                  Text(size(match.file.bytes))
-                }
-                Text(match.file.path).textSelection(.enabled)
-                if let keep = match.keep {
-                  Text("Keep · " + keep.path).foregroundStyle(.secondary).textSelection(.enabled)
-                }
-                HStack {
-                  let row = match.file
-                  let blocked = store.plan.items.contains {
-                    $0.row.path == match.keep?.path || $0.keep?.path == row.path
+          if !status.isEmpty { Text(status).foregroundStyle(.secondary) }
+          ScrollView {
+            LazyVStack(alignment: .leading, spacing: 8) {
+              ForEach(visible) { match in
+                VStack(alignment: .leading, spacing: 5) {
+                  HStack {
+                    Text(match.reason).font(.headline)
+                    Spacer()
+                    Text(size(match.file.bytes))
                   }
-                  Toggle(
-                    "Include in cleanup",
-                    isOn: Binding(
-                      get: { store.plan.contains(row) },
-                      set: { value in
-                        if !value {
-                          store.plan.remove(row.key)
-                        } else if var item = store.candidate(row) {
-                          item.keep = match.keep
-                          store.plan.add(item)
+                  Text(match.file.path).textSelection(.enabled)
+                  if let keep = match.keep {
+                    Text("Keep · " + keep.path).foregroundStyle(.secondary).textSelection(.enabled)
+                  }
+                  HStack {
+                    let row = match.file
+                    let blocked = store.plan.items.contains {
+                      $0.row.path == match.keep?.path || $0.keep?.path == row.path
+                    }
+                    Toggle(
+                      "Include in cleanup",
+                      isOn: Binding(
+                        get: { store.plan.contains(row) },
+                        set: { value in
+                          if !value {
+                            store.plan.remove(row.key)
+                          } else if var item = store.candidate(row) {
+                            item.keep = match.keep
+                            store.plan.add(item)
+                          }
+                        })
+                    ).disabled(blocked).accessibilityLabel("Include " + row.actionName)
+                    Spacer()
+                    if !store.isDemo {
+                      Button("Reveal") {
+                        if row.access() == .local {
+                          NSWorkspace.shared.activateFileViewerSelecting([row.url])
                         }
-                      })
-                  ).disabled(blocked).accessibilityLabel("Include " + row.actionName)
-                  Spacer()
-                  if !store.isDemo {
-                    Button("Reveal") {
-                      if row.access() == .local {
-                        NSWorkspace.shared.activateFileViewerSelecting([row.url])
                       }
                     }
+                    let excluded = store.plan.hidden(row)
+                    let action = excluded ? "Unhide" : "Hide"
+                    VisibilityButton(
+                      title: action, row: row, request: focusKey == row.key ? focusRequest : nil
+                    ) {
+                      store.plan.hide(row, !excluded)
+                      if !hidden { focusAction(nil) }
+                    }.fixedSize()
                   }
-                  let excluded = store.plan.hidden(row)
-                  let action = excluded ? "Unhide" : "Hide"
-                  VisibilityButton(title: action, row: row) {
-                    store.plan.hide(row, !excluded)
-                    if !hidden { actionFocus = "hidden" }
-                  }.fixedSize()
-                }
-              }.padding(.vertical, 5).accessibilityElement(children: .contain)
-              Divider()
-            }
-          }.padding(4)
+                }.padding(.vertical, 5).accessibilityElement(children: .contain)
+                Divider()
+              }
+            }.padding(4)
+          }
         }
         Text("\(store.plan.items.count) selected · Choose Done to review your plan.")
           .foregroundStyle(.secondary)
       }
     }.padding(20).frame(width: 560, height: 410)
       .onChange(of: tab) {
+        focusRequest = nil
         stop()
         results = []
         status = ""

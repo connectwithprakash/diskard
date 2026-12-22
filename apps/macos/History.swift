@@ -170,7 +170,7 @@ struct ScanHistory {
 }
 
 struct HistoryView: View {
-  @State private var cursor: Date?
+  @State private var cursor: UUID?
   static func nearest(_ date: Date, in points: [Observation]) -> Observation? {
     points.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
   }
@@ -300,18 +300,23 @@ struct HistoryView: View {
   }
   func trend(_ points: [Observation], start: Observation, end: Observation) -> some View {
     let origin = points.first?.total ?? 0
-    let selected = cursor.flatMap { date in points.first { $0.date == date } }
+    let selected = points.first { $0.id == cursor }
     let position = points.firstIndex { $0.id == selected?.id }
+    func step(_ direction: Int) {
+      let current = points.firstIndex { $0.id == cursor }
+      let next = (current ?? (direction > 0 ? -1 : points.count)) + direction
+      if points.indices.contains(next) { cursor = points[next].id }
+    }
     return VStack(alignment: .leading, spacing: 8) {
       HStack {
         Text("Change since first scan in period").font(.headline)
         Spacer()
         Button("Previous scan", systemImage: "chevron.left") {
-          cursor = points[(position ?? points.count) - 1].date
-        }.keyboardShortcut(.leftArrow, modifiers: .option).disabled(position == 0)
+          step(-1)
+        }.help("Previous scan (⌥←)").disabled(position == 0)
         Button("Next scan", systemImage: "chevron.right") {
-          cursor = points[(position ?? -1) + 1].date
-        }.keyboardShortcut(.rightArrow, modifiers: .option).disabled(position == points.count - 1)
+          step(1)
+        }.help("Next scan (⌥→)").disabled(position == points.count - 1)
       }.labelStyle(.iconOnly)
       Chart {
         ForEach(points) { point in
@@ -348,8 +353,8 @@ struct HistoryView: View {
               let plot = geometry[anchor]
               ScanTargets(
                 locations: points.compactMap { point in
-                  proxy.position(forX: point.date).map { ($0, point.date) }
-                }, cursor: $cursor
+                  proxy.position(forX: point.date).map { ($0, point.id, point.date) }
+                }, cursor: $cursor, step: step
               )
               .frame(width: plot.width, height: plot.height)
               .position(x: plot.midX, y: plot.midY)
@@ -398,10 +403,22 @@ struct HistoryView: View {
 
 // Map to measured points in plot coordinates. Never infer a value between scans.
 struct ScanTargets: NSViewRepresentable {
-  let locations: [(CGFloat, Date)]
-  @Binding var cursor: Date?
+  let locations: [(CGFloat, UUID, Date)]
+  @Binding var cursor: UUID?
+  let step: (Int) -> Void
   final class Surface: NSView {
     var selectedDate: Date?
+    var step: ((Int) -> Void)?
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+      guard event.type == .keyDown,
+        event.modifierFlags.intersection([.command, .option, .control, .shift]) == .option,
+        event.keyCode == 123 || event.keyCode == 124,
+        !isHiddenOrHasHiddenAncestor, !(window?.firstResponder is NSTextView),
+        let step
+      else { return super.performKeyEquivalent(with: event) }
+      step(event.keyCode == 123 ? -1 : 1)
+      return true
+    }
     var select: ((CGFloat) -> Void)?
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func mouseDown(with event: NSEvent) {
@@ -411,7 +428,8 @@ struct ScanTargets: NSViewRepresentable {
   }
   func makeNSView(context: Context) -> Surface { Surface() }
   func updateNSView(_ view: Surface, context: Context) {
-    view.selectedDate = cursor
+    view.selectedDate = locations.first { $0.1 == cursor }?.2
+    view.step = step
     view.select = { x in cursor = locations.min { abs($0.0 - x) < abs($1.0 - x) }?.1 }
   }
 }

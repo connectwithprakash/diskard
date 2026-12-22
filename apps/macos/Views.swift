@@ -408,7 +408,9 @@ struct Overview: View {
             Text(s.id)
             Spacer()
             ShareBar(bytes: s.group.bytes, total: r.bytes, tint: s.color).frame(maxWidth: 86)
-            if s.id != "Applications" { Text(fileCount(s.group.files)).foregroundStyle(.secondary) }
+            Text(s.id == "Applications" ? "" : fileCount(s.group.files))
+              .monospacedDigit().foregroundStyle(.secondary)
+              .frame(width: 116, alignment: .trailing)
             Text(size(s.group.bytes)).monospacedDigit().frame(
               minWidth: DiskStyle.sizeColumn, alignment: .trailing)
             Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)

@@ -442,6 +442,8 @@ struct ExplorerView: View {
         if store.plan.invalid.contains(row.key) {
           Button("Remove stale item") { store.plan.remove(row.key) }.accessibilityLabel(
             "Remove stale " + row.actionName)
+        } else if store.retainedByPlan(row) {
+          Button("Review plan") { store.reviewPlan() }
         } else if item != nil {
           SelectionControl(store: store, row: row)
         } else if model.access == .changed {

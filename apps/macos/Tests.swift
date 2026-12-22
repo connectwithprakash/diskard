@@ -686,6 +686,57 @@ private final class FixtureDelegate: NSObject, NSApplicationDelegate {
               print("Persistent selection", name)
               try snap("SelectedScan" + name)
             }
+            let original = store.history
+            let fixture = FileManager.default.temporaryDirectory.appendingPathComponent(
+              UUID().uuidString)
+            defer {
+              store.history = original
+              try? FileManager.default.removeItem(at: fixture)
+            }
+            for count in [2, 12, 20] {
+              var sample = ScanHistory(file: fixture, enabled: true)
+              sample.erase()
+              sample.enabled = true
+              sample.days = 90
+              let now = Date()
+              for i in 0..<count {
+                sample.record(
+                  store.snapshot!.report, scope: store.historyScope!,
+                  date: now.addingTimeInterval(Double(i - count) * 3 - (i == 0 ? 86400 : 0)),
+                  token: sample.epoch)
+              }
+              store.history = sample
+              try await settle()
+              sample.startID = sample.points.first!.id
+              sample.endID = sample.points.last!.id
+              store.history = sample
+              try await settle()
+              for forward in [true, false] {
+                let arrow = String(
+                  UnicodeScalar(forward ? NSRightArrowFunctionKey : NSLeftArrowFunctionKey)!)
+                for step in 0...count {
+                  let event = NSEvent.keyEvent(
+                    with: .keyDown, location: .zero,
+                    modifierFlags: [.option, .function, .numericPad],
+                    timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: window.windowNumber, context: nil, characters: arrow,
+                    charactersIgnoringModifiers: arrow, isARepeat: false,
+                    keyCode: forward ? 124 : 123)!
+                  if !window.performKeyEquivalent(with: event) { window.sendEvent(event) }
+                  try await Task.sleep(for: .milliseconds(120))
+                  let index = forward ? min(count - 1, step) : max(0, count - 2 - step)
+                  guard plot(window.contentView!)?.selectedDate == sample.points[index].date,
+                    store.history.startID == sample.startID, store.history.endID == sample.endID
+                  else {
+                    print(
+                      "RC04 failed", count, forward, step, index,
+                      plot(window.contentView!)?.selectedDate as Any)
+                    exit(1)
+                  }
+                }
+              }
+              print("RC04 keyboard traversal passed", count)
+            }
           }
           store.selected = "Applications"
           try await settle()
@@ -826,13 +877,16 @@ private final class FixtureDelegate: NSObject, NSApplicationDelegate {
       demo: true, duplicates: false)
     let movie = discovered[0].file
     for excluded in [false, true] {
-      store.plan.hide(movie, excluded)
+      if !excluded {
+        store.plan.hide(movie, false)
+        window.contentView = NSHostingView(
+          rootView: StorageTools(store: store, initialTab: 1, initialResults: discovered)
+            .background(
+              Color(nsColor: .windowBackgroundColor)))
+        window.setContentSize(NSSize(width: 560, height: 410))
+        try await settle()
+      }
       precondition(store.plan.hidden(movie) == excluded)
-      window.contentView = NSHostingView(
-        rootView: StorageTools(store: store, initialTab: 1, initialResults: discovered).background(
-          Color(nsColor: .windowBackgroundColor)))
-      window.setContentSize(NSSize(width: 560, height: 410))
-      try await settle()
       try snap(excluded ? "LargeHidden" : "LargeVisible")
       func find(_ view: NSView) -> VisibilityButton.Control? {
         if let button = view as? VisibilityButton.Control,
@@ -843,11 +897,38 @@ private final class FixtureDelegate: NSObject, NSApplicationDelegate {
         for child in view.subviews { if let button = find(child) { return button } }
         return nil
       }
-      guard let button = find(window.contentView!), window.makeFirstResponder(button),
+      let arrow = String(UnicodeScalar(NSDownArrowFunctionKey)!)
+      let down = NSEvent.keyEvent(
+        with: .keyDown, location: .zero,
+        modifierFlags: [.option, .function, .numericPad],
+        timestamp: ProcessInfo.processInfo.systemUptime,
+        windowNumber: window.windowNumber, context: nil, characters: arrow,
+        charactersIgnoringModifiers: arrow, isARepeat: false, keyCode: 125)!
+      guard window.performKeyEquivalent(with: down) else {
+        print("No Option Down")
+        exit(1)
+      }
+      try await settle()
+      guard let button = find(window.contentView!), window.firstResponder === button,
         button.accessibilityLabel() == (excluded ? "Unhide " : "Hide ") + movie.actionName
       else {
         print("Discovery button unavailable")
-        throw CocoaError(.fileReadUnknown)
+        exit(1)
+      }
+      if !excluded {
+        guard window.performKeyEquivalent(with: down) else { exit(1) }
+        try await settle()
+        precondition(
+          (window.firstResponder as? VisibilityButton.Control)?.rowKey == discovered[1].id)
+        let upArrow = String(UnicodeScalar(NSUpArrowFunctionKey)!)
+        let up = NSEvent.keyEvent(
+          with: .keyDown, location: .zero, modifierFlags: down.modifierFlags,
+          timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+          context: nil, characters: upArrow, charactersIgnoringModifiers: upArrow, isARepeat: false,
+          keyCode: 126)!
+        guard window.performKeyEquivalent(with: up) else { exit(1) }
+        try await settle()
+        precondition(window.firstResponder === button)
       }
       let space = NSEvent.keyEvent(
         with: .keyDown, location: .zero, modifierFlags: [],
@@ -857,7 +938,14 @@ private final class FixtureDelegate: NSObject, NSApplicationDelegate {
       window.sendEvent(space)
       try await settle()
       precondition(store.plan.hidden(movie) != excluded && store.plan.items.count == 2)
-      window.makeFirstResponder(nil)
+      if !excluded {
+        guard (window.firstResponder as? NSButton)?.title == "Show hidden" else {
+          print("Missing Show hidden focus")
+          exit(1)
+        }
+        window.sendEvent(space)
+        try await settle()
+      }
       print("Discovery Space passed", excluded)
     }
     store.plan.hide(movie, false)
@@ -901,6 +989,13 @@ private final class FixtureDelegate: NSObject, NSApplicationDelegate {
       store.index!, categories: Array(base.categories.keys), home: nil, demo: true, duplicates: true
     )
     precondition(demoMatches.count == 2 && demoMatches.allSatisfy { $0.keep != nil })
+    let protected = demoMatches[0].keep!
+    store.plan.add(PlannedItem(row: demoMatches[0].file, cache: false, keep: protected))
+    precondition(
+      store.candidate(protected) == nil
+        && store.lockReason(protected) == "Your plan keeps this copy.")
+    store.plan.clear()
+    precondition(!store.retainedByPlan(protected) && store.candidate(protected) != nil)
     for dark in [false, true] {
       let view = NSHostingView(
         rootView: StorageTools(store: store).background(Color(nsColor: .windowBackgroundColor)))

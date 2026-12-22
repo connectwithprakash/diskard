@@ -1,7 +1,7 @@
 name: Mac StoreKit tip simulation
 on:
   push:
-    branches: [validation/mac-rc1-b19]
+    branches: [validation/mac-rc1-b20]
 permissions:
   contents: read
 jobs:

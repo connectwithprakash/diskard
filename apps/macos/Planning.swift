@@ -222,8 +222,11 @@ extension Store {
     let shown = suggestions.filter { !plan.hidden($0) }
     return Set(shown.prefix(plan.expanded ? shown.count : 2).map(\.key))
   }
+  func retainedByPlan(_ row: ItemRow) -> Bool {
+    plan.items.contains { $0.keep?.path == row.path }
+  }
   func candidate(_ row: ItemRow) -> PlannedItem? {
-    guard canPlan, !plan.items.contains(where: { $0.keep?.path == row.path }),
+    guard canPlan, !retainedByPlan(row),
       !plan.items.contains(where: { $0.row.path == row.path && $0.id != row.key })
     else { return nil }
     let cache = suggestions.contains { $0.key == row.key }
@@ -231,6 +234,7 @@ extension Store {
     return PlannedItem(row: row, cache: cache)
   }
   func lockReason(_ row: ItemRow) -> String {
+    if retainedByPlan(row) { return "Your plan keeps this copy." }
     if !canPlan { return "Planning requires a current scan." }
     if plan.items.contains(where: { $0.row.path == row.path }) {
       return "Remove the unavailable selection from review before inspecting this file again."

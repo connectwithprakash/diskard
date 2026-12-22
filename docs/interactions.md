@@ -58,3 +58,5 @@ Announce count and estimated bytes after changes. If the focused row disappears,
 | Instead, if Slack cache changes before confirmation | No move. Explain the change and offer a fresh scan. |
 
 Only the simulation offers Restore all. The native release must first demonstrate recovery for each supported target. [Stories D01 through E07](backlog.md) own these checks.
+
+In History, Option-Left and Option-Right select a measured scan by identity. The chevrons use the same ordering. Neither changes From or To. In Large files and Duplicates, Option-Down and Option-Up focus the visibility actions. Space toggles the focused action. When a row disappears, focus moves to Show hidden. Space reveals it and the arrows can reach Unhide. No system preference change is required.

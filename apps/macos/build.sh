@@ -26,6 +26,10 @@ require_test_completion() {
   awk '{print} /^B04 B07 skipped scope, recovery, refresh and stale timestamp passed$/ {complete=1}
        END {if (!complete) {print "Native tests exited before completion" > "/dev/stderr"; exit 1}}'
 }
+if [[ "${1:-}" == --upgrade-check ]]; then
+  compile "$src/UpgradeChecks.swift" -o "$out/UpgradeChecks"
+  exit
+fi
 if [[ "${1:-}" == --offline-test ]]; then
   compile "$src/Tests.swift" -o "$out/OfflineTests"
   # Apply the restriction only to test processes. Leave host connectivity intact.

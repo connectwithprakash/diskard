@@ -332,3 +332,9 @@ The release script also creates a validation commit. Match the release tag to th
 
 - The local preview and the final stapled archive share a filename. Pin the digest of the final signing directory and verify the staged vault copy against it. Have the receiving Mac verify it again before extraction. Keep the extracted application outside synced storage.
 - Review the validation branch visibility separately from release visibility. On a public repository a branch can expose candidate source even with no release asset. Keep hosted checks pending when that disclosure requires a decision.
+
+## Build 20 verification proposals for agent-stack
+
+- Assigning the first responder before sending Space passed in build 19 even though window traversal never reached Hide with default settings. Test entry, movement, action, focus after disappearance and reversal in the same window. Keep physical speech and Tab verification distinct.
+- A period change intentionally clears comparison dates. Wait for that transition before seeding dates. With this correction the build 19 shortcut still failed on a second Right event. Run corrected fixtures against prior source before crediting a fix.
+- An upgrade fixture initially rejected the expected restored Sample Mac. Check the grant flag, exact synthetic scope and scan identity separately from the absence of active cleanup.
