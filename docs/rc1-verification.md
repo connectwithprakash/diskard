@@ -1,6 +1,10 @@
 # RC1 verification ledger
 
-**Hold RC1 designation.** Feature scope is frozen. The reference is [Beta 11 build 18](beta11-verification.md) at e2826f4, with [the published checksum](../apps/macos/release.sha256). These checks supplement the independent reviews. Repeat artifact-specific checks on the signed RC before promotion.
+**Hold RC1 designation.** See the [build 20 verification record](build20-verification.md) for the current candidate.
+
+## Historical build 18 baseline
+
+Feature scope is frozen. The reference is [Beta 11 build 18](beta11-verification.md) at e2826f4, with the checksum recorded for that release. These checks supplement the independent reviews. Repeat artifact-specific checks on the signed RC before promotion.
 
 | Gate | Evidence on hand | Remaining evidence |
 | --- | --- | --- |
