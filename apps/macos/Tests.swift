@@ -4,6 +4,14 @@ private final class FixtureDelegate: NSObject, NSApplicationDelegate {
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 }
 
+// The hosted desktop can be shorter than the standard content plus title bar.
+// Exercise the requested viewport independently of the runner's usable screen.
+private final class MatrixWindow: NSWindow {
+  override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
+    frameRect
+  }
+}
+
 @main struct Tests {
   @MainActor static func wait(_ store: Store) async throws {
     for _ in 0..<500 {
@@ -595,7 +603,7 @@ private final class FixtureDelegate: NSObject, NSApplicationDelegate {
 
   @MainActor static func renderedDemo(_ store: Store, downloads: Bool = false) async throws {
     precondition(store.isDemo)
-    let window = NSWindow(
+    let window = MatrixWindow(
       contentRect: NSRect(x: 0, y: 0, width: 940, height: 640), styleMask: [.titled, .resizable],
       backing: .buffered, defer: false)
     window.contentView = NSHostingView(
@@ -639,7 +647,12 @@ private final class FixtureDelegate: NSObject, NSApplicationDelegate {
         let sizeName = (downloads ? "Downloads" : "") + suffix + (dark ? "Dark" : "Light")
         let bounds = window.contentView!.bounds.size
         print("Window matrix", sizeName, bounds)
-        precondition(bounds == NSSize(width: width, height: height))
+        guard bounds == NSSize(width: width, height: height) else {
+          print(
+            "Unexpected viewport", sizeName, "expected", width, height, "actual", bounds,
+            "screen", window.screen?.visibleFrame as Any)
+          exit(1)
+        }
         try snap("Window" + sizeName)
         if !downloads {
           store.selected = "History"
