@@ -255,3 +255,9 @@ While a refresh runs, publish 1,000 progress changes. The counter must receive a
 - Large files. Reach Hide, Show hidden and Unhide from the sheet by keyboard, including with default keyboard navigation. Keep the plan intact.
 - Overview. Align category tracks with or without counts. Keep application file counts out of speech and display.
 - Duplicates. Explain a protected copy in its inspector and offer Review. Remove the guidance when the plan clears.
+
+### RC1 verification after build 20
+
+- RC03. In a foreground window leave a selected search range on Documents page two. Switch to Overview and issue Command-6 followed by x in the same event turn. Require Documents and Fix notes. Test again after Overview has rendered. Never route a command through a sheet or another window.
+- RC04. Hit every measured point after release in 2, 12 and 20 point series with differing totals, reversals and a gap. Preserve comparison dates.
+- Q07a and Q06a. Check the key window and initiating focus independently. Close Settings repeatedly with Command-W and verify a subsequent category command. Check Review cancellation retains the plan without claiming focus from the sheet alone.

@@ -1,0 +1,20 @@
+name: Mac RC scene verification
+on:
+  push:
+    branches: [validation/mac-scene-rc1]
+permissions:
+  contents: read
+jobs:
+  scene:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Exercise Settings and Review in foreground Demo
+        run: bash apps/macos/build.sh --scene-test
+      - name: Verify window sizes, pointer targets and same-turn shortcuts
+        if: always()
+        run: bash apps/macos/build.sh --offline-test

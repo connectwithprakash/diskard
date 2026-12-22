@@ -18,6 +18,18 @@ cp "$src/Info.plist" "$app/Contents/"
 compile() {
  swiftc -target "$(uname -m)-apple-macosx$MACOSX_DEPLOYMENT_TARGET" -parse-as-library -module-cache-path "$out/swift-cache" -import-objc-header "$src/bridge.h" "$src/Tools.swift" "$src/DesignSystem.swift" "$src/Demo.swift" "$src/History.swift" "$src/Store.swift" "$src/Explorer.swift" "$src/Artifacts.swift" "$src/Planning.swift" "$src/Trash.swift" "$src/Views.swift" "$PWD/target/debug/libdiskard_mac.a" "$@"
 }
+if [[ "${1:-}" == --scene-test ]]; then
+  scene="$out/RCScene.app"
+  mkdir -p "$scene/Contents/MacOS"
+  sed 's/org.diskard.Mac/org.diskard.Test.RCScene/' "$src/Info.plist" >"$scene/Contents/Info.plist"
+  compile -D DISKARD_SCENE_TEST "$src/App.swift" "$src/SceneChecks.swift" -o "$scene/Contents/MacOS/Diskard"
+  codesign --force -s - --entitlements "$src/sandbox.plist" "$scene"
+  log=$(mktemp "$out/scene.XXXXXXXX")
+  open -W -n --stdout "$log" --stderr "$log.err" "$scene"
+  cat "$log"
+  grep -qx 'Review cancellation and keyboard reopen passed' "$log"
+  exit
+fi
 compile "$src/App.swift" -o "$app/Contents/MacOS/Diskard"
 if [[ "${1:-}" == --preview ]]; then strip -S -x "$app/Contents/MacOS/Diskard"; fi
 codesign --force --sign - --entitlements "$src/sandbox.plist" "$app"

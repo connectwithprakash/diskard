@@ -75,6 +75,41 @@ private struct ScanCounter: View {
   }
 }
 
+// The sidebar can change selection before SwiftUI installs the Overview buttons.
+// Serve that one transition from the outgoing detail, only in its own window.
+private struct OverviewTransition: NSViewRepresentable {
+  let store: Store
+  let outgoing: String
+
+  final class Bridge: NSView {
+    weak var store: Store?
+    var outgoing = ""
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+      guard let store, store.selected == nil, let window, event.window === window,
+        window.attachedSheet == nil, event.type == .keyDown,
+        event.modifierFlags.intersection([.command, .control, .option, .shift]) == .command,
+        let key = event.charactersIgnoringModifiers, key.count == 1, let number = Int(key),
+        let slices = store.snapshot?.report.slices, (1...9).contains(number),
+        number <= slices.count
+      else { return super.performKeyEquivalent(with: event) }
+      let name = slices[number - 1].id
+      if name == outgoing {
+        // The original field editor and its selection are still mounted.
+        store.selected = name
+      } else {
+        store.openCategory(name, window: window)
+      }
+      return true
+    }
+  }
+  func makeNSView(context: Context) -> Bridge { Bridge() }
+  func updateNSView(_ view: Bridge, context: Context) {
+    view.store = store
+    view.outgoing = outgoing
+  }
+}
+
 struct Content: View {
   @State private var tool = 0
   private func openTool(_ index: Int) {
@@ -324,6 +359,11 @@ struct Content: View {
         }
       }
     }.frame(minWidth: 760, minHeight: 520)
+      .background {
+        if let outgoing = store.selected {
+          OverviewTransition(store: store, outgoing: outgoing).accessibilityHidden(true)
+        }
+      }
       .onChange(of: store.plan.items.count) {
         let count = store.plan.items.count
         AccessibilityNotification.Announcement(

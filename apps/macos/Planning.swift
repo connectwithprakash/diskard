@@ -292,6 +292,35 @@ struct SelectionControl: View {
   }
 }
 
+struct ReviewPlanButton: View {
+  @ObservedObject var store: Store
+  var title = "Review"
+  @State private var initiated = false
+  @FocusState private var focused: Bool
+
+  private func open() {
+    store.reviewPlan()
+    initiated = store.plan.reviewing
+  }
+
+  var body: some View {
+    Button(title, action: open)
+      .focused($focused)
+      .onKeyPress(.space, phases: .down) { key in
+        guard focused, key.modifiers.isEmpty, !store.plan.reviewing else { return .ignored }
+        open()
+        return .handled
+      }
+      .onChange(of: store.plan.reviewing) {
+        guard initiated, !store.plan.reviewing else { return }
+        initiated = false
+        if !store.cleanup.showing && !store.plan.items.isEmpty {
+          focused = true
+        }
+      }
+  }
+}
+
 struct PlanTray: View {
   @ObservedObject var store: Store
   let visible: Set<String>
@@ -313,7 +342,7 @@ struct PlanTray: View {
         Spacer()
         Button("Clear plan") { store.plan.clear() }.help("Clear plan").accessibilityLabel(
           "Clear plan")
-        Button("Review") { store.reviewPlan() }.buttonStyle(.borderedProminent).disabled(
+        ReviewPlanButton(store: store).buttonStyle(.borderedProminent).disabled(
           store.worker != nil)
       }.diskPanel()
     }

@@ -45,11 +45,19 @@ struct SessionSettings: View {
   }
 }
 @main struct DiskardApp: App {
-  @StateObject private var session = Session()
+  #if DISKARD_SCENE_TEST
+    @StateObject private var session = Session(arguments: ["--demo"], defaults: nil)
+  #else
+    @StateObject private var session = Session()
+  #endif
   var body: some Scene {
     Window("Diskard", id: "main") {
       if let store = session.store {
-        SessionContent(store: store)
+        #if DISKARD_SCENE_TEST
+          SessionContent(store: store).task { await SceneChecks.run(store) }
+        #else
+          SessionContent(store: store)
+        #endif
       } else {
         StartScreen(session: session)
       }

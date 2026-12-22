@@ -340,3 +340,8 @@ The release script also creates a validation commit. Match the release tag to th
 - An upgrade fixture initially rejected the expected restored Sample Mac. Check the grant flag, exact synthetic scope and scan identity separately from the absence of active cleanup.
 - Hosted runner fallback is per check. An unassigned ARM job had zero steps and a capacity annotation. Intel completed synthetic comparisons and upgrade, but the image had no matching StoreKitTest slice and Metal aborted the window probe. Check framework slices and rendering capability before routing a test. Preserve successful substeps without calling the workflow green.
 - The first ARM interaction job reached an exact-size precondition but lost its buffered dimensions. A test-only window independent of desktop frame clamping retained strict size assertions and passed all 12 cases. Emit actual and expected geometry on exit, and distinguish content viewport coverage from physical desktop fit.
+
+## RC preparation after Beta 13
+
+- A settled Overview test masked a real input race. In the foreground SwiftUI fixture the same model update, Command-6 and x in one turn edited the outgoing search while leaving Overview selected in three trials. Waiting even 10 ms hid it. Verify both destination and text, dispatch the key equivalent instead of calling the action, and record key-window state. A background process produced misleading failures even on the control sequence.
+- Compare chart selection by timestamps and scan IDs. Counting visible chart marks overestimated dense series in the independent review. Test nonuniform gaps with varying totals, unchanged comparison dates and a mouse-up assertion. Report in-process hit tests separately from physical pointer and speech evidence.

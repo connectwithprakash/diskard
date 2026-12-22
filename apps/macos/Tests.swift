@@ -713,9 +713,15 @@ private final class MatrixWindow: NSWindow {
               sample.days = 90
               let now = Date()
               for i in 0..<count {
+                let bytes = UInt64(10 + (i % 3)) * 1_000_000
+                let report = Report(
+                  breakdown: [:], reasons: [:], files: 1, bytes: bytes, links: 0,
+                  usersSkipped: false, skipped: 0, volumes: 1,
+                  categories: ["Documents": GroupSize(files: 1, bytes: bytes)],
+                  issues: [], cancelled: false, complete: true, capacity: nil, available: nil)
                 sample.record(
-                  store.snapshot!.report, scope: store.historyScope!,
-                  date: now.addingTimeInterval(Double(i - count) * 3 - (i == 0 ? 86400 : 0)),
+                  report, scope: store.historyScope!,
+                  date: now.addingTimeInterval(Double(i - count) * 3 - (i == 0 ? 24 : 0)),
                   token: sample.epoch)
               }
               store.history = sample
@@ -749,6 +755,39 @@ private final class MatrixWindow: NSWindow {
                 }
               }
               print("RC04 keyboard traversal passed", count)
+              // Derive the expected x coordinate from time, independent of the hit lookup.
+              let first = sample.points[0].date
+              let duration = sample.points[count - 1].date.timeIntervalSince(first)
+              for point in sample.points.reversed() {
+                guard let surface = plot(window.contentView!) else { exit(1) }
+                let bounds = surface.convert(surface.bounds, to: nil).insetBy(dx: 12, dy: 0)
+                let fraction = point.date.timeIntervalSince(first) / duration
+                let location = NSPoint(x: bounds.minX + fraction * bounds.width, y: bounds.midY)
+                guard window.contentView?.superview?.hitTest(location) === surface else {
+                  print("Covered History point", count, fraction)
+                  exit(1)
+                }
+                for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                  let event = NSEvent.mouseEvent(
+                    with: type, location: location, modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: window.windowNumber,
+                    context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!
+                  if type == .leftMouseDown {
+                    surface.mouseDown(with: event)
+                  } else {
+                    surface.mouseUp(with: event)
+                  }
+                }
+                try await Task.sleep(for: .milliseconds(160))
+                guard plot(window.contentView!)?.selectedDate == point.date,
+                  store.history.startID == sample.startID, store.history.endID == sample.endID
+                else {
+                  print("RC04 pointer mismatch", count, fraction)
+                  exit(1)
+                }
+              }
+              print("RC04 persistent pointer targets passed", count)
             }
           }
           store.selected = "Applications"
@@ -827,12 +866,25 @@ private final class MatrixWindow: NSWindow {
       precondition(actual == range && offset > 0 && abs(offset - model.offset) < 2)
     }
     try snap("WindowReturn")
-    for trial in 1...10 {
+    for trial in 1...13 {
       let editor = window.firstResponder as! NSTextView
       editor.setSelectedRange(NSRange(location: 2, length: 3))
       store.selected = nil
-      try await settle()
-      store.openCategory("Documents", window: window)
+      if trial <= 10 {
+        try await settle()
+        store.openCategory("Documents", window: window)
+      } else {
+        // The detail is still mounted for this event turn. Exercise actual shortcut dispatch.
+        let shortcut = NSEvent.keyEvent(
+          with: .keyDown, location: .zero, modifierFlags: .command,
+          timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+          context: nil, characters: "6", charactersIgnoringModifiers: "6", isARepeat: false,
+          keyCode: 22)!
+        guard window.performKeyEquivalent(with: shortcut) else {
+          print("Command-6 unavailable during transition", trial)
+          exit(1)
+        }
+      }
       let event = NSEvent.keyEvent(
         with: .keyDown, location: .zero, modifierFlags: [],
         timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
@@ -840,7 +892,7 @@ private final class MatrixWindow: NSWindow {
         keyCode: 7)!
       window.sendEvent(event)
       try await settle()
-      guard model.query.search == "Fix notes" else {
+      guard store.selected == "Documents", model.query.search == "Fix notes" else {
         print("No-wait failure", trial, model.lastControl as Any, window.isKeyWindow)
         exit(1)
       }
