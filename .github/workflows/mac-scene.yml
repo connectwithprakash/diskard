@@ -1,7 +1,7 @@
 name: Mac RC scene verification
 on:
   push:
-    branches: [validation/mac-scene-rc1]
+    branches: [validation/mac-rc1-b21, validation/mac-scene-rc1]
 permissions:
   contents: read
 jobs:
@@ -18,3 +18,25 @@ jobs:
       - name: Verify window sizes, pointer targets and same-turn shortcuts
         if: always()
         run: bash apps/macos/build.sh --offline-test
+      - name: Check disposable host VoiceOver availability (no speech rating)
+        if: github.ref_name == 'validation/mac-rc1-b21'
+        timeout-minutes: 2
+        run: |
+          sw_vers
+          swift -e 'import Cocoa; print("AX trusted:", AXIsProcessTrusted())'
+          if ! open -a /System/Library/CoreServices/VoiceOver.app; then
+            echo "::warning::VoiceOver unavailable, speech checks still open"
+            exit 0
+          fi
+          sleep 5
+          if pgrep -x VoiceOver >/dev/null; then
+            open -n target/mac/Diskard.app --args --demo
+            sleep 5
+            if osascript -e 'with timeout of 10 seconds' -e 'tell application "VoiceOver" to return content of last phrase' -e 'end timeout' | grep -qiE 'Diskard|Demo Mode|Sample Mac'; then
+              echo "VoiceOver reported the Demo context. Navigation and speech still need independent review."
+            else
+              echo "::warning::No verified Demo utterance. Use a prepared VoiceOver profile."
+            fi
+          else
+            echo "::warning::No running VoiceOver process. Speech checks still open."
+          fi
