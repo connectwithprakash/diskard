@@ -1,13 +1,13 @@
 name: Mac RC scene verification
 on:
   push:
-    branches: [validation/mac-rc1-b21, validation/mac-scene-rc1]
+    branches: [validation/mac-rc1-b21-arm15, validation/mac-scene-rc1]
 permissions:
   contents: read
 jobs:
   scene:
-    runs-on: macos-26
-    timeout-minutes: 20
+    runs-on: macos-15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
         with:
@@ -19,7 +19,7 @@ jobs:
         if: always()
         run: bash apps/macos/build.sh --offline-test
       - name: Check disposable host VoiceOver availability (no speech rating)
-        if: github.ref_name == 'validation/mac-rc1-b21'
+        if: github.ref_name == 'validation/mac-rc1-b21-arm15'
         timeout-minutes: 2
         run: |
           sw_vers
