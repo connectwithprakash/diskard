@@ -59,3 +59,20 @@ Hosted checks are configured for the validation branch with e2826f4 as the compa
 ## Beta 12 build 19 public verification
 
 [GitHub prerelease](https://github.com/connectwithprakash/diskard/releases/tag/mac-v0.9.0-beta.12) at c0d477f. The public ZIP matched the signed archive byte for byte. Hosted macOS 26 passed [Safari download and Finder launch](https://github.com/connectwithprakash/diskard/actions/runs/50975967067) with quarantine intact through the welcome screen and [distribution and Demo launch](https://github.com/connectwithprakash/diskard/actions/runs/50975962131). Independent reviewer findings and controlled live testing remain separate.
+
+## Build 22 private candidate
+
+Source be7aeda, arm64 0.9.0 (22). Signed and timestamped with Developer ID, checked against the expected team and entitlements, notarized and stapled. The extracted ZIP passed signature, ticket and Gatekeeper verification. Its SHA-256 matched the local bodhi project copy after readback.
+
+`0be1e4ea882ce6abb17d4887cff2f4fc5984019520a374a7bd276826c23816c9`
+
+The native controller attached to the signed staging app on the development Mac. Process path matched. Return entered Demo. Start scan with a retained sample scope produced categories and the History row opened the 30 day view with no matching scans. This covers controller readiness on one host only. No saved state was cleared. Independent review must verify its own copy and host. Public release pins remain build 21.
+
+[Isolated run](https://github.com/connectwithprakash/diskard/actions/runs/52003205794) uses 0472b71. Application files match be7aeda except the public distribution pins. The sandboxed scene uses fresh Demo state. The network-denied test process leaves OS services online.
+
+### Build 22 disposition
+
+- [Initial matrix](https://github.com/connectwithprakash/diskard/actions/runs/52003205794). Both macOS 26.7.3 and 15.8.3 completed Return through sample results, process network denial, 12 window cases and recovery. Only 26 completed four Settings round trips and Review cancellation. Neither verified a VoiceOver phrase.
+- [Focus diagnostic](https://github.com/connectwithprakash/diskard/actions/runs/52006403593). On 15 the first Settings window remained visible for 60 polls at 50 ms while the app was active. [Queued key pair](https://github.com/connectwithprakash/diskard/actions/runs/52008896140) reproduced the failure. Settings was closable. The test found no lowercase w equivalent among direct submenu items. Physical keyboard behavior remains unverified.
+- [Menu comparison](https://github.com/connectwithprakash/diskard/actions/runs/52011800926) could not acquire an arm64 runner in three attempts. The experiment on the validation branch is excluded from the signed candidate. Compare standard menu preservation and explicit close on a disposable macOS 15 host before adopting either. The local desktop later locked and the fixture now reports that condition explicitly.
+- Hold RC1 pending RC07 and the outstanding controlled gates. No private transfer counts as a quarantined first launch.

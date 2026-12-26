@@ -272,3 +272,5 @@ While a refresh runs, publish 1,000 progress changes. The counter must receive a
 
 - RC05 (Q03a, Q07c, Q08a). Inspect active Welcome and Demo start at compact size in light and dark appearances. The default actions must be legible at 4.5 to 1 for ordinary text and remain keyboard accessible. Measure actual rendered text and fill. Record inactive windows separately. Demo identifies the sample-only scope before scanning. Live mode retains its privacy statement.
 - RC06 (review readiness). After package verification confirm foreground control in Try Demo and complete a sample scan before assigning interactive reviewers. Do not silently substitute static captures for a walkthrough. Keep controls, speech and permission grants separate.
+
+- RC07. On macOS 15 and 26, Command-W closes Settings and returns focus to the main window. Command-6 immediately opens Documents. Repeat four times and preserve Command-O for adding locations.

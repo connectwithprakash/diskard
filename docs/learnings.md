@@ -382,3 +382,11 @@ Beta 14 used the existing notarized artifact. The usual publish script rebuilds,
 - Prove that the review controller can interact with the foreground app and reach populated sample results before assigning multiple interactive roles. Use a separate session for blind discovery. Record one host limitation if control fails and preserve unrated checks.
 - A cached AppKit view can omit the window material or sidebar. Reject incomplete captures as contrast evidence. Record activation state and color space, test opaque components separately, then verify the composited foreground window.
 - Keep package acceptance, keyboard interaction and audible VoiceOver output as separate evidence. One cannot establish the other two.
+
+## 2026-12-27 | Agent-stack proposal for native desktop reviews
+
+On build 22, native inventory timed out and the shell reported false for Accessibility, event posting and capture. The separate Computer Use controller could still attach by absolute app path, read the UI, capture the app and drive Return and accessibility actions. Check the exact running executable and visible sample results before dispatch. Never infer another host's capability or grant permissions based on a shell probe.
+
+A retained Demo scope opens Overview with Start scan. A fresh session uses Scan sample Mac. Record which branch ran. A preflight can itself create retained state, so use a separate profile for first-run evidence.
+
+For agent-stack, preserve job IDs and inspect steps on each attempt. Hosted capacity cancellation had zero steps. A later macOS 15 job completed the offline suite despite a foreground failure. Test window visibility, foreground status and keyboard routing independently. Keep a failed assertion when trying alternate event delivery.
