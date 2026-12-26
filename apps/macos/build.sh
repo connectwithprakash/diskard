@@ -25,9 +25,17 @@ if [[ "${1:-}" == --scene-test ]]; then
   compile -D DISKARD_SCENE_TEST "$src/App.swift" "$src/SceneChecks.swift" -o "$scene/Contents/MacOS/Diskard"
   codesign --force -s - --entitlements "$src/sandbox.plist" "$scene"
   log=$(mktemp "$out/scene.XXXXXXXX")
-  open -W -n --stdout "$log" --stderr "$log.err" "$scene"
+  result=0
+  open -W -n --stdout "$log" --stderr "$log.err" "$scene" || result=$?
   cat "$log"
-  grep -qx 'Review cancellation and keyboard reopen passed' "$log"
+  if [[ "$result" != 0 ]] || ! grep -qx 'Review cancellation and keyboard reopen passed' "$log"; then
+    echo "Scene fixture did not finish (open status $result)" >&2
+    # Report renderer failures without dumping private paths from system logs.
+    if grep -q 'MTLLoader.*Target device architecture is nil' "$log.err"; then
+      echo "Metal loader could not determine the target device architecture" >&2
+    fi
+    exit 1
+  fi
   exit
 fi
 compile "$src/App.swift" -o "$app/Contents/MacOS/Diskard"

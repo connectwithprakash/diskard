@@ -19,11 +19,15 @@ jobs:
         if: always()
         run: bash apps/macos/build.sh --offline-test
       - name: Check disposable host VoiceOver availability (no speech rating)
-        if: github.ref_name == 'validation/mac-rc1-b21'
+        if: always() && !cancelled() && github.ref_name == 'validation/mac-rc1-b21'
         timeout-minutes: 2
         run: |
           sw_vers
           swift -e 'import Cocoa; print("AX trusted:", AXIsProcessTrusted())'
+          if [[ ! -x target/mac/Diskard.app/Contents/MacOS/Diskard ]]; then
+            echo "::warning::Demo unavailable, speech checks still open"
+            exit 0
+          fi
           if ! open -a /System/Library/CoreServices/VoiceOver.app; then
             echo "::warning::VoiceOver unavailable, speech checks still open"
             exit 0
