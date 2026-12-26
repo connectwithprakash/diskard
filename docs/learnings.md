@@ -358,3 +358,17 @@ The initial two-scan Swift Charts capture rounded five ticks to 52.5 GB for a 1 
 Agent-stack proposal for chart reviews. Pair every long-series fixture with a large baseline and a tiny change. Inspect rendered labels even when the underlying arithmetic passes. Require explicit completion output from window tests.
 
 A focused native probe reached Storage at end via AXPress. The in-process accessibility tree did not expose the Compare labels, so the probe clicked Compare and Compare full period in the fixture window and checked both stored endpoint IDs after each action. AppKit needed an active NSApplication run loop for event dispatch. The async-only probe returned zero before the completion marker. Recheck button names with VoiceOver independently.
+
+## 2026-12-26 | Private review identity and hosted runners
+
+Build 21 produced an ad hoc preview and a notarized ZIP with the same filename. Copy from the signing stage only. Recheck the digest after every handoff and run distribution policy checks against a fresh extraction. Vault read-back verifies local bytes only. Require the recipient to confirm sync, signature and first launch independently.
+
+Agent-stack proposal. Record queue time separately from execution and preserve the check ID. Four successful Linux jobs did not establish that a Mac had started. A VoiceOver process or a single phrase cannot establish receipt order, focus recovery or complete speech. Keep an independent speech checklist even when the fixture exits successfully.
+
+The Intel controls repeated two previously recorded limitations. Check the prior runner capability notes before dispatch. Intel worked for recovery, comparison and migration, while the Metal window fixture and StoreKitTest linker failed again. Keep the missing foreground marker separate from a diagnosed renderer failure. In follow-up harness changes, distinguish launch failure from missing completion and let the disposable VoiceOver availability probe run independently when the executable exists.
+
+## 2026-12-27 | VoiceOver evidence and runner retries
+
+[The hosted VoiceOver probe](https://github.com/connectwithprakash/diskard/actions/runs/51994747351) confirmed selection 0, 1, 0 while phrase collection produced no text. A running screen reader plus correct selection does not demonstrate speech or silence. Keep navigation, spoken output and focus restoration separate in reviewer instructions. Require a prepared listener if output is unavailable. Avoid granting extra permissions to turn missing evidence into a pass.
+
+Read individual job IDs as matrix siblings may run while the aggregate says queued. A failed-only retry returned an empty matrix and startup failure. Specific job retries preserved the successful sibling. Use execution order and file counts with timing data. A 217 ms polling delay with a 15 ms main-timer age did not demonstrate a UI stall.

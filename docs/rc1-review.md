@@ -39,3 +39,52 @@ The [corrected macOS 26 run](https://github.com/connectwithprakash/diskard/actio
 Reproduce on an isolated unlocked Mac with `bash apps/macos/build.sh --scene-test` followed by `bash apps/macos/build.sh --offline-test`. Run sequentially. The foreground test controls its own Demo window only. Reject inactive windows and a missing completion marker. Keep production and fixture builds distinct.
 
 The local build 21 preview compiled without the foreground test flag and passed deployment target, path and ZIP checksum checks. The preview uses an ad hoc signature. Do not distribute it to reviewers or treat it as a notarized release.
+
+## Private build 21 after History refinement
+
+The candidate is 0.9.0 build 21 for Apple Silicon, source 30624df27876bd5bffec6006ddf4a04c1750e041. No release tag. Review the notarized ZIP only. The preview in target/mac is ad hoc even though its filename matches.
+
+- Diskard-0.9.0-build21-macOS-arm64.zip
+- SHA-256 `8976d0554203e6521746afcfa280d20a2c6c376531c3f9a76dd7bf8822e1c707`
+- Apple accepted the submission. After extraction the private review copy passed signature, hardened runtime, timestamp, ticket, sandbox and Gatekeeper checks and syspolicy_check distribution. vtool reported minos 14.0. The private vault copy matched the digest locally. Independent sync and opening remain separate checks.
+
+Review notes. History combines the measured trend with end-date shares and the largest interval changes. Confirm that narrowing the dates changes the comparison while moving between scan points leaves the dates alone. Repeat rapid Documents search and cancel Review with a keyboard. Keep settings, permissions and personal files untouched. See [the draft support and privacy guide](mac-support.md). The in-app GitHub link returned HTTP 200. A published privacy URL is outstanding.
+
+### Build 21 hosted verification
+
+The [validation branch](https://github.com/connectwithprakash/diskard/tree/validation/mac-rc1-b21) runs synthetic app and source tests separately from the private signed artifact. The comparative baseline is the public build 20 tag at ac03d19419a2b79336c3643cdf35605a6bbc9ab6. Record the job outcomes below only after runner allocation and completion.
+
+| Check | Evidence |
+| --- | --- |
+| [CI](https://github.com/connectwithprakash/diskard/actions/runs/51983089102) | Passed including the retried macOS job, Linux tests, Clippy, formatting and browser tests. |
+| [Scene and offline](https://github.com/connectwithprakash/diskard/actions/runs/51983089042) | Passed on macOS 26. Settings, Review focus, keyboard and pointer selection and the offline fixture completed. VoiceOver scripting timed out with -1712. No spoken result. |
+| [Trash and grants](https://github.com/connectwithprakash/diskard/actions/runs/51983089119) | Intel passed. The 26 runner was never assigned. Apple Silicon passed on macOS 15. |
+| [Volume](https://github.com/connectwithprakash/diskard/actions/runs/51983089141) | Both orders passed on macOS 26. See paired evidence below. |
+| [Interaction and migration](https://github.com/connectwithprakash/diskard/actions/runs/51983089095) | macOS 26 did not acquire a runner in either attempt. See Intel migration below. |
+| [StoreKit](https://github.com/connectwithprakash/diskard/actions/runs/51983089017) | Passed on the macOS 15 retry. Simulation cannot clear the storefront gate. |
+
+Hold RC1 for actual speech, physical keyboard navigation, focus, both scales and contrast, provider eviction, offline first open and upgrade on macOS 14, signed-app network observation, power measurements, privacy publication and storefront testing. No unobserved check earns a score. The separate private coordinator uses the exact review archive and B21 report names.
+
+### Supplemental Intel checks
+
+The alternate branch at 46ad894 changed only workflow configuration. Do not present Intel source tests as execution of the arm64 ZIP.
+
+- [Intel fixture](https://github.com/connectwithprakash/diskard/actions/runs/51983089119/job/160723851395) passed nested selective moves, restored identity, preserved duplicate keeper, recovered developer artifacts, stale substitutions, cancellation, retry, bookmark separation, local history erasure and read-only grant denial.
+- [Intel interaction control](https://github.com/connectwithprakash/diskard/actions/runs/51985109197) completed both comparison and migration stages. Four small cases per version yielded build 20 vs 21 median/worst milliseconds of 848/1417 vs 776/1099 for launch and 163/296 vs 166/235 for scan. Four large cases gave Stop 127/142 vs 129/130. The seed and verify processes preserved scoped Demo history without restoring or executing a plan.
+- The overall interaction job and [scene control](https://github.com/connectwithprakash/diskard/actions/runs/51985109176) failed. The offline window probes stopped at the Metal loader assertion. The foreground scene lacked a completion marker. [Intel StoreKit](https://github.com/connectwithprakash/diskard/actions/runs/51985109204) lacked a compatible framework slice. The macOS 15 Apple Silicon simulation passed independently.
+
+### Apple Silicon checks
+
+The [macOS 15 recovery run](https://github.com/connectwithprakash/diskard/actions/runs/51985867893/job/160755614526) passed synthetic file identity, preserved keeper, selective Trash, recovery, retry, signed read-only bookmark denial and cross-launch scope separation. These are dedicated signed fixtures, not a first launch of the notarized distribution ZIP.
+
+| Disposable host and order | Initial seconds, 21 / 20 | Refresh seconds, 21 / 20 | Peak refresh MiB, 21 / 20 | Stop ms, 21 / 20 |
+| --- | ---: | ---: | ---: | ---: |
+| [26, build 21 first](https://github.com/connectwithprakash/diskard/actions/runs/51983089141/job/160734351176) | 142.42 / 122.49 | 117.67 / 118.07 | 435 / 434 | 6 / 6 |
+| [26, build 20 first](https://github.com/connectwithprakash/diskard/actions/runs/51983089141/job/160755619776) | 110.54 / 112.28 | 99.52 / 89.72 | 440 / 438 | 6 / 6 |
+| [15, build 21 first](https://github.com/connectwithprakash/diskard/actions/runs/51985867885/job/160732673271) | 189.29 / 157.08 | 152.81 / 148.13 | 477 / 479 | 5 / 8 |
+
+The macOS 15 reverse-order runner was never assigned. Initial scan order changed the outcome on 26. The reverse-order 26 refresh took 9.8 s longer on build 21 with different inventory counts. Keep refresh under observation. Two orders on different disposable machines cannot isolate a causal regression. Build 21's 217 ms task outlier occurred with a 15 ms main timer age. Maximum independent main interval was 38 ms across both 26 runs. No change to scanner concurrency on this evidence.
+
+The [macOS 26 scene](https://github.com/connectwithprakash/diskard/actions/runs/51983089042/job/160733601751) confirmed four Settings returns, Review cancellation and Space reopen, network-denied test process, keyboard and pointer targets at 2/12/20 scans and receipt accessibility row counts of 2/2/1. The [first dedicated probe](https://github.com/connectwithprakash/diskard/actions/runs/51988616446) observed a running VoiceOver process but three empty phrase results. A successful workflow is not a speech score.
+
+[Explicit modifier probe](https://github.com/connectwithprakash/diskard/actions/runs/51994747351/job/160760888005) on disposable macOS 26 confirmed VoiceOver running and Down, Down, Up selected indices 0, 1, 0. All three copied phrases were empty. This leaves speech unrated. On the independent prepared profile, listen to the mixed Demo receipt, verify exact result, amount and identifying path once per row, then check focus and speech when leaving the sheet. No clipboard or scripting grant is needed for a listening test.
