@@ -73,7 +73,16 @@ import SwiftUI
         exit(1)
       }
       key(settings, "w", 13)
-      await wait()
+      // Observe the close animation and focus handoff without reactivating either window.
+      for tick in 0...60 {
+        if tick == 0 || tick == 13 || tick == 60 || (!settings.isVisible && main.isKeyWindow) {
+          print(
+            "Settings close", trial, tick, "visible", settings.isVisible,
+            "main key", main.isKeyWindow, "active", NSApp.isActive)
+        }
+        if !settings.isVisible && main.isKeyWindow { break }
+        if tick < 60 { await wait(50) }
+      }
       require(!settings.isVisible && main.isKeyWindow, "Settings dismissal")
       key(main, "6", 22)
       await wait()
