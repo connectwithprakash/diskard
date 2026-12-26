@@ -1,12 +1,16 @@
 name: Mac RC scene verification
 on:
   push:
-    branches: [validation/mac-rc1-b21, validation/mac-scene-rc1]
+    branches: [validation/mac-rc1-b22, validation/mac-scene-rc1]
 permissions:
   contents: read
 jobs:
   scene:
-    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
@@ -19,11 +23,15 @@ jobs:
         if: always()
         run: bash apps/macos/build.sh --offline-test
       - name: Check disposable host VoiceOver availability (no speech rating)
-        if: github.ref_name == 'validation/mac-rc1-b21'
+        if: always() && !cancelled() && github.ref_name == 'validation/mac-rc1-b22'
         timeout-minutes: 2
         run: |
           sw_vers
           swift -e 'import Cocoa; print("AX trusted:", AXIsProcessTrusted())'
+          if [[ ! -x target/mac/Diskard.app/Contents/MacOS/Diskard ]]; then
+            echo "::warning::Demo unavailable, speech checks still open"
+            exit 0
+          fi
           if ! open -a /System/Library/CoreServices/VoiceOver.app; then
             echo "::warning::VoiceOver unavailable, speech checks still open"
             exit 0

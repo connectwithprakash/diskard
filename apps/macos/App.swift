@@ -11,8 +11,7 @@ struct StartScreen: View {
       Text("Explore storage, review large files and decide what to keep.").foregroundStyle(
         .secondary)
       VStack(spacing: 8) {
-        Button("Try Demo") { session.start(demo: true) }.scanAction().controlSize(.large)
-          .keyboardShortcut(.defaultAction)
+        LaunchAction(title: "Try Demo") { session.start(demo: true) }
         Text("Sample files and simulated cleanup. No folder access needed.").font(.callout)
         Divider().padding(.vertical, 10)
         Button("Use My Mac") { session.start(demo: false) }.controlSize(.large)
@@ -46,7 +45,7 @@ struct SessionSettings: View {
 }
 @main struct DiskardApp: App {
   #if DISKARD_SCENE_TEST
-    @StateObject private var session = Session(arguments: ["--demo"], defaults: nil)
+    @StateObject private var session = Session(arguments: [], defaults: nil)
   #else
     @StateObject private var session = Session()
   #endif
@@ -59,7 +58,11 @@ struct SessionSettings: View {
           SessionContent(store: store)
         #endif
       } else {
-        StartScreen(session: session)
+        #if DISKARD_SCENE_TEST
+          StartScreen(session: session).task { await SceneChecks.enterDemo(session) }
+        #else
+          StartScreen(session: session)
+        #endif
       }
     }.windowResizability(.contentMinSize).defaultSize(width: 940, height: 640)
       .commands {

@@ -55,3 +55,39 @@ struct ShareBar: View {
     }.frame(height: 4).accessibilityHidden(true)
   }
 }
+
+// The translucent prominent fill can fall below the body-text target on launch.
+// Keep the default keyboard shortcut on the Button itself.
+struct LaunchAction: View {
+  let title: String
+  let action: () -> Void
+  var body: some View {
+    Button(title, action: action)
+      .buttonStyle(LaunchActionStyle()).controlSize(.large).keyboardShortcut(.defaultAction)
+  }
+}
+
+private struct LaunchActionStyle: ButtonStyle {
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.colorSchemeContrast) private var contrast
+  @Environment(\.isEnabled) private var enabled
+
+  func makeBody(configuration: Configuration) -> some View {
+    let dark = scheme == .dark
+    let ink: Color = dark ? .black : .white
+    let fill =
+      dark
+      ? Color(.sRGB, red: 144 / 255, green: 181 / 255, blue: 1)
+      : Color(.sRGB, red: 32 / 255, green: 94 / 255, blue: 233 / 255)
+    return configuration.label
+      .font(.body.weight(.semibold))
+      .foregroundStyle(ink)
+      .padding(.horizontal, 20)
+      .padding(.vertical, 7)
+      .background(fill, in: Capsule())
+      .overlay(Capsule().strokeBorder(ink, lineWidth: contrast == .increased ? 2 : 0))
+      .contentShape(Capsule())
+      .scaleEffect(configuration.isPressed ? 0.97 : 1)
+      .opacity(enabled ? 1 : 0.5)
+  }
+}

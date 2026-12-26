@@ -13,6 +13,57 @@ private final class MatrixWindow: NSWindow {
 }
 
 @main struct Tests {
+  @MainActor static func launchContrast() throws {
+    enum Failure: Error {
+      case missingColors(String)
+      case insufficientContrast(String, Double)
+    }
+    // Sample the actual label and fill, not just the design token values.
+    func luminance(_ rgb: Int) -> Double {
+      func channel(_ shift: Int) -> Double {
+        let v = Double((rgb >> shift) & 255) / 255
+        return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
+      }
+      return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
+    }
+    for name in ["Try Demo", "Scan sample Mac", "Scan my Mac…"] {
+      for dark in [false, true] {
+        for scale in [1.0, 2.0] {
+          let renderer = ImageRenderer(
+            content: LaunchAction(title: name) {}
+              .environment(\.colorScheme, dark ? .dark : .light))
+          renderer.scale = scale
+          let image = renderer.cgImage!
+          let w = image.width
+          let h = image.height
+          let ctx = CGContext(
+            data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+          ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+          let bytes = ctx.data!.assumingMemoryBound(to: UInt8.self)
+          var hist = [Int: Int]()
+          for y in h / 4..<3 * h / 4 {
+            for x in w / 6..<5 * w / 6 {
+              let i = (y * w + x) * 4
+              if bytes[i + 3] != 255 { continue }
+              let rgb = Int(bytes[i]) << 16 | Int(bytes[i + 1]) << 8 | Int(bytes[i + 2])
+              hist[rgb, default: 0] += 1
+            }
+          }
+          let colors = hist.sorted { $0.value > $1.value }
+          guard colors.count >= 2, colors[1].value >= 8 else {
+            throw Failure.missingColors(name)
+          }
+          let a = luminance(colors[0].key)
+          let b = luminance(colors[1].key)
+          let ratio = (max(a, b) + 0.05) / (min(a, b) + 0.05)
+          print("RC05", name, scale, dark ? "dark" : "light", ratio)
+          guard ratio >= 4.5 else { throw Failure.insufficientContrast(name, ratio) }
+        }
+      }
+    }
+  }
   @MainActor static func wait(_ store: Store) async throws {
     for _ in 0..<500 {
       if store.worker == nil { return }
@@ -1365,6 +1416,7 @@ private final class MatrixWindow: NSWindow {
       [UInt64(0), 1, 2].map(examinedCount) == [
         "0 entries examined", "1 entry examined", "2 entries examined",
       ])
+    try launchContrast()
     try await expansion(root)
     let probe = Store(defaults: nil)
     var refreshes = 0

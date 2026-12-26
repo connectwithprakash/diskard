@@ -4,6 +4,28 @@ import SwiftUI
 // process so these checks require neither Accessibility grants nor user files.
 @MainActor enum SceneChecks {
   static var started = false
+  static func enterDemo(_ session: Session) async {
+    try? await Task.sleep(for: .milliseconds(650))
+    guard session.store == nil,
+      let window = NSApp.windows.first(where: { $0.isVisible && $0.title.contains("Diskard") })
+    else { exit(1) }
+    NSApp.activate(ignoringOtherApps: true)
+    window.makeKeyAndOrderFront(nil)
+    try? await Task.sleep(for: .milliseconds(650))
+    guard window.isKeyWindow, NSApp.isActive else { exit(1) }
+    let event = NSEvent.keyEvent(
+      with: .keyDown, location: .zero, modifierFlags: [],
+      timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+      context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false,
+      keyCode: 36)!
+    NSApp.sendEvent(event)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+      guard session.store?.isDemo == true else {
+        print("Welcome Return did not enter Demo")
+        exit(1)
+      }
+    }
+  }
   static func run(_ store: Store) async {
     guard !started else { return }
     started = true
@@ -37,9 +59,12 @@ import SwiftUI
     main.makeKeyAndOrderFront(nil)
     await wait()
     require(main.isKeyWindow && NSApp.isActive, "foreground required")
-    store.scanMac()
+    require(!store.started, "fresh Demo")
+    key(main, "\r", 36, [])
+    await wait(300)
     for _ in 0..<200 where store.worker != nil { await wait(50) }
     require(store.index != nil && store.suggestions.count == 2, "Sample Mac")
+    print("RC05 Return entered Demo and completed sample scan")
     for trial in 1...4 {
       key(main, ",", 43)
       await wait(950)
