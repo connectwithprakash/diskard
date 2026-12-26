@@ -36,3 +36,9 @@ B01 to B07 use simulated permissions and file metadata. Start without grants, ca
 ## Beta 10 comparison
 
 Open [the comparison](beta10.html) locally. DS01 to DS03 use one shared fictional session. Compare each screen, resize a pane, toggle appearance and try the same path in each direction. Applications are inspection only. No account, folder access or live deletion.
+
+### History and Trends comparison
+
+- HT01. Open [the comparison](history.html). Compare the same 30 calendar days, scope, units and net change across all three directions. Switching to seven days updates all three.
+- HT02. Hover to preview, click to pin and step with arrow keys. Missing days have no samples. Interval changes spanning gaps must disclose the full interval.
+- HT03. Inspect a category or event and close it without losing the comparison. Two scans must still show a useful comparison. One scan cannot imply a change. No cleanup actions or real filesystem access.

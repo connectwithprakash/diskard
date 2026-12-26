@@ -257,3 +257,68 @@ scenario(
     assert.equal(await p.locator("#C .amount").innerText(), free);
   },
 );
+
+test("HT01 to HT03 | History comparisons share a timeline and preserve gaps", async () => {
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 960 },
+  });
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.setDefaultTimeout(2500);
+  try {
+    await page.goto(pathToFileURL(__dirname + "/history.html").href);
+    const plot = page.locator(".plot").first();
+    const readings = () => page.locator(".readout span").allTextContents();
+    assert.equal(await page.locator("article").count(), 3);
+    assert.equal(await plot.locator('path[fill="url(#fill)"]').count(), 2);
+    assert.match((await readings())[0], /330.32 GB.*17.92 GB/);
+    const bounds = await plot.boundingBox();
+    await page.mouse.move(bounds.x + 44, bounds.y + 50);
+    assert.ok((await readings()).every((v) => v.startsWith("Nov 1 ")));
+    await page.mouse.click(bounds.x + 44, bounds.y + 50);
+    await page.mouse.move(0, 0);
+    assert.match((await readings())[2], /Baseline/);
+    await plot.focus();
+    for (let n = 0; n < 14; n++) await page.keyboard.press("ArrowRight");
+    assert.match((await readings())[2], /Nov 14 to 17/);
+    await page.locator("[data-event]").first().click();
+    assert.equal(await page.locator("dialog .row").count(), 6);
+    await page.keyboard.press("Escape");
+    await page.locator("[data-cat]").first().click();
+    assert.equal(await page.locator("dialog .row").count(), 28);
+    await page.keyboard.press("Escape");
+    assert.match((await readings())[0], /Nov 17/);
+    await page.click('[data-days="7"]');
+    assert.ok(
+      (await page.locator(".foot").allTextContents()).every((v) =>
+        v.includes("7 scans"),
+      ),
+    );
+    await page.click("#theme");
+    await page.click('nav [data-mode="1"]');
+    assert.equal(await page.locator(".dark article").count(), 1);
+    await page.click('[aria-label="Compare all"]');
+    await page.selectOption("#fixture", "2");
+    assert.equal(await page.locator("[data-event]").count(), 1);
+    assert.match((await readings())[2], /Nov 24 to 30/);
+    await page.selectOption("#fixture", "1");
+    assert.equal(await page.locator("[data-event]").count(), 0);
+    assert.match(await page.locator(".empty").innerText(), /second scan/);
+    await page.selectOption("#fixture", "all");
+    for (const width of [1101, 760, 375, 320]) {
+      await page.setViewportSize({ width, height: 640 });
+      assert.ok(
+        await page.evaluate(
+          () =>
+            document.documentElement.scrollWidth <= innerWidth &&
+            Array.from(document.querySelectorAll(".row")).every(
+              (r) => r.scrollWidth <= r.clientWidth,
+            ),
+        ),
+      );
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await page.close();
+  }
+});

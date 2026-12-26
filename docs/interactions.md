@@ -60,3 +60,9 @@ Announce count and estimated bytes after changes. If the focused row disappears,
 Only the simulation offers Restore all. The native release must first demonstrate recovery for each supported target. [Stories D01 through E07](backlog.md) own these checks.
 
 In History, Option-Left and Option-Right select a measured scan by identity. The chevrons use the same ordering. Neither changes From or To. In Large files and Duplicates, Option-Down and Option-Up focus the visibility actions. Space toggles the focused action. When a row disappears, focus moves to Show hidden. Space reveals it and the arrows can reach Unhide. No system preference change is required.
+
+### History and Trends
+
+The period controls the chart and scan count. From and To control the headline total at To, net change, category comparison and ranked intervals. Hover previews the nearest saved point. Clicking pins the point. Compare sets both endpoints to the selected interval. Compare full period restores the range. Storage at end shows measured category shares at To. Inspect always uses a matching current scan.
+
+Show dots for two observations. Connect consecutive calendar days within a scope only when there are more than two observations. A missing day breaks the line. The net between scans can still span that gap. Use a relative axis for spreads under 1% of peak storage to keep small differences legible.

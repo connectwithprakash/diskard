@@ -417,6 +417,8 @@ private final class MatrixWindow: NSWindow {
     precondition(HistoryView.nearest(last.date, in: [first, last])?.id == last.id)
     precondition(HistoryView.axis(-1) == "−1 B" && HistoryView.axis(0) == "0 B")
     precondition(HistoryView.axis(250000) != HistoryView.axis(500000))
+    precondition(HistoryView.relativeAxis(low: 52_499_615_007, high: 52_500_615_007))
+    precondition(!HistoryView.relativeAxis(low: 310_000_000_000, high: 335_000_000_000))
     let changes = last.changes(from: first)
     precondition(last.date > first.date && changes.first?.delta == 1_000_000)
     precondition(changes.first?.label == "+" + size(1_000_000))
@@ -446,6 +448,63 @@ private final class MatrixWindow: NSWindow {
     }
     let report = store.snapshot!.report
     let scope = first.scope
+    do {
+      let original = store.history
+      defer { store.history = original }
+      let now = Date()
+      var month = ScanHistory(file: root.appendingPathComponent("month.json"), enabled: true)
+      for day in 1...30 where day != 15 && day != 16 {
+        let mb = [
+          "Developer": 38400 + (day >= 7 ? 5800 : 0) + (day >= 20 ? 7200 : 0),
+          "Documents": 50200 + day * 65 + (day >= 13 ? 4600 : 0),
+          "Photos & video": 89600 + (day >= 4 ? 3800 : 0) - (day >= 23 ? 2600 : 0),
+          "Applications": 41600 + (day >= 17 ? 1700 : 0),
+          "Caches": 18700 + (day % 4) * 100 - (day >= 10 ? 3100 : 0) - (day >= 26 ? 5300 : 0),
+          "Other": 73900,
+        ]
+        let groups = mb.mapValues { GroupSize(files: 1, bytes: UInt64($0) * 1_000_000) }
+        let report = Report(
+          breakdown: [:], reasons: [:], files: 6, bytes: UInt64(mb.values.reduce(0, +)) * 1_000_000,
+          links: 0, usersSkipped: false, skipped: 0, volumes: 1, categories: groups, issues: [],
+          cancelled: false, complete: true, capacity: nil, available: nil)
+        month.record(
+          report, scope: scope,
+          date: Calendar.current.date(byAdding: .day, value: day - 30, to: now)!, token: month.epoch
+        )
+      }
+      let samples = month.points
+      precondition(ScanInterval.segments(samples).map(\.count) == [14, 14])
+      let ranked = ScanInterval.biggest(samples)
+      precondition(ranked.count == 3 && ranked.first?.contributor?.id == "Developer")
+      precondition(ranked.first?.net.delta == 6_965_000_000)
+      precondition(ranked.last?.contributor?.id == "Caches" && ranked.last!.net.delta < 0)
+      precondition(
+        ScanInterval.biggest([first]).isEmpty && ScanInterval.biggest([last, first]).isEmpty)
+      store.history = month
+      try capture(store, "MonthCompactDark", width: 760, height: 520)
+      try capture(store, "MonthStandard")
+      try capture(store, "MonthFull", width: 940, height: 1250)
+      for dark in [true, false] {
+        let history = HistoryView(store: store)
+        let view = NSHostingView(
+          rootView: VStack(alignment: .leading, spacing: 16) {
+            history.frame(width: dark ? 460 : 650, height: dark ? 430 : 1120)
+            if dark {
+              Divider()
+              history.mix(samples.last!)
+            }
+          }.padding(20).background(dark ? Color(nsColor: .windowBackgroundColor) : Color.white)
+            .environment(\.colorScheme, dark ? .dark : .light))
+        view.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        view.frame = NSRect(origin: .zero, size: view.fittingSize)
+        view.layoutSubtreeIfNeeded()
+        let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+        view.cacheDisplay(in: view.bounds, to: rep)
+        let name = dark ? "HistoryAndCompositionDark" : "HistoryDashboard"
+        try rep.representation(using: .png, properties: [:])!.write(
+          to: URL(fileURLWithPath: "target/mac/" + name + ".png"))
+      }
+    }
     for wrong in [
       ScanScope(volume: "other", roots: scope.roots, classifier: 1),
       ScanScope(volume: scope.volume, roots: scope.roots, classifier: 2),

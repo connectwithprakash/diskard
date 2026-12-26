@@ -346,3 +346,15 @@ The release script also creates a validation commit. Match the release tag to th
 - A settled Overview test masked a real input race. In the foreground SwiftUI fixture the same model update, Command-6 and x in one turn edited the outgoing search while leaving Overview selected in three trials. Waiting even 10 ms hid it. Verify both destination and text, dispatch the key equivalent instead of calling the action, and record key-window state. A background process produced misleading failures even on the control sequence.
 - Compare chart selection by timestamps and scan IDs. Counting visible chart marks overestimated dense series in the independent review. Test nonuniform gaps with varying totals, unchanged comparison dates and a mouse-up assertion. Report in-process hit tests separately from physical pointer and speech evidence.
 - Sheet cancellation can preserve the plan yet lose keyboard re-entry. On the hosted Mac, SwiftUI focus state did not reopen Review on Space. Tracking the initiating control weakly until sheet dismissal and verifying responder identity plus actual reactivation worked. Keep the foreground probe sequential with other UI tests. A locked desktop invalidates keyboard evidence.
+
+## 2026-12-26 | History comparison
+
+The [History prototype](../prototype/history.html) gives the largest category, fastest growth and largest interval different values. Keeping the same snapshots across designs makes it possible to test whether a reviewer can distinguish those questions. HT01 to HT03 check the gap between Nov 14 and 17, including keyboard navigation and the full interval label. In native review, ask users which category grew most before offering any chart guidance. Browser checks do not establish native usability.
+
+## 2026-12-26 | Native History axes and interaction testing
+
+The initial two-scan Swift Charts capture rounded five ticks to 52.5 GB for a 1 MB change. With a spread under 1% of peak, plot change from the first scan and explicitly label that reference. The new capture distinguishes 250 KB steps. Test both absolute and relative ranges, including a 30-day fixture with two missing days. Verify chart inspection separately from editing comparison endpoints. Keep the fixtures synthetic and independent of user history.
+
+Agent-stack proposal for chart reviews. Pair every long-series fixture with a large baseline and a tiny change. Inspect rendered labels even when the underlying arithmetic passes. Require explicit completion output from window tests.
+
+A focused native probe reached Storage at end via AXPress. The in-process accessibility tree did not expose the Compare labels, so the probe clicked Compare and Compare full period in the fixture window and checked both stored endpoint IDs after each action. AppKit needed an active NSApplication run loop for event dispatch. The async-only probe returned zero before the completion marker. Recheck button names with VoiceOver independently.

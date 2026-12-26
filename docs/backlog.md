@@ -261,3 +261,9 @@ While a refresh runs, publish 1,000 progress changes. The counter must receive a
 - RC03. In a foreground window leave a selected search range on Documents page two. Switch to Overview and issue Command-6 followed by x in the same event turn. Require Documents and Fix notes. Test again after Overview has rendered. Never route a command through a sheet or another window.
 - RC04. Hit every measured point after release in 2, 12 and 20 point series with differing totals, reversals and a gap. Preserve comparison dates.
 - Q07a and Q06a. Check the key window and initiating focus independently. Close Settings repeatedly with Command-W and verify a subsequent category command. Check Review cancellation retains the plan without claiming focus from the sheet alone.
+
+### Native History refinement
+
+- HT01. Compare same-scope measured totals over 7, 30 or 90 days. Show net change and growth separately from the end-date composition.
+- HT02. Leave missing calendar days disconnected. Hover previews are temporary. Click and Option-arrow inspection preserve From and To.
+- HT03. Rank up to three nonzero adjacent intervals within the comparison by absolute net change. Show both dates and distinguish the leading contributor from the net. Selecting an interval opens its category comparison. A baseline permits composition only.
