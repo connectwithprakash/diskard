@@ -59,7 +59,16 @@ import SwiftUI
       guard let table = tableIn(window.contentView!), window.makeFirstResponder(table) else {
         exit(1)
       }
-      await wait(40000)
+      var seen = [Int]()
+      for _ in 0..<430 {
+        let row = table.selectedRow
+        if seen.last != row {
+          seen.append(row)
+          print("Demo receipt selected row", row)
+          fflush(stdout)
+        }
+        await wait(100)
+      }
       exit(0)
     }
     for trial in 1...4 {
