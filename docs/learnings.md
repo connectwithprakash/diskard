@@ -372,3 +372,7 @@ The Intel controls repeated two previously recorded limitations. Check the prior
 [The hosted VoiceOver probe](https://github.com/connectwithprakash/diskard/actions/runs/51994747351) confirmed selection 0, 1, 0 while phrase collection produced no text. A running screen reader plus correct selection does not demonstrate speech or silence. Keep navigation, spoken output and focus restoration separate in reviewer instructions. Require a prepared listener if output is unavailable. Avoid granting extra permissions to turn missing evidence into a pass.
 
 Read individual job IDs as matrix siblings may run while the aggregate says queued. A failed-only retry returned an empty matrix and startup failure. Specific job retries preserved the successful sibling. Use execution order and file counts with timing data. A 217 ms polling delay with a 15 ms main-timer age did not demonstrate a UI stall.
+
+## 2026-12-27 | Promote the exact reviewed ZIP
+
+Beta 14 used the existing notarized artifact. The usual publish script rebuilds, so its rebuild step would invalidate the private review digest. Verify the pinned source commit, compare draft and anonymous public downloads byte for byte with the reviewed ZIP and check GitHub’s asset digest. Keep the Safari quarantine and Finder welcome check separate from scripted Demo launch. Both passed on different hosts. Safari auto-expansion moved the retained ZIP to Trash on the disposable runner.

@@ -1,6 +1,13 @@
-# RC1 preparation after Beta 13
+# RC1 preparation after Beta 14
 
-**Hold designation.** Build 20 is the public reference. Build 21 is a separate development candidate. Never use a build 20 ZIP as evidence for build 21.
+## Beta 14 build 21 public verification
+
+[GitHub prerelease](https://github.com/connectwithprakash/diskard/releases/tag/mac-v0.9.0-beta.14) at 30624df. The public Apple Silicon archive matches the previously reviewed private candidate byte for byte. SHA-256 `8976d0554203e6521746afcfa280d20a2c6c376531c3f9a76dd7bf8822e1c707`.
+
+- [Safari and Finder](https://github.com/connectwithprakash/diskard/actions/runs/51998373071) on fresh macOS 26.7.3 verified the original download digest, quarantine on the ZIP and app, signature and build. Gatekeeper remained enabled. Finder reached Welcome to Diskard after the standard Internet download confirmation.
+- [Independent distribution check](https://github.com/connectwithprakash/diskard/actions/runs/51998372952) on a second Mac matched the checksum file, validated the signature and stapled ticket, received Gatekeeper acceptance and confirmed the extracted executable launched with --demo.
+
+Hold RC1. Online first open does not establish disconnected launch, macOS 14 compatibility or VoiceOver speech. Use a fresh build 21 run UUID and keep build 20 scores historical.
 
 ## Independent review of build 20
 
@@ -42,7 +49,7 @@ The local build 21 preview compiled without the foreground test flag and passed 
 
 ## Private build 21 after History refinement
 
-The candidate is 0.9.0 build 21 for Apple Silicon, source 30624df27876bd5bffec6006ddf4a04c1750e041. No release tag. Review the notarized ZIP only. The preview in target/mac is ad hoc even though its filename matches.
+The candidate is 0.9.0 build 21 for Apple Silicon, source 30624df27876bd5bffec6006ddf4a04c1750e041. The subsequent public tag points to this same source. Review the notarized ZIP only. The preview in target/mac is ad hoc even though its filename matches.
 
 - Diskard-0.9.0-build21-macOS-arm64.zip
 - SHA-256 `8976d0554203e6521746afcfa280d20a2c6c376531c3f9a76dd7bf8822e1c707`
