@@ -40,6 +40,28 @@ import SwiftUI
     store.scanMac()
     for _ in 0..<200 where store.worker != nil { await wait(50) }
     require(store.index != nil && store.suggestions.count == 2, "Sample Mac")
+    if CommandLine.arguments.contains("--sample-receipt") {
+      for row in store.suggestions { store.chooseItem(row, true) }
+      store.demo.failNext = true
+      store.reviewPlan()
+      store.plan.validate()
+      store.confirmMove()
+      for _ in 0..<200 where store.cleanup.running { await wait(50) }
+      await wait(1200)
+      require(
+        store.cleanup.retryable.count == 1 && store.cleanup.moved.count == 1, "mixed Demo receipt")
+      guard let window = main.attachedSheet, window.isKeyWindow else { exit(1) }
+      func tableIn(_ view: NSView) -> NSTableView? {
+        if let table = view as? NSTableView { return table }
+        for child in view.subviews { if let table = tableIn(child) { return table } }
+        return nil
+      }
+      guard let table = tableIn(window.contentView!), window.makeFirstResponder(table) else {
+        exit(1)
+      }
+      await wait(40000)
+      exit(0)
+    }
     for trial in 1...4 {
       key(main, ",", 43)
       await wait(950)

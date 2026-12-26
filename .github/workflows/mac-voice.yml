@@ -1,0 +1,20 @@
+name: Disposable VoiceOver receipt probe
+on:
+  push:
+    branches: [validation/mac-b21-voice]
+permissions:
+  contents: read
+jobs:
+  speech:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - run: bash apps/macos/build.sh --scene-test
+      - name: Check spoken phrase markers in Demo only
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: swift probes/macos/VoiceOver.swift
