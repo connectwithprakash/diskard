@@ -1,5 +1,21 @@
 # RC1 preparation after Beta 14
 
+## Independent review of build 21, December 27
+
+Hold RC1. Run `02E58929-46B7-4664-AC26-7BB8A7DD9DE5` returned 12 reviewer notes, one consolidation and two shared captures. The independent Mac verified distribution (Q12a) and the icon (Q01c). Desktop control was unavailable. All 34 other checks remain unrated, including the populated History dashboard. Window registration time does not measure readiness.
+
+| Observation | Disposition for local build 22 | Evidence still needed |
+| --- | --- | --- |
+| Q07c active dark sample scan label measured about 3.76 to 1 after sRGB conversion | Shared opaque launch button. Rendered component contrast measured 5.47 light and 10.24 dark across three titles at two scales. | Foreground window captures in both appearances and accessibility settings |
+| Dim Try Demo | The screenshot shows an inactive window. Applied the shared style as a precaution. | Separate active and inactive captures |
+| Q08a ambiguous scan scope | Demo now says “Only sample files are scanned.” | Blind comprehension check |
+
+Local build 22 passed build.sh --scene-test, --offline-test and --test. The network-denied process confirmed loopback denial, synthetic leaf and ancestor blocking, receipt accessibility counts 2/2/1 and the final recovery marker. Cached History captures omitted sidebar content. Full-window review remains open.
+
+The sandboxed scene exercised Return from Welcome through populated sample results, four Settings round trips and Review cancellation with keyboard reopen. Keep these developer checks separate from independent ratings. Retest the pinned public ZIP on a controller-capable Mac with a fresh UUID. Build 22 is private development work.
+
+Still require the controlled checks in [RC1 verification](rc1-verification.md), including physical VoiceOver speech, macOS 14, disconnected first launch and upgrade, cloud eviction, network and energy observation, privacy URL and StoreKit sandbox evidence.
+
 ## Beta 14 build 21 public verification
 
 [GitHub prerelease](https://github.com/connectwithprakash/diskard/releases/tag/mac-v0.9.0-beta.14) at 30624df. The public Apple Silicon archive matches the previously reviewed private candidate byte for byte. SHA-256 `8976d0554203e6521746afcfa280d20a2c6c376531c3f9a76dd7bf8822e1c707`.

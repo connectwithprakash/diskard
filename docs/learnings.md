@@ -376,3 +376,9 @@ Read individual job IDs as matrix siblings may run while the aggregate says queu
 ## 2026-12-27 | Promote the exact reviewed ZIP
 
 Beta 14 used the existing notarized artifact. The usual publish script rebuilds, so its rebuild step would invalidate the private review digest. Verify the pinned source commit, compare draft and anonymous public downloads byte for byte with the reviewed ZIP and check GitHub’s asset digest. Keep the Safari quarantine and Finder welcome check separate from scripted Demo launch. Both passed on different hosts. Safari auto-expansion moved the retained ZIP to Trash on the disposable runner.
+
+## 2026-12-27 | Agent-stack release verification and review coordination
+
+- Prove that the review controller can interact with the foreground app and reach populated sample results before assigning multiple interactive roles. Use a separate session for blind discovery. Record one host limitation if control fails and preserve unrated checks.
+- A cached AppKit view can omit the window material or sidebar. Reject incomplete captures as contrast evidence. Record activation state and color space, test opaque components separately, then verify the composited foreground window.
+- Keep package acceptance, keyboard interaction and audible VoiceOver output as separate evidence. One cannot establish the other two.

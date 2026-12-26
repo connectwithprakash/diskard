@@ -116,3 +116,7 @@ Before merging a UI change, link the matching story and name deliberate exceptio
 ## Beta 10 native rules
 
 Use A for exploration, B for review hierarchy and C for proportions. See the [decision and evidence](beta10-design-review.md). Keep dates in a 108 point column with full timestamps on hover. Use 52 point minimum rows, 44 while inspecting. Keep the amount column at 85. The 4 point bar supplements the exact value. Use the system accent for apps and the ring color for categories. Bars represent shares of matching or scanned bytes, never reclaimable space.
+
+## Launch actions
+
+Use LaunchAction for the primary Welcome and initial scan buttons. The active Demo capture on build 21 showed inadequate contrast on translucent blue. Use opaque blue with white text in light appearance and pale blue with black text in dark appearance. Require 4.5 to 1 for enabled labels. Preserve Return activation, press feedback and increased contrast outline. Check active and inactive windows separately.

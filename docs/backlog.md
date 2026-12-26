@@ -267,3 +267,8 @@ While a refresh runs, publish 1,000 progress changes. The counter must receive a
 - HT01. Compare same-scope measured totals over 7, 30 or 90 days. Show net change and growth separately from the end-date composition.
 - HT02. Leave missing calendar days disconnected. Hover previews are temporary. Click and Option-arrow inspection preserve From and To.
 - HT03. Rank up to three nonzero adjacent intervals within the comparison by absolute net change. Show both dates and distinguish the leading contributor from the net. Selecting an interval opens its category comparison. A baseline permits composition only.
+
+### Build 21 review follow-up
+
+- RC05 (Q03a, Q07c, Q08a). Inspect active Welcome and Demo start at compact size in light and dark appearances. The default actions must be legible at 4.5 to 1 for ordinary text and remain keyboard accessible. Measure actual rendered text and fill. Record inactive windows separately. Demo identifies the sample-only scope before scanning. Live mode retains its privacy statement.
+- RC06 (review readiness). After package verification confirm foreground control in Try Demo and complete a sample scan before assigning interactive reviewers. Do not silently substitute static captures for a walkthrough. Keep controls, speech and permission grants separate.

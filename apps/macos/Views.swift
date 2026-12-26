@@ -128,13 +128,16 @@ struct Content: View {
             .largeTitle.bold())
           if let summary = store.volumeSummary { Text(summary).monospacedDigit() }
           VStack(alignment: .leading, spacing: DiskStyle.inset) {
-            Label("Names and sizes stay on this Mac.", systemImage: "lock")
+            Label(
+              store.copyForMode(
+                "Names and sizes stay on this Mac.", "Only sample files are scanned."),
+              systemImage: "lock")
             Label("Read-only scan. Stop at any time.", systemImage: "hand.raised")
             Label("Protected locations may be skipped.", systemImage: "folder")
           }.diskPanel(inset: DiskStyle.page)
-          Button(store.copyForMode("Scan my Mac…", "Scan sample Mac")) { store.scanMac() }
-            .scanAction()
-            .controlSize(.large).keyboardShortcut(.defaultAction)
+          LaunchAction(title: store.copyForMode("Scan my Mac…", "Scan sample Mac")) {
+            store.scanMac()
+          }
           Text(
             store.copyForMode(
               "Choose your startup disk or specific folders. You can manage access in Settings.",
