@@ -66,7 +66,7 @@ struct SessionSettings: View {
       }
     }.windowResizability(.contentMinSize).defaultSize(width: 940, height: 640)
       .commands {
-        CommandGroup(replacing: .newItem) {
+        CommandGroup(after: .newItem) {
           if let store = session.store {
             Button(store.copyForMode("Add Folders…", "Scan sample Downloads")) { store.choose() }
               .keyboardShortcut("o")

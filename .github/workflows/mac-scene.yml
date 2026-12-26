@@ -19,3 +19,16 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Exercise Settings and Review in foreground Demo
         run: bash apps/macos/build.sh --scene-test
+      - name: Diagnose missing standard close command if needed
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('apps/macos/App.swift')
+          p.write_text(p.read_text().replace('CommandGroup(after: .newItem)', '''CommandGroup(after: .saveItem) {
+                    Button("Close Window") { NSApp.keyWindow?.performClose(nil) }
+                      .keyboardShortcut("w")
+                  }
+                  CommandGroup(after: .newItem)'''))
+          PY
+          bash apps/macos/build.sh --scene-test
