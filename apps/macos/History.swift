@@ -455,7 +455,7 @@ struct HistoryView: View {
     }
   }
   static func axis(_ y: Double) -> String {
-    guard y.isFinite, abs(y) < Double(Int64.max) else { return "" }
+    guard y.isFinite, y == y.rounded(), abs(y) < Double(Int64.max) else { return "" }
     let amount = UInt64(abs(y).rounded())
     if amount == 0 { return "0 B" }
     return (y < 0 ? "−" : "+") + (amount < 1000 ? "\(amount) B" : size(amount))

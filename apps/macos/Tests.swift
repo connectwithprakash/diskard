@@ -467,6 +467,7 @@ private final class MatrixWindow: NSWindow {
     let last = store.history.points.last!
     precondition(HistoryView.nearest(last.date, in: [first, last])?.id == last.id)
     precondition(HistoryView.axis(-1) == "−1 B" && HistoryView.axis(0) == "0 B")
+    precondition(HistoryView.axis(0.5).isEmpty && HistoryView.axis(-0.5).isEmpty)
     precondition(HistoryView.axis(250000) != HistoryView.axis(500000))
     precondition(HistoryView.relativeAxis(low: 52_499_615_007, high: 52_500_615_007))
     precondition(!HistoryView.relativeAxis(low: 310_000_000_000, high: 335_000_000_000))
@@ -527,7 +528,7 @@ private final class MatrixWindow: NSWindow {
       precondition(ScanInterval.segments(samples).map(\.count) == [14, 14])
       let bursts = [0, 5, 26160, 26550, 26557, 26560].map { seconds in
         Observation(
-          id: UUID(), date: now.addingTimeInterval(Double(seconds)), scope: scope,
+          id: UUID(), date: now.addingTimeInterval(Double(seconds - 26560)), scope: scope,
           bytes: ["Documents": 100])
       }
       precondition(ScanInterval.segments(bursts).map(\.count) == [2, 4])
@@ -544,6 +545,14 @@ private final class MatrixWindow: NSWindow {
       precondition(ranked.last?.contributor?.id == "Caches" && ranked.last!.net.delta < 0)
       precondition(
         ScanInterval.biggest([first]).isEmpty && ScanInterval.biggest([last, first]).isEmpty)
+      var clustered = ScanHistory(file: root.appendingPathComponent("bursts.json"), enabled: true)
+      for point in bursts {
+        clustered.record(report, scope: scope, date: point.date, token: clustered.epoch)
+      }
+      precondition(clustered.window(scope: scope, now: now).count == bursts.count)
+      store.history = clustered
+      try capture(store, "BurstCompactDark", width: 760, height: 520)
+      try capture(store, "BurstStandard")
       store.history = month
       try capture(store, "MonthCompactDark", width: 760, height: 520)
       try capture(store, "MonthStandard")
