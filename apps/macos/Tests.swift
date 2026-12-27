@@ -1659,6 +1659,10 @@ private final class MatrixWindow: NSWindow {
     let groups = store.snapshot!.report.breakdown["Applications"]!
     precondition(groups.count == 2 && groups.first!.path.hasSuffix("Browser.app"))
     store.selected = "Applications"
+    let applications = store.session(for: "Applications")
+    applications.load(store.index!)
+    for _ in 0..<200 where applications.busy { try await Task.sleep(for: .milliseconds(25)) }
+    precondition(!applications.busy && applications.result?.bundles == 2)
     try capture(store, "Applications", width: 760, height: 520)
     store.selected = nil
     precondition(defaults.data(forKey: "summary.v1") == nil)
