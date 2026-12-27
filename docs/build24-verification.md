@@ -21,4 +21,17 @@ Follow the [controlled handoff](rc1-verification.md#controlled-handoff) with thi
 
 ## Final source matrix
 
-[macOS 15](https://github.com/connectwithprakash/diskard/actions/runs/52111700449/job/161135983752) passed the corrected scene matrix, including both processes, chart selections and 13 immediate edits. The VoiceOver probe produced no verified utterance. The macOS 26 job never acquired a runner in four attempts. Its earlier recovery results stand independently. Repeat the macOS 26 scene job at validation commit 94e7444 before promotion.
+[macOS 15](https://github.com/connectwithprakash/diskard/actions/runs/52111700449/job/161135983752) passed the corrected scene matrix, including both processes, chart selections and 13 immediate edits. The VoiceOver probe produced no verified utterance. The first four macOS 26 attempts timed out waiting for a runner. See the fifth attempt below.
+
+## Independent review and follow-up
+
+The [fifth attempt on macOS 26](https://github.com/connectwithprakash/diskard/actions/runs/52111700449/job/161215613516) completed the original source matrix after four runner timeouts. Two fresh processes, the network-denied window checks, 20 pointer targets and 13 immediate edits passed. No verified VoiceOver utterance.
+
+The resumed Demo review on macOS 27.3 supersedes the interrupted summary. All 12 roles reported. Q01c, Q03b, Q03c, Q04a, Q08b and Q12a passed. Thirty remain unrated. Three supplemental P2 issues require independent retesting on a later artifact. Keep the build 24 ZIP pinned.
+
+- PD01. Seven unmeasured hours between clusters appeared continuous. RC14 now breaks the line and fill between bursts and retains the explanation when pinned. The six-hour threshold is a display heuristic. Regular daily samples remain connected.
+- PD02. The penultimate scan was within one pixel of another scan. Choose scan pins an exact timestamp. Verify using a pointer with 46 records and confirm unchanged comparison dates.
+- PWR01 and M2. Repeated Command-F should select the current query. Test Studio followed by Sketch without Command-A. Repeat physically.
+- M1. Record which menu exposes Close on each OS. Check the active window after physical Escape before sending Command-W.
+
+[Follow-up validation](https://github.com/connectwithprakash/diskard/actions/runs/52136878427) passed on 15 and 26. Four fresh launches verified Find selection and replacement. Both network-denied suites covered burst segmentation and exact pin state. A local foreground attempt stopped before the scenario when the app lost focus. Subsequent local native and network-denied suites passed with additional burst captures and RC16 fractional tick suppression. Compact light and dark inspector captures show both actions and the two-item tray. They cannot establish actual keyboard focus or speech. The other controlled gates above remain open.

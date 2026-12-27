@@ -547,7 +547,18 @@ struct ExplorerView: View {
     .onAppear {
       model.resume(index)
     }
-    .background(EditorWindow(model: model))
+    .background(
+      EditorWindow(model: model) {
+        model.pendingEdit = nil
+        if focus == "search", let editor = model.editorWindow?.firstResponder as? NSTextView,
+          editor.isFieldEditor, editor.string == model.query.search
+        {
+          editor.selectAll(nil)
+        } else {
+          focus = "search"
+        }
+      }
+    )
     .onReceive(NotificationCenter.default.publisher(for: NSTextView.didChangeSelectionNotification))
     { note in
       guard let key = model.pendingEdit?.field ?? focus, key == "search" || key == "extension",
@@ -643,8 +654,19 @@ private struct ScrollMemory: NSViewRepresentable {
 
 private struct EditorWindow: NSViewRepresentable {
   let model: Investigation
+  let find: () -> Void
   final class Probe: NSView {
     weak var session: Investigation?
+    var find: (() -> Void)?
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+      guard let window, window.isKeyWindow, event.window === window, window.attachedSheet == nil,
+        event.type == .keyDown, event.charactersIgnoringModifiers == "f",
+        event.modifierFlags.intersection([.command, .option, .shift, .control]) == .command,
+        let find
+      else { return super.performKeyEquivalent(with: event) }
+      find()
+      return true
+    }
     override func viewDidMoveToWindow() {
       super.viewDidMoveToWindow()
       if let window { session?.editorWindow = window }
@@ -655,7 +677,10 @@ private struct EditorWindow: NSViewRepresentable {
     view.session = model
     return view
   }
-  func updateNSView(_ nsView: Probe, context: Context) {}
+  func updateNSView(_ nsView: Probe, context: Context) {
+    nsView.session = model
+    nsView.find = find
+  }
 }
 
 // Only the returning window can deliver text here, before SwiftUI mounts the field.

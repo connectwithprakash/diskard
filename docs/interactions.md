@@ -68,3 +68,5 @@ The period controls the chart and scan count. From and To control the headline t
 Show dots for two observations. Connect consecutive calendar days within a scope only when there are more than two observations. A missing day breaks the line. The net between scans can still span that gap. Use a relative axis for spreads under 1% of peak storage to keep small differences legible.
 
 Number shortcuts use the order shown in Overview. Command-1 through Command-9 may switch directly between storage categories. Other destinations, including History, keep their own shortcuts. A presented sheet owns keyboard interaction.
+
+History separates bursts when a gap exceeds six hours and either neighboring interval is under an hour. Preserve the daily trend for regularly spaced daily observations. Always describe gaps with a pinned observation. Choose scan pins an exact saved timestamp without changing From or To. Command-F focuses the current category search and selects its existing query.

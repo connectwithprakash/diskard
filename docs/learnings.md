@@ -426,3 +426,10 @@ The second launch on macOS 26 reproduced a missing Command-W menu item seen on 1
 
 - Check the generic coordinator, role briefs and testing guide for old download instructions even when the versioned coordinator is correct. Verify the staged digest and one assignment per role after copying. Local vault reads do not prove remote sync.
 - Distinguish a carried-over successful matrix leg from a newly executed one. A failed run with zero steps on the other leg adds no product evidence.
+
+## Build 24 independent review | Agent-stack proposals
+
+- Resolve interrupted and resumed reports by UUID and role. A resumed lead can supersede a summary while retaining earlier evidence. Count roles separately from files.
+- Test dense timestamps as well as evenly spaced samples. A correct nearest-point calculation cannot make scans sharing one pixel individually clickable. Provide an exact selection alternative.
+- Include a flat series in every chart review. A 0.5 byte automatic tick exposed duplicate rounded labels despite valid underlying measurements.
+- Keep a speech probe warning open even when its containing job passes. Verify the emitted evidence separately.

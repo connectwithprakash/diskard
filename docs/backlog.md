@@ -286,3 +286,6 @@ While a refresh runs, publish 1,000 progress changes. The counter must receive a
 - RC11. Return from Settings after inspecting and dismissing Window. Confirm the active window and destination before another command. Never repeat Close against ambiguous focus. Compare with clean cycles.
 - RC12. With existing scans and recording off, name the switch and next action. Distinguish the History period for the current scope from the Settings count across all scopes.
 - RC13. At 760 by 520, show complete date labels at both ends of the 30-day trend. Preserve measurement gaps and chart selection. Capture Applications only after both fixture bundles appear.
+- RC14. A seven-hour break between bursts of scans must show no connecting line or area. Keep the gap explanation when pinned. Choose each overlapping timestamp individually without moving comparison endpoints.
+- RC15. In Applications, invoke Find, enter Studio, invoke Find again and type Sketch immediately. The query must be Sketch. Preserve ordinary cursor edits and never target a field behind a sheet.
+- RC16. A flat trend must show distinct whole-byte axis labels. Never round half-byte ticks into repeated measurements.

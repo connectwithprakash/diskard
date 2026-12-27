@@ -193,8 +193,17 @@ struct ScanInterval: Identifiable {
   }
   static func segments(_ points: [Observation], calendar: Calendar = .current) -> [[Observation]] {
     var result = [[Observation]]()
-    for point in points {
+    func closePair(_ i: Int) -> Bool {
+      guard points.indices.contains(i), points.indices.contains(i + 1),
+        points[i].scope == points[i + 1].scope
+      else { return false }
+      let seconds = points[i + 1].date.timeIntervalSince(points[i].date)
+      return seconds > 0 && seconds < 3600
+    }
+    for (i, point) in points.enumerated() {
       if let previous = result.last?.last, previous.scope == point.scope,
+        point.date.timeIntervalSince(previous.date) <= 6 * 3600
+          || !(closePair(i - 2) || closePair(i)),
         point.date > previous.date,
         let next = calendar.date(
           byAdding: .day, value: 2, to: calendar.startOfDay(for: previous.date)), point.date < next
@@ -210,6 +219,11 @@ struct ScanInterval: Identifiable {
 struct HistorySelection {
   var preview: UUID?
   var pin: UUID?
+
+  mutating func choose(_ point: Observation) {
+    preview = nil
+    pin = point.id
+  }
 
   func displayed(in points: [Observation]) -> Observation? {
     if let preview, let point = points.first(where: { $0.id == preview }) { return point }
@@ -441,7 +455,7 @@ struct HistoryView: View {
     }
   }
   static func axis(_ y: Double) -> String {
-    guard y.isFinite, abs(y) < Double(Int64.max) else { return "" }
+    guard y.isFinite, y == y.rounded(), abs(y) < Double(Int64.max) else { return "" }
     let amount = UInt64(abs(y).rounded())
     if amount == 0 { return "0 B" }
     return (y < 0 ? "−" : "+") + (amount < 1000 ? "\(amount) B" : size(amount))
@@ -471,6 +485,11 @@ struct HistoryView: View {
       HStack {
         Text(relative ? "Change since first scan in period" : "Storage trend").font(.headline)
         Spacer()
+        Menu("Choose scan") {
+          ForEach(points.reversed()) { point in
+            Button(stamp(point)) { selection.choose(point) }
+          }
+        }.fixedSize().help("Pin a saved scan by timestamp")
         Button("Previous scan", systemImage: "chevron.left") {
           step(-1)
         }.help("Previous scan (⌥←)").disabled(position == 0)
@@ -573,6 +592,9 @@ struct HistoryView: View {
             + Change(id: "Total", before: origin, after: selected.total).label
             + " since first scan in period"
         ).monospacedDigit()
+        if segments.count > 1 {
+          Text("Gaps are unmeasured.").foregroundStyle(.secondary)
+        }
       } else {
         Text("Hover to preview or click to pin. Gaps are unmeasured.").foregroundStyle(
           .secondary)

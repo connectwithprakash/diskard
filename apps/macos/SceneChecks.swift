@@ -134,6 +134,23 @@ import SwiftUI
     await wait()
     require(store.selected == "Documents", "RC10 settled destination")
     print("RC10 direct and rapid category changes passed")
+    store.openCategory("Applications", window: main)
+    await wait()
+    key(main, "f", 3)
+    await wait()
+    guard let search = main.firstResponder as? NSTextView, search.isFieldEditor else {
+      print("RC15 missing search editor")
+      exit(1)
+    }
+    search.insertText("Studio", replacementRange: search.selectedRange())
+    await wait()
+    require(search.string == "Studio", "RC15 first query")
+    key(main, "f", 3)
+    require(search.selectedRange() == NSRange(location: 0, length: 6), "RC15 selection")
+    search.insertText("Sketch", replacementRange: search.selectedRange())
+    await wait()
+    require(store.session(for: "Applications").query.search == "Sketch", "RC15 replacement")
+    print("RC15 repeated Find passed")
     store.selected = nil
     await wait()
     for row in store.suggestions { store.chooseItem(row, true) }
