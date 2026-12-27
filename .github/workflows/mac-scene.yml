@@ -1,7 +1,7 @@
 name: Mac RC scene verification
 on:
   push:
-    branches: [validation/mac-rc1-b23-review]
+    branches: [validation/mac-rc1-b23-intel]
 permissions:
   contents: read
 jobs:
@@ -9,14 +9,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-26]
+        os: [macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-          fetch-depth: 5
+          fetch-depth: 20
       - uses: dtolnay/rust-toolchain@stable
       - name: Rank files across folders
         run: cargo test --locked -p diskard-mac
