@@ -1,7 +1,7 @@
 name: Isolated Mac interaction comparison
 on:
   push:
-    branches: [validation/mac-rc1-b23-review]
+    branches: [validation/mac-rc1-b25-audit]
 permissions:
   contents: read
 jobs:
@@ -14,7 +14,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v6
         with:
-          ref: 0472b7123780ee342bebf9b5c458416f5d1bddba
+          ref: 94e7444865b270aa6d18ac8a6a0e568495f641ac
           path: baseline
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
