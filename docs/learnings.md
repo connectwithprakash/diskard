@@ -413,3 +413,11 @@ The second launch on macOS 26 reproduced a missing Command-W menu item seen on 1
 - After menu tracking, verify which window has focus before sending Close. A second blind Close can quit the app and erase the evidence.
 - Run socket sampling outside the timing trials and calibrate it against a known loopback listener. Record the observation window. Samples can miss short connections.
 - Pair foreground checks with immediate navigation during view replacement. A blanket key-window requirement passed twice in the foreground yet broke the earlier Overview transition in a network-denied window on two systems. Preserve separate coverage for both paths.
+
+## Build 24 | Agent-stack verification proposals
+
+- Wait for an observable result count before taking an asynchronous screenshot. An empty spinner can coexist with passing data assertions.
+- Share the plot inset with the input fixture, then independently derive the expected position from timestamps. Both OS versions caught the stale 12 point constant at the same late point in the 20-point chart.
+- Keep the notarization submission ZIP outside the review folder. Copy exactly one verified filename and its checksum, then verify the extracted copy. Pin the digest whenever private iterations share a build number.
+- Distinguish a process launch, an active window, and a frontmost Finder launch. Count only the fixture PID's windows. Record explicit activation separately.
+- A missing default-branch document can coexist with a usable public permalink. Verify anonymous access and compare the raw bytes before relying on it.
