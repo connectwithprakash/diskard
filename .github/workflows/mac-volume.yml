@@ -1,7 +1,7 @@
 name: Isolated Mac volume validation
 on:
   push:
-    branches: [validation/mac-rc1-b23]
+    branches: [validation/mac-refresh-b23]
 permissions:
   contents: read
 jobs:
@@ -15,7 +15,7 @@ jobs:
           - order: baseline-first
             image: macos-26
     runs-on: ${{ matrix.image }}
-    timeout-minutes: 30
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v6
         with:

@@ -56,7 +56,9 @@ if len(sys.argv) == 3:
     baseline = ("baseline", sys.argv[2])
     order = os.environ["BENCHMARK_ORDER"]
     assert order in ("baseline-first", "candidate-first")
-    for run in ((candidate, baseline) if order == "candidate-first" else (baseline, candidate)):
+    pair = (candidate, baseline) if order == "candidate-first" else (baseline, candidate)
+    # Reverse the pair on this same host, including consecutive identical binaries.
+    for run in (*pair, *reversed(pair)):
         measure(*run)
 else:
     measure(*candidate)
