@@ -390,3 +390,11 @@ On build 22, native inventory timed out and the shell reported false for Accessi
 A retained Demo scope opens Overview with Start scan. A fresh session uses Scan sample Mac. Record which branch ran. A preflight can itself create retained state, so use a separate profile for first-run evidence.
 
 For agent-stack, preserve job IDs and inspect steps on each attempt. Hosted capacity cancellation had zero steps. A later macOS 15 job completed the offline suite despite a foreground failure. Test window visibility, foreground status and keyboard routing independently. Keep a failed assertion when trying alternate event delivery.
+
+## 2026-12-27 | Agent-stack proposal for keyboard and review verification
+
+A tool missing from a remote session is different from an inventory timeout. Check whether the native controller is actually exposed before asking it to bind by path. A verified archive without a launch counts only as distribution evidence. Keep the host report and use a new UUID when control is available.
+
+Split a multi-step scene failure by its final recorded action. A green Settings round trip can coexist with a failed location shortcut after a sheet closes. Test the destination state after the full sequence, including a second process. Preserve failed comparisons. Avoid complex chained optional menu queries in Swift fixtures because the hosted compiler timed out on a chain accepted locally.
+
+The second launch on macOS 26 reproduced a missing Command-W menu item seen on 15. Cross-check the command inventory against window state. The same shortcut worked in 12 trials with no direct menu entry after routing through the key Settings window. Keep the repeated launch in future release matrices. A controller restart on the review Mac also restored native tools for a new run. Preserve the original host blocker separately.

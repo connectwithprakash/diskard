@@ -111,3 +111,21 @@ The macOS 15 reverse-order runner was never assigned. Initial scan order changed
 The [macOS 26 scene](https://github.com/connectwithprakash/diskard/actions/runs/51983089042/job/160733601751) confirmed four Settings returns, Review cancellation and Space reopen, network-denied test process, keyboard and pointer targets at 2/12/20 scans and receipt accessibility row counts of 2/2/1. The [first dedicated probe](https://github.com/connectwithprakash/diskard/actions/runs/51988616446) observed a running VoiceOver process but three empty phrase results. A successful workflow is not a speech score.
 
 [Explicit modifier probe](https://github.com/connectwithprakash/diskard/actions/runs/51994747351/job/160760888005) on disposable macOS 26 confirmed VoiceOver running and Down, Down, Up selected indices 0, 1, 0. All three copied phrases were empty. This leaves speech unrated. On the independent prepared profile, listen to the mixed Demo receipt, verify exact result, amount and identifying path once per row, then check focus and speech when leaving the sheet. No clipboard or scripting grant is needed for a listening test.
+
+## Build 22 host preflight and follow-up
+
+The remote report 83BAFA12-6051-451F-9AE1-71BFD24C0591 confirmed ZIP hydration, digest, arm64 metadata, Developer ID, ticket and Gatekeeper on macOS 27.3. The session lacked a native controller. No launch, quarantine test, interactive rating or Quality Lead consolidation occurred. Preserve this as one host blocker. The private build predates RC07 changes. Do not assign the new source results to that archive.
+
+The expected support document at docs/mac-support.md returned 404 on the GitHub default branch. Verify an externally accessible privacy URL before distribution. Keep real provider eviction, speech, energy, network observation, disconnected clean install and upgrade, macOS 14 hardware and approved StoreKit sandbox testing open.
+
+## Build 22 independent review after restart
+
+Run 8617701D-6C90-4F45-95F3-14105CD9657F was a separate successful dispatch on macOS 27.3 after controller restart. All 12 linked reports and the lead consolidation are recorded in the vault. Q01c, Q03b, Q03c, Q04a and Q12a passed. Leave 31 unrated. No confirmed P0 or P1. RC07 remained partial on the original ZIP. All 62 paired History keyboard transitions matched. Pointer preview and pin restoration, modal Tab order and spoken feedback still require direct verification.
+
+First-01 is a P2 usability observation. The 3.81 GB folder led to a 33.8 MB document while Downloads held Field guide.pdf at 42.5 MB. The 100 MB discovery threshold excludes both. Retest with a separate largest individual file view before changing the default folder tree. When improving History guidance, name the Keep scan history toggle in Settings.
+
+## RC07 source verification
+
+[Final isolated run](https://github.com/connectwithprakash/diskard/actions/runs/52055768298) at b752e52 used matching app and test sources. The earlier [repeat launch](https://github.com/connectwithprakash/diskard/actions/runs/52053889007) showed the missing Close shortcut on 26 as well as 15. Route Command-W through the key Settings window and Command-O through the active storage window. Neither handler accepts other windows, attached sheets or extra standard modifiers.
+
+Each OS passed two separate launches with four Settings closes per launch, main-window focus and Command-6 navigation. The direct menu inspection saw zero Command-W entries in eight trials on 15 and four on 26. Each process also passed Review cancellation, keyboard reopen and the Command-O transition to populated sample Downloads. Each OS passed network-denied regression including 12 window cases, 13 immediate edits and three receipt cases. These are in-process keyboard events, not physical input or VoiceOver. Retest the next signed artifact before RC1. No changes to the build 22 ZIP.

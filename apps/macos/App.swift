@@ -25,6 +25,7 @@ struct SessionContent: View {
   @ObservedObject var store: Store
   var body: some View {
     Content(store: store).preferredColorScheme(store.appearance.scheme)
+      .background(WindowShortcut(action: .addLocation, store: store))
       .navigationTitle(store.isDemo ? "Diskard · Demo Mode" : "Diskard")
       .task { if !store.isDemo { await TipSettings.settleTips() } }
       .onAppear { store.launch() }.onReceive(
@@ -43,6 +44,40 @@ struct SessionSettings: View {
     StorageSettings(store: store).preferredColorScheme(store.appearance.scheme)
   }
 }
+// SwiftUI can omit Close or retain the Welcome menu after mode selection.
+// Keep the shortcut local to the active content window, outside sheets.
+private struct WindowShortcut: NSViewRepresentable {
+  enum Action { case closeSettings, addLocation }
+  let action: Action
+  var store: Store?
+  final class Bridge: NSView {
+    var action: Action?
+    weak var store: Store?
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+      guard let window, window.isKeyWindow, event.window === window,
+        window.attachedSheet == nil, event.type == .keyDown,
+        event.modifierFlags.intersection([.command, .control, .option, .shift]) == .command,
+        let key = event.charactersIgnoringModifiers
+      else { return super.performKeyEquivalent(with: event) }
+      switch (action, key) {
+      case (.closeSettings, "w"):
+        window.performClose(nil)
+      case (.addLocation, "o"):
+        guard let store else { return false }
+        store.choose()
+      default:
+        return super.performKeyEquivalent(with: event)
+      }
+      return true
+    }
+  }
+  func makeNSView(context: Context) -> Bridge { Bridge() }
+  func updateNSView(_ view: Bridge, context: Context) {
+    view.action = action
+    view.store = store
+  }
+}
+
 @main struct DiskardApp: App {
   #if DISKARD_SCENE_TEST
     @StateObject private var session = Session(arguments: [], defaults: nil)
@@ -74,11 +109,13 @@ struct SessionSettings: View {
         }
       }
     Settings {
-      if let store = session.store {
-        SessionSettings(store: store)
-      } else {
-        Text("Choose a mode in Diskard to see its settings.").padding(30)
-      }
+      Group {
+        if let store = session.store {
+          SessionSettings(store: store)
+        } else {
+          Text("Choose a mode in Diskard to see its settings.").padding(30)
+        }
+      }.background(WindowShortcut(action: .closeSettings))
     }
   }
 }
