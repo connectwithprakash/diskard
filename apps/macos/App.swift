@@ -43,6 +43,17 @@ struct SessionSettings: View {
     StorageSettings(store: store).preferredColorScheme(store.appearance.scheme)
   }
 }
+private struct LocationCommand: View {
+  @ObservedObject var session: Session
+
+  var body: some View {
+    let store = session.store
+    Button(store?.copyForMode("Add Folders…", "Scan sample Downloads") ?? "Add Folders…") {
+      store?.choose()
+    }.keyboardShortcut("o").disabled(store == nil)
+  }
+}
+
 @main struct DiskardApp: App {
   #if DISKARD_SCENE_TEST
     @StateObject private var session = Session(arguments: [], defaults: nil)
@@ -74,11 +85,8 @@ struct SessionSettings: View {
               .keyboardShortcut("w")
           }
         }
-        CommandGroup(after: .newItem) {
-          if let store = session.store {
-            Button(store.copyForMode("Add Folders…", "Scan sample Downloads")) { store.choose() }
-              .keyboardShortcut("o")
-          }
+        CommandGroup(replacing: .newItem) {
+          LocationCommand(session: session)
         }
       }
     Settings {

@@ -48,6 +48,17 @@ import SwiftUI
         isARepeat: false, keyCode: code)!
       NSApp.sendEvent(event)
     }
+    func menuItems(_ key: String) -> [NSMenuItem] {
+      var matches = [NSMenuItem]()
+      for root in NSApp.mainMenu?.items ?? [] {
+        for item in root.submenu?.items ?? [] {
+          if item.keyEquivalent == key && item.keyEquivalentModifierMask == .command {
+            matches.append(item)
+          }
+        }
+      }
+      return matches
+    }
     require(store.isDemo, "Demo required")
     await wait()
     guard let main = NSApp.windows.first(where: { $0.isVisible && $0.title.contains("Diskard") })
@@ -72,9 +83,7 @@ import SwiftUI
         print("Missing Settings")
         exit(1)
       }
-      let shortcuts =
-        NSApp.mainMenu?.items.compactMap { $0.submenu }.flatMap { $0.items }
-        .filter { $0.keyEquivalent == "w" && $0.keyEquivalentModifierMask == .command } ?? []
+      let shortcuts = menuItems("w")
       print("Command-W entries", shortcuts.count)
       key(settings, "w", 13)
       // Observe the close animation and focus handoff without reactivating either window.
@@ -143,6 +152,14 @@ import SwiftUI
         await wait()
       }
     }
+    require(store.scanPaths == [DemoLibrary.mac], "initial sample scope")
+    for item in menuItems("o") { print("O menu", item.title, item.isEnabled) }
+    key(main, "o", 31)
+    await wait()
+    for _ in 0..<200 where store.worker != nil { await wait(50) }
+    require(
+      store.scanPaths == [DemoLibrary.downloads] && store.index != nil, "Command-O sample scope")
+    print("Command-O sample Downloads passed")
     print("Review cancellation and keyboard reopen passed")
     exit(0)
   }
