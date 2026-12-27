@@ -76,3 +76,30 @@ The native controller attached to the signed staging app on the development Mac.
 - [Focus diagnostic](https://github.com/connectwithprakash/diskard/actions/runs/52006403593). On 15 the first Settings window remained visible for 60 polls at 50 ms while the app was active. [Queued key pair](https://github.com/connectwithprakash/diskard/actions/runs/52008896140) reproduced the failure. Settings was closable. The test found no lowercase w equivalent among direct submenu items. Physical keyboard behavior remains unverified.
 - [Menu comparison](https://github.com/connectwithprakash/diskard/actions/runs/52011800926) could not acquire an arm64 runner in three attempts. The experiment on the validation branch is excluded from the signed candidate. Compare standard menu preservation and explicit close on a disposable macOS 15 host before adopting either. The local desktop later locked and the fixture now reports that condition explicitly.
 - Hold RC1 pending RC07 and the outstanding controlled gates. No private transfer counts as a quarantined first launch.
+
+## Build 23 private verification
+
+Source 7d18a31. Apple Silicon 0.9.0 (23). Developer ID signing, expected team, entitlements, timestamp, notarization, staple validation and Gatekeeper assessment of the extracted archive passed. The private copy in the bodhi project matched after readback. Confirm hydration and digest again on the other Mac. Public pins still identify build 21.
+
+`Diskard-0.9.0-build23-macOS-arm64.zip`
+
+`ad65e81afd2c8d1f0c2986877522bdca6184500af20bdb94ed713806874d30a6`
+
+- RC08. The [isolated matrix](https://github.com/connectwithprakash/diskard/actions/runs/52057989594) passed on macOS 15 and 26. Each OS exercised two processes and eight Settings cycles, Command-O, Review cancellation and reopen, 12 network-denied window cases, 13 immediate edits and receipt counts 2/2/1. In six Documents renders per OS the 42.5 MB guide ranked first with unchanged identity and both staged keys preserved. Full paths remain available for inspection. Local cached images omit sidebar material. These checks do not measure first-time discoverability.
+- HT03. Each OS exercised 548 model combinations of preview and pin with 2, 12 and 20 points. The native click and keyboard checks passed separately. Physical hover, keyboard focus rings and spoken feedback require a prepared foreground session.
+- Local workspace tests passed (59). A release-mode synthetic query over 1.2 million equal-sized files returned pages 0, 6000 and 11999 in 65.9, 109.4 and 50.4 ms respectively. These are single Rust queries. They exclude scanning, UI work and energy measurement.
+- [StoreKit simulation](https://github.com/connectwithprakash/diskard/actions/runs/52057721768) passed. Keep real product availability and sandbox approval open. No real purchase was attempted.
+- [Disposable recovery](https://github.com/connectwithprakash/diskard/actions/runs/52057721784) on 15 and 26 verified grants, selective Trash, duplicate keeper, restored bytes and identity, scoped history persistence and erasure. These probes ran on the first build 23 revision before the History hover adjustment. The superseded initial scene run was cancelled. The final scene run above covered the updated implementation.
+
+### Volume comparison
+
+[Two disposable macOS 26 runners](https://github.com/connectwithprakash/diskard/actions/runs/52058115095) compared 0472b71 and 7e95669 with about 1.08 million files each. The baseline-first job initially expired in the capacity queue and passed after retry.
+
+| Order | Build 22 initial / refresh (s) | Build 23 initial / refresh (s) |
+| --- | --- | --- |
+| 23 first | 114.4 / 120.1 | 140.4 / 115.8 |
+| 22 first | 83.5 / 68.6 | 85.6 / 100.1 |
+
+Peak refresh memory on build 23 was 440 and 443 MiB versus 441 and 446 MiB. Build 23 main-thread gaps peaked at 44 ms. The initial 264 ms task gap on the first runner had a 13 ms main age. The refresh difference changed direction. Both builds reported 91 skipped locations. The harness leaves All files off and the scanner itself is unchanged. Keep performance open. Repeat matched order pairs on stable hardware with wall, kernel and main-thread time before drawing a regression conclusion.
+
+Hold RC1 pending independent build 23 evidence, physical VoiceOver and pointer checks, disconnected clean and upgrade launch on macOS 14, genuine cloud eviction, energy and traffic observation, approved StoreKit sandbox and public privacy URL.
