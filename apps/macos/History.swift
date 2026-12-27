@@ -283,6 +283,10 @@ struct HistoryView: View {
       if first.date < last.date {
         trend(points, start: start, end: end)
         if start.id != first.id || end.id != last.id {
+          Text(
+            "From and To set the comparison dates. Chart changes use the first scan in the period."
+          )
+          .font(.callout).foregroundStyle(.secondary)
           Button("Compare full period") {
             store.history.startID = nil
             store.history.endID = nil
@@ -382,7 +386,10 @@ struct HistoryView: View {
       } else {
         mix(first)
         Text("Baseline · \(stamp(first)) · \(size(first.total))").bold()
-        Text("Save another complete scan of the same locations to see changes.")
+        Text(
+          store.history.enabled
+            ? "Save another complete scan of the same locations to see changes."
+            : "Turn on Keep scan history below, then scan the same locations again to see changes.")
       }
     } else {
       if let previous = store.history.points.last, let reason = scope.mismatch(previous.scope) {
@@ -390,8 +397,9 @@ struct HistoryView: View {
       }
       if store.history.enabled && !store.locations.isEmpty { Button("Scan now") { store.scan() } }
       Text(
-        "No matching scans in this period. With history on, start a manual scan to set a new baseline."
-      )
+        store.history.enabled
+          ? "No matching scans in this period. Scan now to save a baseline."
+          : "Turn on Keep scan history below, then scan again to save a baseline.")
     }
   }
   func mix(_ point: Observation) -> some View {
@@ -536,7 +544,8 @@ struct HistoryView: View {
       if let selected {
         Text(
           "\(stamp(selected)) · \(selected.total.formatted()) bytes · "
-            + Change(id: "Total", before: origin, after: selected.total).label + " since first scan"
+            + Change(id: "Total", before: origin, after: selected.total).label
+            + " since first scan in period"
         ).monospacedDigit()
       } else {
         Text("Hover to preview or click to pin. Gaps are unmeasured.").foregroundStyle(

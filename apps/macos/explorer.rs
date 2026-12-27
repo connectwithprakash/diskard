@@ -48,6 +48,7 @@ struct File {
 pub struct Query {
     category: String,
     inventory: bool,
+    flat: bool,
     offset: usize,
     group: Option<PathBuf>,
     search: String,
@@ -325,6 +326,8 @@ impl Tree {
             })
         };
         let mut totals = vec![Total::default(); self.dirs.len()];
+        let flat = q.flat && q.category != "Applications";
+        let mut leaves = Vec::new();
         let mut matched = Total::default();
         let mut app_names = HashMap::new();
         let mut bundles = (q.category == "Applications").then_some(0usize);
@@ -335,6 +338,9 @@ impl Tree {
             if included(d) {
                 for f in &d.files {
                     if q.matches(f, self.name(f), parents[i], &d.path) {
+                        if flat {
+                            leaves.push((i, f));
+                        }
                         totals[i].add(Total {
                             files: 1,
                             bytes: f.bytes,
@@ -407,86 +413,127 @@ impl Tree {
                     .collect()
             })
             .unwrap_or_default();
-        let mut pending = vec![(None, 0usize)];
-        // Build sibling lists only for expanded directories. Keep references until paging.
-        while let Some((item, depth)) = pending.pop() {
-            let mut entries = vec![];
-            let children = match item {
-                None if q.group.is_some() => &scoped,
-                None => &self.roots,
-                Some(e) => {
-                    let number = count / PAGE;
-                    if current.len() == PAGE {
-                        if target == number - 1 {
-                            std::mem::swap(&mut saved, &mut current);
-                        }
-                        current.clear();
-                    }
-                    if let Some(wanted) = q.focus.as_deref() {
-                        let candidate = match e {
-                            Entry::Folder(i) => Some(self.dirs[i].path.as_ref()),
-                            Entry::Leaf(i, f)
-                                if wanted.file_name() == Some(self.name(f))
-                                    && wanted.parent() == Some(self.dirs[i].path.as_ref()) =>
-                            {
-                                Some(wanted)
-                            }
-                            _ => None,
-                        };
-                        if let Some(p) = candidate {
-                            if wanted.starts_with(p)
-                                && focus.as_ref().is_none_or(|old| p.starts_with(old))
-                            {
-                                focus = Some(p.to_owned());
-                                target = number;
-                            }
-                        }
-                    }
-                    current.push((e, depth));
-                    count += 1;
-                    let Entry::Folder(i) = e else { continue };
-                    if !open(i) {
-                        continue;
-                    }
-                    let d = &self.dirs[i];
-                    let include = included(d);
-                    entries.extend(
-                        d.files
-                            .iter()
-                            .filter(|f| include && q.matches(f, self.name(f), parents[i], &d.path))
-                            .map(|f| Entry::Leaf(i, f)),
-                    );
-                    &d.children
-                }
-            };
-            entries.extend(
-                children
-                    .iter()
-                    .filter(|&&i| totals[i].files > 0)
-                    .copied()
-                    .map(Entry::Folder),
-            );
-            entries.sort_unstable_by(|&a, &b| {
-                let (x, y) = (info(a), info(b));
+        let (page, visible) = if flat {
+            // Partition references, then sort only the requested page. Avoid allocating
+            // full paths for every file in a large category.
+            let compare = |&(i, a): &(usize, &File), &(j, b): &(usize, &File)| {
                 let order = match q.sort.as_str() {
-                    "Name" => name(a).cmp(&name(b)),
-                    "Modified" => x.modified.cmp(&y.modified),
-                    _ => x.bytes.cmp(&y.bytes),
+                    "Name" => self.name(a).cmp(self.name(b)),
+                    "Modified" => a.modified.cmp(&b.modified),
+                    _ => a.bytes.cmp(&b.bytes),
                 };
-                (if q.ascending { order } else { order.reverse() }).then_with(|| {
-                    if item.is_some() {
-                        name(a).cmp(&name(b))
-                    } else {
-                        path(a).cmp(&path(b))
+                (if q.ascending { order } else { order.reverse() })
+                    .then_with(|| self.dirs[i].path.cmp(&self.dirs[j].path))
+                    .then_with(|| self.name(a).cmp(self.name(b)))
+            };
+            count = leaves.len();
+            if let Some(wanted) = &q.focus {
+                if let Some(found) = leaves.iter().find(|&&(i, f)| {
+                    wanted.parent() == Some(self.dirs[i].path.as_ref())
+                        && wanted.file_name() == Some(self.name(f))
+                }) {
+                    target = leaves.iter().filter(|e| compare(e, found).is_lt()).count() / PAGE;
+                    focus = Some(wanted.clone());
+                }
+            }
+            let page = target.min(count.saturating_sub(1) / PAGE);
+            let start = page * PAGE;
+            if start > 0 {
+                leaves.select_nth_unstable_by(start, compare);
+            }
+            let rest = &mut leaves[start..];
+            if rest.len() > PAGE {
+                rest.select_nth_unstable_by(PAGE, compare);
+            }
+            let slice = &mut rest[..PAGE.min(count - start)];
+            slice.sort_unstable_by(compare);
+            current.extend(slice.iter().map(|&(i, f)| (Entry::Leaf(i, f), 0)));
+            (page, current)
+        } else {
+            let mut pending = vec![(None, 0usize)];
+            // Build sibling lists only for expanded directories. Keep references until paging.
+            while let Some((item, depth)) = pending.pop() {
+                let mut entries = vec![];
+                let children = match item {
+                    None if q.group.is_some() => &scoped,
+                    None => &self.roots,
+                    Some(e) => {
+                        let number = count / PAGE;
+                        if current.len() == PAGE {
+                            if target == number - 1 {
+                                std::mem::swap(&mut saved, &mut current);
+                            }
+                            current.clear();
+                        }
+                        if let Some(wanted) = q.focus.as_deref() {
+                            let candidate = match e {
+                                Entry::Folder(i) => Some(self.dirs[i].path.as_ref()),
+                                Entry::Leaf(i, f)
+                                    if wanted.file_name() == Some(self.name(f))
+                                        && wanted.parent() == Some(self.dirs[i].path.as_ref()) =>
+                                {
+                                    Some(wanted)
+                                }
+                                _ => None,
+                            };
+                            if let Some(p) = candidate {
+                                if wanted.starts_with(p)
+                                    && focus.as_ref().is_none_or(|old| p.starts_with(old))
+                                {
+                                    focus = Some(p.to_owned());
+                                    target = number;
+                                }
+                            }
+                        }
+                        current.push((e, depth));
+                        count += 1;
+                        let Entry::Folder(i) = e else { continue };
+                        if !open(i) {
+                            continue;
+                        }
+                        let d = &self.dirs[i];
+                        let include = included(d);
+                        entries.extend(
+                            d.files
+                                .iter()
+                                .filter(|f| {
+                                    include && q.matches(f, self.name(f), parents[i], &d.path)
+                                })
+                                .map(|f| Entry::Leaf(i, f)),
+                        );
+                        &d.children
                     }
-                })
-            });
-            let next = depth + usize::from(item.is_some());
-            pending.extend(entries.into_iter().rev().map(|e| (Some(e), next)));
-        }
-        let last = count.saturating_sub(1) / PAGE;
-        let page = target.min(last);
-        let visible = if page == last { current } else { saved };
+                };
+                entries.extend(
+                    children
+                        .iter()
+                        .filter(|&&i| totals[i].files > 0)
+                        .copied()
+                        .map(Entry::Folder),
+                );
+                entries.sort_unstable_by(|&a, &b| {
+                    let (x, y) = (info(a), info(b));
+                    let order = match q.sort.as_str() {
+                        "Name" => name(a).cmp(&name(b)),
+                        "Modified" => x.modified.cmp(&y.modified),
+                        _ => x.bytes.cmp(&y.bytes),
+                    };
+                    (if q.ascending { order } else { order.reverse() }).then_with(|| {
+                        if item.is_some() {
+                            name(a).cmp(&name(b))
+                        } else {
+                            path(a).cmp(&path(b))
+                        }
+                    })
+                });
+                let next = depth + usize::from(item.is_some());
+                pending.extend(entries.into_iter().rev().map(|e| (Some(e), next)));
+            }
+            let last = count.saturating_sub(1) / PAGE;
+            let page = target.min(last);
+            let visible = if page == last { current } else { saved };
+            (page, visible)
+        };
         let rows:Vec<_>=visible.iter().map(|&(e,depth)|{
             let t=info(e);
             let p=path(e);
@@ -571,6 +618,77 @@ mod tests {
             }
             assert_eq!(result["files"], files);
         }
+    }
+
+    #[test]
+    fn flat_files_rank_across_folders_and_keep_identity_and_focus() {
+        let mut index = Index::default();
+        let root = Path::new("/root");
+        for i in 0..205 {
+            index.sample(
+                "Documents",
+                root,
+                &root.join(format!("Research/{i}.pdf")),
+                34,
+                2,
+                i,
+            );
+        }
+        index.sample(
+            "Documents",
+            root,
+            &root.join("Downloads/guide.pdf"),
+            43,
+            1,
+            300,
+        );
+        index.finish();
+        let query = || Query {
+            category: "Documents".into(),
+            flat: true,
+            ..Default::default()
+        };
+        let first = index.query(query()).unwrap();
+        assert_eq!(first["rows"][0]["path"], "/root/Downloads/guide.pdf");
+        assert_eq!(first["total"], 206);
+        assert_eq!(first["bytes"], 205 * 34 + 43);
+        let mut paths = HashSet::new();
+        for page in 0..3 {
+            let result = index.query(Query { page, ..query() }).unwrap();
+            for row in result["rows"].as_array().unwrap() {
+                assert_eq!(row["folder"], false);
+                assert!(row["identity"].is_string());
+                assert!(paths.insert(row["path"].clone()));
+            }
+        }
+        assert_eq!(paths.len(), 206);
+        let last = index
+            .query(Query {
+                ascending: true,
+                focus: Some(root.join("Downloads/guide.pdf")),
+                ..query()
+            })
+            .unwrap();
+        assert_eq!(last["page"], 2);
+        assert_eq!(last["rows"][5]["identity"], first["rows"][0]["identity"]);
+        let filtered = index
+            .query(Query {
+                search: "downloads".into(),
+                extension: ".PDF".into(),
+                minimum: 40,
+                ..query()
+            })
+            .unwrap();
+        assert_eq!(filtered["files"], 1);
+        assert_eq!(
+            index
+                .query(Query {
+                    minimum: 100,
+                    ..query()
+                })
+                .unwrap()["total"],
+            0
+        );
     }
 
     #[test]
