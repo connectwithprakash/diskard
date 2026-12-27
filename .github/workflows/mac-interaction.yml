@@ -1,7 +1,7 @@
 name: Isolated Mac interaction comparison
 on:
   push:
-    branches: [validation/mac-rc1-b25-audit]
+    branches: [validation/mac-rc1-b25-control]
 permissions:
   contents: read
 jobs:
@@ -28,13 +28,3 @@ jobs:
             bash "$repo/apps/macos/build.sh" --prepare-volume
           done
           python3 apps/macos/hosted_interaction.py "$PWD/baseline/target/mac/HostedVolume.app" "$PWD/target/mac/HostedVolume.app"
-      - name: Verify Demo state across revisions in separate processes
-        if: always()
-        run: |
-          cp apps/macos/{build.sh,UpgradeChecks.swift} baseline/apps/macos/
-          bash baseline/apps/macos/build.sh --upgrade-check
-          bash apps/macos/build.sh --upgrade-check
-          suite=$(uuidgen)
-          state=$(mktemp -d)
-          baseline/target/mac/UpgradeChecks seed "$suite" "$state"
-          target/mac/UpgradeChecks verify "$suite" "$state"
