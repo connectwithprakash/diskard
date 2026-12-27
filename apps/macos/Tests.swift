@@ -840,6 +840,20 @@ private final class MatrixWindow: NSWindow {
               sample.endID = sample.points.last!.id
               store.history = sample
               try await settle()
+              var selection = HistorySelection()
+              let points = sample.points
+              for pin in points {
+                selection.pin = pin.id
+                for preview in points {
+                  selection.preview = HistoryView.nearest(preview.date, in: points)?.id
+                  precondition(selection.displayed(in: points)?.id == preview.id)
+                  selection.preview = nil
+                  precondition(selection.displayed(in: points)?.id == pin.id)
+                }
+                selection.preview = UUID()
+                precondition(selection.displayed(in: points)?.id == pin.id)
+              }
+              print("HT03 preview restoration pairs", count * count)
               for forward in [true, false] {
                 let arrow = String(
                   UnicodeScalar(forward ? NSRightArrowFunctionKey : NSLeftArrowFunctionKey)!)

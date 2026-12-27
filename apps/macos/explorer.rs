@@ -575,6 +575,7 @@ mod tests {
             let result = index
                 .query(Query {
                     category: "Applications".into(),
+                    flat: page == 9, // Files mode must never expose bundle internals.
                     page,
                     ..Query::default()
                 })
@@ -628,7 +629,7 @@ mod tests {
             index.sample(
                 "Documents",
                 root,
-                &root.join(format!("Research/{i}.pdf")),
+                &root.join(format!("Research/{i}/report.pdf")),
                 34,
                 2,
                 i,
