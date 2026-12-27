@@ -452,6 +452,7 @@ struct HistoryView: View {
     let origin = points.first?.total ?? 0
     let selected = selection.displayed(in: points)
     let segments = ScanInterval.segments(points)
+    let span = (points.last?.date ?? end.date).timeIntervalSince(points.first?.date ?? start.date)
     let low = Double(points.map(\.total).min() ?? 0)
     let high = Double(points.map(\.total).max() ?? 0)
     let margin = max(1, (high - low) * 0.12)
@@ -523,7 +524,22 @@ struct HistoryView: View {
             }
           }
         }
-      }.chartXScale(range: .plotDimension(padding: 12))
+      }.chartXAxis {
+        AxisMarks(values: .automatic(desiredCount: 4)) { value in
+          AxisGridLine()
+          AxisTick()
+          if span < 4 * 86400 {
+            // Automatic ticks can be minutes or hours for closely spaced scans.
+            AxisValueLabel(anchor: .top, collisionResolution: .greedy)
+          } else {
+            AxisValueLabel(anchor: .top, collisionResolution: .greedy) {
+              if let date = value.as(Date.self) {
+                Text(date, format: .dateTime.month(.abbreviated).day()).fixedSize()
+              }
+            }
+          }
+        }
+      }.chartXScale(range: .plotDimension(padding: 28))
         .chartYScale(
           domain: floorValue...(high + margin - offset), range: .plotDimension(padding: 10)
         )

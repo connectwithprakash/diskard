@@ -285,3 +285,4 @@ While a refresh runs, publish 1,000 progress changes. The counter must receive a
 - RC10. In a focused category, Command-2 should open the second Overview category. Command-7 then Command-6 must reach both destinations without waiting for a layout. Preserve search text and selection when returning. A sheet, unrelated window or extra modifier must never switch categories.
 - RC11. Return from Settings after inspecting and dismissing Window. Confirm the active window and destination before another command. Never repeat Close against ambiguous focus. Compare with clean cycles.
 - RC12. With existing scans and recording off, name the switch and next action. Distinguish the History period for the current scope from the Settings count across all scopes.
+- RC13. At 760 by 520, show complete date labels at both ends of the 30-day trend. Preserve measurement gaps and chart selection. Capture Applications only after both fixture bundles appear.
