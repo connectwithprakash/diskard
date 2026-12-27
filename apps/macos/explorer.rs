@@ -893,5 +893,26 @@ mod tests {
         assert_eq!(page["files"], n);
         assert!(page["rows"].as_array().unwrap().len() <= 100);
         println!("query of {n} files took {:?}", start.elapsed());
+        for page in [0, n / (2 * PAGE), (n - 1) / PAGE] {
+            let start = std::time::Instant::now();
+            let files = index
+                .query(Query {
+                    category: "Documents".into(),
+                    flat: true,
+                    page,
+                    ..Query::default()
+                })
+                .unwrap();
+            assert_eq!(files["total"], n);
+            assert_eq!(files["page"], page);
+            assert_eq!(
+                files["rows"].as_array().unwrap().len(),
+                PAGE.min(n - page * PAGE)
+            );
+            println!(
+                "Individual files: {n} entries, page {page} in {:?}",
+                start.elapsed()
+            );
+        }
     }
 }
