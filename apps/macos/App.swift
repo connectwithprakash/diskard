@@ -25,6 +25,7 @@ struct SessionContent: View {
   @ObservedObject var store: Store
   var body: some View {
     Content(store: store).preferredColorScheme(store.appearance.scheme)
+      .background(LocationShortcut(store: store))
       .navigationTitle(store.isDemo ? "Diskard · Demo Mode" : "Diskard")
       .task { if !store.isDemo { await TipSettings.settleTips() } }
       .onAppear { store.launch() }.onReceive(
@@ -43,17 +44,24 @@ struct SessionSettings: View {
     StorageSettings(store: store).preferredColorScheme(store.appearance.scheme)
   }
 }
-private struct LocationCommands: Commands {
-  @ObservedObject var session: Session
-
-  var body: some Commands {
-    let store = session.store
-    CommandGroup(replacing: .newItem) {
-      Button(store?.copyForMode("Add Folders…", "Scan sample Downloads") ?? "Add Folders…") {
-        store?.choose()
-      }.keyboardShortcut("o").disabled(store == nil)
+// The File menu can still reflect Welcome until the menu is first opened.
+// Keep the shortcut local to the active content window, outside sheets.
+private struct LocationShortcut: NSViewRepresentable {
+  let store: Store
+  final class Bridge: NSView {
+    weak var store: Store?
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+      guard let store, let window, window.isKeyWindow, event.window === window,
+        window.attachedSheet == nil, event.type == .keyDown,
+        event.modifierFlags.intersection([.command, .control, .option, .shift]) == .command,
+        event.charactersIgnoringModifiers == "o"
+      else { return super.performKeyEquivalent(with: event) }
+      store.choose()
+      return true
     }
   }
+  func makeNSView(context: Context) -> Bridge { Bridge() }
+  func updateNSView(_ view: Bridge, context: Context) { view.store = store }
 }
 
 @main struct DiskardApp: App {
@@ -87,7 +95,12 @@ private struct LocationCommands: Commands {
               .keyboardShortcut("w")
           }
         }
-        LocationCommands(session: session)
+        CommandGroup(replacing: .newItem) {
+          if let store = session.store {
+            Button(store.copyForMode("Add Folders…", "Scan sample Downloads")) { store.choose() }
+              .keyboardShortcut("o")
+          }
+        }
       }
     Settings {
       if let store = session.store {
