@@ -19,6 +19,12 @@ compile() {
  swiftc -target "$(uname -m)-apple-macosx$MACOSX_DEPLOYMENT_TARGET" -parse-as-library -module-cache-path "$out/swift-cache" -import-objc-header "$src/bridge.h" "$src/Tools.swift" "$src/DesignSystem.swift" "$src/Demo.swift" "$src/History.swift" "$src/Store.swift" "$src/Explorer.swift" "$src/Artifacts.swift" "$src/Planning.swift" "$src/Trash.swift" "$src/Views.swift" "$PWD/target/debug/libdiskard_mac.a" "$@"
 }
 if [[ "${1:-}" == --scene-test ]]; then
+  swift -module-cache-path "$out/swift-cache" -e '
+    import Cocoa
+    if (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true {
+      print("Scene check blocked: locked desktop. Use an unlocked test session.")
+      exit(1)
+    }'
   scene="$out/RCScene.app"
   mkdir -p "$scene/Contents/MacOS"
   sed 's/org.diskard.Mac/org.diskard.Test.RCScene/' "$src/Info.plist" >"$scene/Contents/Info.plist"

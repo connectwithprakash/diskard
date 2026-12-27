@@ -46,12 +46,7 @@ import SwiftUI
         timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
         context: nil, characters: text, charactersIgnoringModifiers: text,
         isARepeat: false, keyCode: code)!
-      NSApp.postEvent(event, atStart: false)
-      NSApp.postEvent(NSEvent.keyEvent(
-        with: .keyUp, location: .zero, modifierFlags: modifiers,
-        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
-        context: nil, characters: text, charactersIgnoringModifiers: text,
-        isARepeat: false, keyCode: code)!, atStart: false)
+      NSApp.sendEvent(event)
     }
     require(store.isDemo, "Demo required")
     await wait()
@@ -77,12 +72,10 @@ import SwiftUI
         print("Missing Settings")
         exit(1)
       }
-      print("Settings class", type(of: settings), "closable", settings.styleMask.contains(.closable))
-      for menu in NSApp.mainMenu?.items.compactMap({ $0.submenu }) ?? [] {
-        for item in menu.items where item.keyEquivalent == "w" {
-          print("W menu", item.title, item.isEnabled, item.keyEquivalentModifierMask.rawValue)
-        }
-      }
+      let shortcuts =
+        NSApp.mainMenu?.items.compactMap { $0.submenu }.flatMap { $0.items }
+        .filter { $0.keyEquivalent == "w" && $0.keyEquivalentModifierMask == .command } ?? []
+      print("Command-W entries", shortcuts.count)
       key(settings, "w", 13)
       // Observe the close animation and focus handoff without reactivating either window.
       for tick in 0...60 {

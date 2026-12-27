@@ -66,6 +66,14 @@ struct SessionSettings: View {
       }
     }.windowResizability(.contentMinSize).defaultSize(width: 940, height: 640)
       .commands {
+        // On Sequoia a single Window scene can omit the standard Close shortcut.
+        // Leave newer systems' native window commands alone.
+        if #unavailable(macOS 26) {
+          CommandGroup(after: .saveItem) {
+            Button("Close Window") { NSApp.keyWindow?.performClose(nil) }
+              .keyboardShortcut("w")
+          }
+        }
         CommandGroup(after: .newItem) {
           if let store = session.store {
             Button(store.copyForMode("Add Folders…", "Scan sample Downloads")) { store.choose() }
