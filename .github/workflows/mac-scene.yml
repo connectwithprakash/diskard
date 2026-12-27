@@ -16,13 +16,16 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          fetch-depth: 5
       - uses: dtolnay/rust-toolchain@stable
       - name: Rank files across folders
         run: cargo test --locked -p diskard-mac
       - name: Record build 23 shortcut behavior before fix
         run: |
           cp apps/macos/Views.swift "$RUNNER_TEMP/updated.swift"
-          git show 7e95669:apps/macos/Views.swift > apps/macos/Views.swift
+          git show 7e95669:apps/macos/Views.swift > "$RUNNER_TEMP/before.swift"
+          trap 'cp "$RUNNER_TEMP/updated.swift" apps/macos/Views.swift' EXIT
+          cp "$RUNNER_TEMP/before.swift" apps/macos/Views.swift
           if ! bash apps/macos/build.sh --scene-test > "$RUNNER_TEMP/before.log" 2>&1; then
             cat "$RUNNER_TEMP/before.log"
             grep -q 'Scene check failed RC10 direct Command-2' "$RUNNER_TEMP/before.log"

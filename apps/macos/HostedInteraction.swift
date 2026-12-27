@@ -17,6 +17,16 @@ import SwiftUI
     Task { await exercise(root) }
   }
 
+  private func energy() -> UInt64? {
+    var usage = rusage_info_v6()
+    let status = withUnsafeMutablePointer(to: &usage) { ptr in
+      ptr.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
+        proc_pid_rusage(getpid(), RUSAGE_INFO_V6, $0)
+      }
+    }
+    return status == 0 && usage.ri_energy_nj > 0 ? usage.ri_energy_nj : nil
+  }
+
   func exercise(_ root: URL) async {
     let clock = { ProcessInfo.processInfo.systemUptime }
     let large = root.lastPathComponent == "large"
@@ -35,9 +45,10 @@ import SwiftUI
     }
     await frame()
     precondition(window.isVisible && store.worker == nil)
-    print("READY", clock())
+    print("READY", clock(), getpid())
     fflush(stdout)
     for phase in 0...(large ? 3 : 0) {
+      let priorEnergy = energy()
       let start = clock()
       let old = store.snapshot?.date
       store.scan()
@@ -52,6 +63,11 @@ import SwiftUI
         Double(usage.ru_utime.tv_sec + usage.ru_stime.tv_sec)
         + Double(usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) / 1e6
       print("SCAN", phase, clock() - start, usage.ru_maxrss / 1_048_576, cpu)
+      if let before = priorEnergy, let after = energy(), after > before {
+        print("ENERGY_NJ", phase, after - before)
+      } else {
+        print("ENERGY_NJ", phase, "unavailable")
+      }
       if large && phase == 0 {
         let date = store.snapshot!.date
         store.scan()
