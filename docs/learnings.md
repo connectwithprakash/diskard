@@ -404,3 +404,12 @@ The second launch on macOS 26 reproduced a missing Command-W menu item seen on 1
 - Reproduce the first user's detour with a counterexample. Here the heaviest folder lacks the heaviest file and both candidate files fall below the discovery threshold. Verify scope, identity, folder restoration and the selected plan as well as ranking.
 - Measure first, middle and last pages of a large index. A first-page check alone missed the extra partition work on the middle page. Report index times separately from scan, render and interaction times.
 - Pair every pinned scan with every preview in the small test datasets. Check stale IDs and pin restoration independently of native hover delivery. Keep pointer and speech evidence separate from model tests.
+
+## Build 23 review follow-up | Agent-stack verification proposals
+
+- Match reports by campaign UUID and verify linked file digests before triage. Keep later fixture evidence separate from independent reviewer scores.
+- Mirror the order of a benchmark pair on each machine. Consecutive runs of the same build differed by over ten seconds. Record elapsed time, CPU, file counts and event gaps together before attributing a slow run to new code.
+- Verify that the checkout contains the baseline commit. Extract into a temporary file before replacing test inputs and restore them on exit. A failed git show with direct redirection can empty the file and conceal the setup failure.
+- After menu tracking, verify which window has focus before sending Close. A second blind Close can quit the app and erase the evidence.
+- Run socket sampling outside the timing trials and calibrate it against a known loopback listener. Record the observation window. Samples can miss short connections.
+- Pair foreground checks with immediate navigation during view replacement. A blanket key-window requirement passed twice in the foreground yet broke the earlier Overview transition in a network-denied window on two systems. Preserve separate coverage for both paths.

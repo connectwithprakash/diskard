@@ -103,3 +103,31 @@ Source 7d18a31. Apple Silicon 0.9.0 (23). Developer ID signing, expected team, e
 Peak refresh memory on build 23 was 440 and 443 MiB versus 441 and 446 MiB. Build 23 main-thread gaps peaked at 44 ms. The initial 264 ms task gap on the first runner had a 13 ms main age. The refresh difference changed direction. Both builds reported 91 skipped locations. The harness leaves All files off and the scanner itself is unchanged. Keep performance open. Repeat matched order pairs on stable hardware with wall, kernel and main-thread time before drawing a regression conclusion.
 
 Hold RC1 pending independent build 23 evidence, physical VoiceOver and pointer checks, disconnected clean and upgrade launch on macOS 14, genuine cloud eviction, energy and traffic observation, approved StoreKit sandbox and public privacy URL.
+
+## Build 23 refresh investigation
+
+[Same-host repeats](https://github.com/connectwithprakash/diskard/actions/runs/52092686731) ran each pair forwards and backwards on two fresh macOS 26 runners, with the starting version swapped. Values below are refresh wall seconds in execution order. Each process also completed an initial scan. The startup disk changed slightly between runs. Each contained approximately 1.08 million files and 91 skipped locations.
+
+| Runner | First | Second | Third | Fourth |
+| --- | --- | --- | --- | --- |
+| A | 23 · 91.23 | 22 · 93.18 | 22 · 82.57 | 23 · 85.31 |
+| B | 22 · 90.32 | 23 · 94.40 | 23 · 96.51 | 22 · 102.52 |
+
+Across four adjacent pairs the build 23 differences were −1.94, +2.74, +4.08 and −6.00 seconds. The same build 22 binary varied by 10.60 seconds consecutively. Mean wall time was 91.86 seconds for 23 and 92.14 for 22. Medians were 92.82 and 91.75. Mean user plus kernel CPU time was 56.77 and 55.22 seconds respectively. Mean peak memory was 446 and 447 MiB. The highest refresh main-thread sampling interval was 87 ms on 23, versus 29 ms on 22.
+
+The original 31.54 second slowdown did not recur. The previous slow refresh accumulated extra time throughout traversal, starting before 250k visits. Source comparison shows unchanged inventory traversal and the benchmark does not request flat file ranking. Variation within a binary and changing signs across pairs support an environmental component. Two machines cannot establish equivalence or isolate scheduling from filesystem latency. Track the 87 ms interval separately. Do not adjust scan logic or discard the original outlier on this evidence.
+
+To repeat on disposable runners only, set DISKARD_REPEAT_PAIR=1 in the volume workflow with a 55 minute job timeout and a pinned baseline. Keep both matrix orders. The normal harness still runs a single pair.
+
+## Build 23 independent review and subsequent source changes
+
+All 12 role reports matched the lead's manifest. The independent Demo review rated Q01c, Q03b, Q03c, Q04a and Q12a as passes. Keep all 31 other checks unrated. No confirmed P0 or P1 in that session. The largest-file task found the correct 42.5 MB PDF via All files with accessibility help. The reviewer completed 62 adjacent chart transitions and ten immediate search edits. These checks do not establish VoiceOver speech or real-file safety.
+
+- RC10 reproduced with the original Views.swift on the local Mac and [macOS 26](https://github.com/connectwithprakash/diskard/actions/runs/52095327088/job/161089100169). The initial fix passed direct shortcuts but lost Command-6 on immediate edit 11 in both environments. Scope the key-window guard to direct changes. Keep the existing same-window, no-sheet Overview transition. The revised code passed local network-denied window checks including 13 immediate edits, plus two fresh Demo processes with rapid changes and modal containment.
+- RC11 passed eight local Settings round trips, four after native menu tracking with timed cancellation. The physical Escape sequence and foreground assistive control remain open. [Intel control](https://github.com/connectwithprakash/diskard/actions/runs/52097113613) stopped at the Metal renderer. No score.
+- RC12 clarified recording guidance and distinguished this period from all stored locations. Retest visible text at compact sizes with retained totals.
+- [Isolated macOS 26 interaction and migration](https://github.com/connectwithprakash/diskard/actions/runs/52095327072) compared build 22 source to the first follow-up revision. Median launch on 200 files was 0.817 versus 0.706 s and scan 0.144 versus 0.141 s. Also completed repeated 100k fixtures and separate-process Demo migration. The calibrated observer found zero internet sockets in 14 post-ready samples. Short-lived or earlier connections remain possible. Process energy unavailable. Repeat on the actual signed candidate.
+
+Hold RC1. Remaining gates include physical keyboard and VoiceOver, compact visual checks, disconnected first launch and upgrade on macOS 14 arm64, genuine provider eviction, network and energy evidence, storefront testing and privacy URL verification. Keep independent scores and the signed build 23 archive unchanged.
+
+[Final macOS 26 scene job](https://github.com/connectwithprakash/diskard/actions/runs/52098657609/job/161094157549) reproduced the original Command-2 failure, then passed two revised processes, Settings round trips and the network-denied suite including immediate edit 13. The overall workflow stayed red because macOS 15 timed out before acquiring a runner on both attempts.

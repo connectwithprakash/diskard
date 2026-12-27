@@ -56,7 +56,10 @@ if len(sys.argv) == 3:
     baseline = ("baseline", sys.argv[2])
     order = os.environ["BENCHMARK_ORDER"]
     assert order in ("baseline-first", "candidate-first")
-    for run in ((candidate, baseline) if order == "candidate-first" else (baseline, candidate)):
+    pair = (candidate, baseline) if order == "candidate-first" else (baseline, candidate)
+    # Optional same-host repeat keeps the existing short CI run unchanged.
+    runs = pair + pair[::-1] if os.getenv("DISKARD_REPEAT_PAIR") == "1" else pair
+    for run in runs:
         measure(*run)
 else:
     measure(*candidate)

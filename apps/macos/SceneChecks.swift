@@ -83,6 +83,22 @@ import SwiftUI
         print("Missing Settings")
         exit(1)
       }
+      if trial > 2 {
+        guard let menu = NSApp.windowsMenu, let view = settings.contentView else {
+          print("Window menu unavailable")
+          exit(1)
+        }
+        // Exercise native menu tracking and cancellation without sending Close twice.
+        let stop = Timer(timeInterval: 0.35, repeats: false) { _ in
+          MainActor.assumeIsolated { NSApp.windowsMenu?.cancelTracking() }
+        }
+        RunLoop.main.add(stop, forMode: .eventTracking)
+        menu.popUp(positioning: nil, at: NSPoint(x: 30, y: 20), in: view)
+        stop.invalidate()
+        await wait()
+        require(settings.isKeyWindow && settings.isVisible, "Settings focus after menu")
+        print("RC11 Window menu dismissed")
+      }
       let shortcuts = menuItems("w")
       print("Command-W entries", shortcuts.count)
       key(settings, "w", 13)
@@ -104,6 +120,22 @@ import SwiftUI
       await wait()
       print("Settings round trip passed", trial)
     }
+    let categories = store.snapshot!.report.slices
+    key(main, "6", 22)
+    await wait()
+    require(store.selected == "Documents", "RC10 Documents setup")
+    key(main, "2", 19)
+    await wait()
+    require(store.selected == categories[1].id, "RC10 direct Command-2")
+    key(main, "7", 26)
+    require(store.selected == categories[6].id, "RC10 first rapid destination")
+    key(main, "6", 22)
+    require(store.selected == "Documents", "RC10 second rapid destination")
+    await wait()
+    require(store.selected == "Documents", "RC10 settled destination")
+    print("RC10 direct and rapid category changes passed")
+    store.selected = nil
+    await wait()
     for row in store.suggestions { store.chooseItem(row, true) }
     await wait()
     let ids = store.plan.items.map(\.id)
@@ -135,6 +167,8 @@ import SwiftUI
         print("Missing Review on attempt", attempt)
         exit(1)
       }
+      key(sheet, "2", 19)
+      require(store.selected == nil && store.plan.reviewing, "RC10 modal containment")
       for _ in 0..<2 {
         key(sheet, "\t", 48, [])
         await wait(150)
