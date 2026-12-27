@@ -421,3 +421,8 @@ The second launch on macOS 26 reproduced a missing Command-W menu item seen on 1
 - Keep the notarization submission ZIP outside the review folder. Copy exactly one verified filename and its checksum, then verify the extracted copy. Pin the digest whenever private iterations share a build number.
 - Distinguish a process launch, an active window, and a frontmost Finder launch. Count only the fixture PID's windows. Record explicit activation separately.
 - A missing default-branch document can coexist with a usable public permalink. Verify anonymous access and compare the raw bytes before relying on it.
+
+## Independent review handoff
+
+- Check the generic coordinator, role briefs and testing guide for old download instructions even when the versioned coordinator is correct. Verify the staged digest and one assignment per role after copying. Local vault reads do not prove remote sync.
+- Distinguish a carried-over successful matrix leg from a newly executed one. A failed run with zero steps on the other leg adds no product evidence.

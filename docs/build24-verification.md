@@ -21,4 +21,4 @@ Follow the [controlled handoff](rc1-verification.md#controlled-handoff) with thi
 
 ## Final source matrix
 
-[macOS 15](https://github.com/connectwithprakash/diskard/actions/runs/52111700449/job/161135983752) passed the corrected scene matrix, including both processes, chart selections and 13 immediate edits. The VoiceOver probe produced no verified utterance. The macOS 26 job never acquired a runner in two attempts. Its earlier recovery results stand independently. Repeat the macOS 26 scene job at validation commit 94e7444 before promotion.
+[macOS 15](https://github.com/connectwithprakash/diskard/actions/runs/52111700449/job/161135983752) passed the corrected scene matrix, including both processes, chart selections and 13 immediate edits. The VoiceOver probe produced no verified utterance. The macOS 26 job never acquired a runner in four attempts. Its earlier recovery results stand independently. Repeat the macOS 26 scene job at validation commit 94e7444 before promotion.
