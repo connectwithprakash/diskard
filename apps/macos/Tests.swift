@@ -532,6 +532,13 @@ private final class MatrixWindow: NSWindow {
           bytes: ["Documents": 100])
       }
       precondition(ScanInterval.segments(bursts).map(\.count) == [2, 4])
+      for gap in [3599, 3600, 3601, 16365, 26155] {
+        let cluster = [0, 5, 5 + gap, 10 + gap].map { t in
+          Observation(id: UUID(), date: now.addingTimeInterval(Double(t)), scope: scope,
+            bytes: ["Documents": 100])
+        }
+        precondition(ScanInterval.segments(cluster).count == (gap < 3600 ? 1 : 2))
+      }
       var cursor = HistorySelection()
       for point in bursts {
         cursor.preview = bursts.first?.id
@@ -1225,12 +1232,36 @@ private final class MatrixWindow: NSWindow {
     )
     precondition(demoMatches.count == 2 && demoMatches.allSatisfy { $0.keep != nil })
     let protected = demoMatches[0].keep!
-    store.plan.add(PlannedItem(row: demoMatches[0].file, cache: false, keep: protected))
+    let selectedMatch = demoMatches[0]
+    precondition(
+      selectedMatch.keeperState(in: store.plan).label == "Keep if included · " + protected.path)
+    store.chooseItem(selectedMatch.file, true)
+    precondition(
+      selectedMatch.keeperState(in: store.plan).label?.contains("without a protected copy") == true)
+    store.chooseItem(protected, true)
+    precondition(!selectedMatch.keeperState(in: store.plan).blocked)
+    store.chooseItem(selectedMatch.file, false)
+    precondition(selectedMatch.keeperState(in: store.plan).blocked)
+    store.plan.clear()
+    precondition(Discovery.visibilityHint(total: 1, visible: 0)?.contains("Show hidden") == true)
+    precondition(Discovery.visibilityHint(total: 0, visible: 0) == nil)
+    precondition(Discovery.visibilityHint(total: 2, visible: 1) == nil)
+    precondition([0, 1, 2].map(exactBytes) == ["0 bytes", "1 byte", "2 bytes"])
+    precondition(skippedSummary(shown: 1, total: 1) == "Showing 1 skipped location")
+    precondition(skippedSummary(shown: 1, total: 2) == "Showing 1 of 2 locations")
+    store.plan.add(PlannedItem(row: selectedMatch.file, cache: false, keep: protected))
+    precondition(selectedMatch.keeperState(in: store.plan).label == "Keep · " + protected.path)
+    guard store.candidate(selectedMatch.file)?.keep?.key == protected.key else {
+      print("RC17 inspector lost the plan keeper")
+      exit(1)
+    }
     precondition(
       store.candidate(protected) == nil
         && store.lockReason(protected) == "Your plan keeps this copy.")
     store.plan.clear()
     precondition(!store.retainedByPlan(protected) && store.candidate(protected) != nil)
+    precondition(store.candidate(selectedMatch.file)?.keep == nil)
+    print("RC17-RC19 keeper, hidden results and exact counts passed")
     for dark in [false, true] {
       let view = NSHostingView(
         rootView: StorageTools(store: store).background(Color(nsColor: .windowBackgroundColor)))
@@ -1352,6 +1383,16 @@ private final class MatrixWindow: NSWindow {
     precondition(
       store.cleanup.retryable.count == 1 && store.cleanup.moved.count == 1
         && store.history.points.count == 2)
+    precondition(size(0) == "0 B")
+    var failed = store.cleanup
+    failed.records = failed.retryable
+    for available in [false, true] {
+      precondition(!failed.recovery(demo: true, canRestore: available).contains("Restore"))
+    }
+    precondition(store.cleanup.recovery(demo: true, canRestore: true).contains("Restore"))
+    precondition(!store.cleanup.recovery(demo: true, canRestore: false).contains("Restore"))
+    failed.records[0].result = .uncertain
+    precondition(failed.recovery(demo: false, canRestore: false).contains("Check Trash"))
     precondition(store.snapshot!.report.bytes + store.cleanup.bytes == before)
     for record in store.cleanup.records {
       let label = record.spokenOutcome(demo: true)
@@ -1365,6 +1406,7 @@ private final class MatrixWindow: NSWindow {
     for _ in 0..<200 where store.cleanup.running { try await Task.sleep(nanoseconds: 10_000_000) }
     try await wait(store)
     try await receiptAX(store)
+    precondition(store.cleanup.recovery(demo: true, canRestore: true).contains("Restore"))
     precondition(store.demo.removed.count == 2 && store.suggestions.isEmpty)
     let reopened = Session(arguments: ["--demo"], defaults: prefs, historyFile: file).store!
     precondition(

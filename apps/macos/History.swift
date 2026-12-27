@@ -202,7 +202,7 @@ struct ScanInterval: Identifiable {
     }
     for (i, point) in points.enumerated() {
       if let previous = result.last?.last, previous.scope == point.scope,
-        point.date.timeIntervalSince(previous.date) <= 6 * 3600
+        point.date.timeIntervalSince(previous.date) < 3600
           || !(closePair(i - 2) || closePair(i)),
         point.date > previous.date,
         let next = calendar.date(
@@ -525,7 +525,7 @@ struct HistoryView: View {
               "Bytes", Double(point.total) - offset)
           )
           .symbolSize(point.id == selected?.id ? 85 : 24)
-          .accessibilityLabel(stamp(point)).accessibilityValue("\(point.total.formatted()) bytes")
+          .accessibilityLabel(stamp(point)).accessibilityValue(exactBytes(point.total))
           if point.id == start.id || point.id == end.id {
             RuleMark(x: .value("Comparison", point.date)).lineStyle(
               StrokeStyle(lineWidth: 1, dash: [3, 4])
@@ -588,15 +588,15 @@ struct HistoryView: View {
         }.frame(height: 165)
       if let selected {
         Text(
-          "\(stamp(selected)) · \(selected.total.formatted()) bytes · "
+          "\(stamp(selected)) · \(exactBytes(selected.total)) · "
             + Change(id: "Total", before: origin, after: selected.total).label
             + " since first scan in period"
         ).monospacedDigit()
         if segments.count > 1 {
-          Text("Gaps are unmeasured.").foregroundStyle(.secondary)
+          Text("Gaps are unmeasured. Use Choose scan for overlapping points.").foregroundStyle(.secondary)
         }
       } else {
-        Text("Hover to preview or click to pin. Gaps are unmeasured.").foregroundStyle(
+        Text("Click to pin or use Choose scan for overlapping points. Gaps are unmeasured.").foregroundStyle(
           .secondary)
       }
     }
