@@ -1,5 +1,7 @@
 # RC1 verification ledger
 
+[Build 25 product audit](product-audit.md) and [RC1 verification matrix](rc1-matrix.csv)
+
 [Build 25 private candidate and focused retest](build25-verification.md)
 
 [Build 24 private candidate and outstanding gates](build24-verification.md)

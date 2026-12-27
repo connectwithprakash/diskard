@@ -440,3 +440,11 @@ The second launch on macOS 26 reproduced a missing Command-W menu item seen on 1
 - Calibrate socket sampling with an open loopback listener in the observer, then scope collection to the launched process. Capture only counts. Document sampling limits and keep observer timing separate from throughput benchmarks.
 - Label missing process-energy counters as unavailable. Startup measurements from a different machine cannot substitute for energy during a real scan.
 - Pin the review archive filename and checksum in the coordinator. Keep broad checks as controls and prioritize the changes that motivated the candidate. Preserve the prior role prompts separately.
+
+## Product audit after private build 25
+
+- Follow the same item through every entry point. Start in both orders, including staging before duplicate discovery. Check the keeper stored in the plan, inspector warning, toggle availability and actual move eligibility together.
+- Derive recovery text from the current receipt and action availability. Earlier restorable items can mislead a zero-move receipt. Treat unknown live outcomes separately.
+- Test just below, at and above every time threshold. Chart density requires an exact timestamp alternative even after gap rendering is correct.
+- Freeze both the expected inventory and the required subset. A complete matrix can otherwise silently demote a failing gate. Count formal ratings separately from evidence, record artifact identity and preserve stale rubric versions before fixing routing.
+- Alternate launch order, then reverse the opening order on a second host. Compare both group medians and within-pair changes. A same-binary comparison can expose large host variance. Preserve outliers and avoid treating an unavailable energy counter as zero.
