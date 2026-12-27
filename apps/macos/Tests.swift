@@ -884,7 +884,8 @@ private final class MatrixWindow: NSWindow {
               let duration = sample.points[count - 1].date.timeIntervalSince(first)
               for point in sample.points.reversed() {
                 guard let surface = plot(window.contentView!) else { exit(1) }
-                let bounds = surface.convert(surface.bounds, to: nil).insetBy(dx: 12, dy: 0)
+                let bounds = surface.convert(surface.bounds, to: nil).insetBy(
+                  dx: HistoryView.plotInset, dy: 0)
                 let fraction = point.date.timeIntervalSince(first) / duration
                 let location = NSPoint(x: bounds.minX + fraction * bounds.width, y: bounds.midY)
                 guard window.contentView?.superview?.hitTest(location) === surface else {

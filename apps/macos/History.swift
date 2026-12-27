@@ -218,6 +218,7 @@ struct HistorySelection {
 }
 
 struct HistoryView: View {
+  static let plotInset: CGFloat = 28
   @State private var selection = HistorySelection()
   @State private var composition = false
 
@@ -539,7 +540,7 @@ struct HistoryView: View {
             }
           }
         }
-      }.chartXScale(range: .plotDimension(padding: 28))
+      }.chartXScale(range: .plotDimension(padding: Self.plotInset))
         .chartYScale(
           domain: floorValue...(high + margin - offset), range: .plotDimension(padding: 10)
         )
