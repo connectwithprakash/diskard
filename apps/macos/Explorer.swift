@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 struct ItemQuery: Encodable, Equatable, Sendable {
   let category: String
   var inventory = false
+  var flat = false
   var offset = 0
   var group: String?
   var search = ""
@@ -195,6 +196,20 @@ private actor Reader {
     self.isDemo = isDemo
     query = ItemQuery(category: name)
   }
+  private var folderOrder: (String, Bool)?
+  func showFiles(_ flat: Bool, in index: ScanIndex) {
+    guard query.category != "Applications", query.flat != flat else { return }
+    if flat {
+      folderOrder = (query.sort, query.ascending)
+      query.sort = "Size"
+      query.ascending = false
+    } else if let folderOrder {
+      (query.sort, query.ascending) = folderOrder
+    }
+    query.flat = flat
+    result = nil
+    resetResults(index, delay: false)
+  }
   func resetResults(_ index: ScanIndex, delay: Bool) {
     query.page = 0
     query.focus = nil
@@ -323,6 +338,18 @@ struct ExplorerView: View {
         TextField("Extension", text: field(\.extension)).focused($focus, equals: "extension")
           .frame(width: DiskStyle.extensionWidth).textFieldStyle(.roundedBorder).accessibilityLabel(
             "File extension")
+        Picker(
+          "View",
+          selection: Binding(
+            get: { model.query.flat },
+            set: { model.showFiles($0, in: index) }
+          )
+        ) {
+          Text("By folder").tag(false)
+          Text("All files").tag(true)
+        }.labelsHidden().pickerStyle(.segmented).fixedSize()
+          .accessibilityLabel("Group by folder or list individual files")
+          .help("Choose All files to see the largest matching files across folders first.")
       }
     }
     HStack(spacing: DiskStyle.gap) {

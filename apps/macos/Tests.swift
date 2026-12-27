@@ -840,6 +840,20 @@ private final class MatrixWindow: NSWindow {
               sample.endID = sample.points.last!.id
               store.history = sample
               try await settle()
+              var selection = HistorySelection()
+              let points = sample.points
+              for pin in points {
+                selection.pin = pin.id
+                for preview in points {
+                  selection.preview = HistoryView.nearest(preview.date, in: points)?.id
+                  precondition(selection.displayed(in: points)?.id == preview.id)
+                  selection.preview = nil
+                  precondition(selection.displayed(in: points)?.id == pin.id)
+                }
+                selection.preview = UUID()
+                precondition(selection.displayed(in: points)?.id == pin.id)
+              }
+              print("HT03 preview restoration pairs", count * count)
               for forward in [true, false] {
                 let arrow = String(
                   UnicodeScalar(forward ? NSRightArrowFunctionKey : NSLeftArrowFunctionKey)!)
@@ -931,6 +945,29 @@ private final class MatrixWindow: NSWindow {
         try await settle()
         precondition(model.inspected?.path == guide.path)
         try snap("Inspector" + sizeName)
+        if !downloads {
+          let keys = store.plan.items.map(\.id)
+          let original = model.query
+          model.query.search = ""
+          model.showFiles(true, in: store.index!)
+          try await settle()
+          guard let page = model.result, let first = page.rows.first,
+            first.path == guide.path, first.identity == guide.identity,
+            first.bytes == 42_500_000, page.rows.allSatisfy({ !$0.folder && $0.depth == 0 }),
+            store.plan.items.map(\.id) == keys, window.contentView!.bounds.size == bounds
+          else {
+            print("RC08 largest file mismatch")
+            exit(1)
+          }
+          try snap("Largest" + sizeName)
+          model.query.search = original.search
+          model.showFiles(false, in: store.index!)
+          try await settle()
+          precondition(model.query == original && store.plan.items.map(\.id) == keys)
+          model.inspect(guide)
+          try await settle()
+          print("RC08 largest file and plan preserved", sizeName)
+        }
         precondition(window.attachedSheet == nil, "Unexpected modal over inspector")
         inspectAX(window, sizeName)
         store.selected = nil

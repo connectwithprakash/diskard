@@ -398,3 +398,9 @@ A tool missing from a remote session is different from an inventory timeout. Che
 Split a multi-step scene failure by its final recorded action. A green Settings round trip can coexist with a failed location shortcut after a sheet closes. Test the destination state after the full sequence, including a second process. Preserve failed comparisons. Avoid complex chained optional menu queries in Swift fixtures because the hosted compiler timed out on a chain accepted locally.
 
 The second launch on macOS 26 reproduced a missing Command-W menu item seen on 15. Cross-check the command inventory against window state. The same shortcut worked in 12 trials with no direct menu entry after routing through the key Settings window. Keep the repeated launch in future release matrices. A controller restart on the review Mac also restored native tools for a new run. Preserve the original host blocker separately.
+
+## Build 23 | Agent-stack verification proposals
+
+- Reproduce the first user's detour with a counterexample. Here the heaviest folder lacks the heaviest file and both candidate files fall below the discovery threshold. Verify scope, identity, folder restoration and the selected plan as well as ranking.
+- Measure first, middle and last pages of a large index. A first-page check alone missed the extra partition work on the middle page. Report index times separately from scan, render and interaction times.
+- Pair every pinned scan with every preview in the small test datasets. Check stale IDs and pin restoration independently of native hover delivery. Keep pointer and speech evidence separate from model tests.

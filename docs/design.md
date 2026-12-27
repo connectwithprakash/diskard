@@ -120,3 +120,9 @@ Use A for exploration, B for review hierarchy and C for proportions. See the [de
 ## Launch actions
 
 Use LaunchAction for the primary Welcome and initial scan buttons. The active Demo capture on build 21 showed inadequate contrast on translucent blue. Use opaque blue with white text in light appearance and pale blue with black text in dark appearance. Require 4.5 to 1 for enabled labels. Preserve Return activation, press feedback and increased contrast outline. Check active and inactive windows separately.
+
+## Folder and individual file views
+
+Keep the folder tree as the category default. Place By folder and All files beside the extension field on the search row. All files starts in descending size order across the current scope, including files smaller than the discovery threshold. Keep active filters and staged identities. Reset paging and inspection when changing views. Restore folder order and expansion on return. Show full paths to distinguish equal names. Keep application bundles grouped.
+
+For History, distinguish preview from pinned state. Leaving a preview restores the pinned measurement. Changing the period clears both. A narrower comparison changes From and To while chart changes remain relative to the first scan in the period.

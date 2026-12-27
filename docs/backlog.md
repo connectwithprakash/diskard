@@ -274,3 +274,8 @@ While a refresh runs, publish 1,000 progress changes. The counter must receive a
 - RC06 (review readiness). After package verification confirm foreground control in Try Demo and complete a sample scan before assigning interactive reviewers. Do not silently substitute static captures for a walkthrough. Keep controls, speech and permission grants separate.
 
 - RC07. On macOS 15 and 26, Command-W closes Settings and returns focus to the main window. Command-6 immediately opens Documents. Repeat four times and preserve Command-O for adding locations.
+
+## Build 23
+
+- RC08 (First-01). From Documents, switch from By folder to All files. Field guide.pdf (42.5 MB) leads the sample ranking even though a larger folder contains a smaller file. Keep filters, full paths, identity, safe inspection and plan membership. Exercise ties, pagination, sorting and empty matches. Keep Applications grouped.
+- RC09 (HT01 and HT02). With history off, identify the exact recording switch and first scan action. Explain that the comparison dates control the interval while point change uses the first scan of the period.

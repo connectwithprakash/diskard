@@ -207,11 +207,20 @@ struct ScanInterval: Identifiable {
     return result
   }
 }
+struct HistorySelection {
+  var preview: UUID?
+  var pin: UUID?
+
+  func displayed(in points: [Observation]) -> Observation? {
+    if let preview, let point = points.first(where: { $0.id == preview }) { return point }
+    return points.first { $0.id == pin }
+  }
+}
+
 struct HistoryView: View {
-  @State private var hover: UUID?
+  @State private var selection = HistorySelection()
   @State private var composition = false
 
-  @State private var cursor: UUID?
   static func nearest(_ date: Date, in points: [Observation]) -> Observation? {
     points.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
   }
@@ -252,7 +261,7 @@ struct HistoryView: View {
         ForEach([7, 30, 90], id: \.self) { Text("\($0) days").tag($0) }
       }.pickerStyle(.segmented).fixedSize().labelsHidden()
     }.onChange(of: store.history.days) {
-      cursor = nil
+      selection = HistorySelection()
       store.history.startID = nil
       store.history.endID = nil
     }
@@ -283,6 +292,10 @@ struct HistoryView: View {
       if first.date < last.date {
         trend(points, start: start, end: end)
         if start.id != first.id || end.id != last.id {
+          Text(
+            "From and To set the comparison dates. Chart changes use the first scan in the period."
+          )
+          .font(.callout).foregroundStyle(.secondary)
           Button("Compare full period") {
             store.history.startID = nil
             store.history.endID = nil
@@ -382,7 +395,10 @@ struct HistoryView: View {
       } else {
         mix(first)
         Text("Baseline · \(stamp(first)) · \(size(first.total))").bold()
-        Text("Save another complete scan of the same locations to see changes.")
+        Text(
+          store.history.enabled
+            ? "Save another complete scan of the same locations to see changes."
+            : "Turn on Keep scan history below, then scan the same locations again to see changes.")
       }
     } else {
       if let previous = store.history.points.last, let reason = scope.mismatch(previous.scope) {
@@ -390,8 +406,9 @@ struct HistoryView: View {
       }
       if store.history.enabled && !store.locations.isEmpty { Button("Scan now") { store.scan() } }
       Text(
-        "No matching scans in this period. With history on, start a manual scan to set a new baseline."
-      )
+        store.history.enabled
+          ? "No matching scans in this period. Scan now to save a baseline."
+          : "Turn on Keep scan history below, then scan again to save a baseline.")
     }
   }
   func mix(_ point: Observation) -> some View {
@@ -433,7 +450,7 @@ struct HistoryView: View {
   }
   func trend(_ points: [Observation], start: Observation, end: Observation) -> some View {
     let origin = points.first?.total ?? 0
-    let selected = points.first { $0.id == (hover ?? cursor) }
+    let selected = selection.displayed(in: points)
     let segments = ScanInterval.segments(points)
     let low = Double(points.map(\.total).min() ?? 0)
     let high = Double(points.map(\.total).max() ?? 0)
@@ -441,12 +458,12 @@ struct HistoryView: View {
     let relative = Self.relativeAxis(low: low, high: high)
     let offset = relative ? Double(origin) : 0
     let floorValue = max(0, low - margin) - offset
-    let position = points.firstIndex { $0.id == cursor }
+    let position = points.firstIndex { $0.id == selection.pin }
     func step(_ direction: Int) {
-      hover = nil
-      let current = points.firstIndex { $0.id == cursor }
+      selection.preview = nil
+      let current = points.firstIndex { $0.id == selection.pin }
       let next = (current ?? (direction > 0 ? -1 : points.count)) + direction
-      if points.indices.contains(next) { cursor = points[next].id }
+      if points.indices.contains(next) { selection.pin = points[next].id }
     }
     return VStack(alignment: .leading, spacing: 8) {
       HStack {
@@ -517,15 +534,15 @@ struct HistoryView: View {
               ScanTargets(
                 locations: points.compactMap { point in
                   proxy.position(forX: point.date).map { ($0, point.id, point.date) }
-                }, cursor: $cursor, step: step
+                }, cursor: $selection.pin, step: step
               )
               .frame(width: plot.width, height: plot.height)
               .onContinuousHover { phase in
                 if case .active(let location) = phase, let date: Date = proxy.value(atX: location.x)
                 {
-                  hover = Self.nearest(date, in: points)?.id
+                  selection.preview = Self.nearest(date, in: points)?.id
                 } else {
-                  hover = nil
+                  selection.preview = nil
                 }
               }
               .position(x: plot.midX, y: plot.midY)
@@ -536,7 +553,8 @@ struct HistoryView: View {
       if let selected {
         Text(
           "\(stamp(selected)) · \(selected.total.formatted()) bytes · "
-            + Change(id: "Total", before: origin, after: selected.total).label + " since first scan"
+            + Change(id: "Total", before: origin, after: selected.total).label
+            + " since first scan in period"
         ).monospacedDigit()
       } else {
         Text("Hover to preview or click to pin. Gaps are unmeasured.").foregroundStyle(
