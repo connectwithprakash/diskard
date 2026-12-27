@@ -46,7 +46,13 @@ import SwiftUI
         timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
         context: nil, characters: text, charactersIgnoringModifiers: text,
         isARepeat: false, keyCode: code)!
-      NSApp.sendEvent(event)
+      NSApp.postEvent(event, atStart: false)
+      NSApp.postEvent(
+        NSEvent.keyEvent(
+          with: .keyUp, location: .zero, modifierFlags: modifiers,
+          timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+          context: nil, characters: text, charactersIgnoringModifiers: text,
+          isARepeat: false, keyCode: code)!, atStart: false)
     }
     func menuItems(_ key: String) -> [NSMenuItem] {
       var matches = [NSMenuItem]()
@@ -76,9 +82,16 @@ import SwiftUI
     for _ in 0..<200 where store.worker != nil { await wait(50) }
     require(store.index != nil && store.suggestions.count == 2, "Sample Mac")
     print("RC05 Return entered Demo and completed sample scan")
+    NSApp.activate(ignoringOtherApps: true)
+    main.makeKeyAndOrderFront(nil)
+    await wait()
     for trial in 1...4 {
       key(main, ",", 43)
-      await wait(950)
+      for _ in 0..<60 {
+        if let window = NSApp.keyWindow, window !== main, window.isVisible { break }
+        await wait(50)
+      }
+      await wait(350)
       guard let settings = NSApp.keyWindow, settings !== main, settings.isVisible else {
         print("Missing Settings")
         exit(1)
@@ -153,7 +166,6 @@ import SwiftUI
       }
     }
     require(store.scanPaths == [DemoLibrary.mac], "initial sample scope")
-    for item in menuItems("o") { print("O menu", item.title, item.isEnabled) }
     key(main, "o", 31)
     await wait()
     for _ in 0..<200 where store.worker != nil { await wait(50) }

@@ -43,14 +43,16 @@ struct SessionSettings: View {
     StorageSettings(store: store).preferredColorScheme(store.appearance.scheme)
   }
 }
-private struct LocationCommand: View {
+private struct LocationCommands: Commands {
   @ObservedObject var session: Session
 
-  var body: some View {
+  var body: some Commands {
     let store = session.store
-    Button(store?.copyForMode("Add Folders…", "Scan sample Downloads") ?? "Add Folders…") {
-      store?.choose()
-    }.keyboardShortcut("o").disabled(store == nil)
+    CommandGroup(replacing: .newItem) {
+      Button(store?.copyForMode("Add Folders…", "Scan sample Downloads") ?? "Add Folders…") {
+        store?.choose()
+      }.keyboardShortcut("o").disabled(store == nil)
+    }
   }
 }
 
@@ -85,9 +87,7 @@ private struct LocationCommand: View {
               .keyboardShortcut("w")
           }
         }
-        CommandGroup(replacing: .newItem) {
-          LocationCommand(session: session)
-        }
+        LocationCommands(session: session)
       }
     Settings {
       if let store = session.store {
