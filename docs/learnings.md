@@ -433,3 +433,10 @@ The second launch on macOS 26 reproduced a missing Command-W menu item seen on 1
 - Test dense timestamps as well as evenly spaced samples. A correct nearest-point calculation cannot make scans sharing one pixel individually clickable. Provide an exact selection alternative.
 - Include a flat series in every chart review. A 0.5 byte automatic tick exposed duplicate rounded labels despite valid underlying measurements.
 - Keep a speech probe warning open even when its containing job passes. Verify the emitted evidence separately.
+
+## Build 25 | Agent-stack verification proposals
+
+- Observe the exact launch path at several times before activating an app. A delayed sample missed the original welcome window. New isolated hosts kept it active for all 15 checks between three and ten seconds. Preserve conflicting observations for an independent Finder test.
+- Calibrate socket sampling with an open loopback listener in the observer, then scope collection to the launched process. Capture only counts. Document sampling limits and keep observer timing separate from throughput benchmarks.
+- Label missing process-energy counters as unavailable. Startup measurements from a different machine cannot substitute for energy during a real scan.
+- Pin the review archive filename and checksum in the coordinator. Keep broad checks as controls and prioritize the changes that motivated the candidate. Preserve the prior role prompts separately.

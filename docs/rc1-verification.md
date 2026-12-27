@@ -1,5 +1,7 @@
 # RC1 verification ledger
 
+[Build 25 private candidate and focused retest](build25-verification.md)
+
 [Build 24 private candidate and outstanding gates](build24-verification.md)
 
 **Hold RC1 designation.** See [public Beta 14 build 21 verification and remaining gates](rc1-review.md) and the [public build 20 evidence](build20-verification.md).
