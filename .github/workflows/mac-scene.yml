@@ -1,7 +1,7 @@
 name: Mac RC scene verification
 on:
   push:
-    branches: [validation/mac-rc1-b23-intel]
+    branches: [validation/mac-rc1-b23-transition]
 permissions:
   contents: read
 jobs:
@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15-intel]
+        os: [macos-15, macos-26]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:

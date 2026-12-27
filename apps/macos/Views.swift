@@ -86,14 +86,15 @@ private struct CategoryShortcuts: NSViewRepresentable {
     var outgoing = ""
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-      guard let store, let window, window.isKeyWindow, event.window === window,
+      guard let store, let window, event.window === window,
         window.attachedSheet == nil, event.type == .keyDown,
         event.modifierFlags.intersection([.command, .control, .option, .shift]) == .command,
         let key = event.charactersIgnoringModifiers, key.count == 1, let number = Int(key),
         let slices = store.snapshot?.report.slices, (1...9).contains(number),
         number <= slices.count,
         slices.contains(where: { $0.id == outgoing }),
-        store.selected == nil || slices.contains(where: { $0.id == store.selected })
+        store.selected == nil
+          || (window.isKeyWindow && slices.contains(where: { $0.id == store.selected }))
       else { return super.performKeyEquivalent(with: event) }
       let name = slices[number - 1].id
       if name == outgoing {
