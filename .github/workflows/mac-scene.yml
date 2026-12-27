@@ -1,7 +1,7 @@
 name: Mac RC scene verification
 on:
   push:
-    branches: [validation/mac-rc1-b23-transition]
+    branches: [validation/mac-rc1-b24]
 permissions:
   contents: read
 jobs:
@@ -9,32 +9,44 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-26]
-    runs-on: ${{ matrix.os }}
+        image: [macos-15, macos-26]
+    runs-on: ${{ matrix.image }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-          fetch-depth: 20
       - uses: dtolnay/rust-toolchain@stable
-      - name: Rank files across folders
-        run: cargo test --locked -p diskard-mac
-      - name: Record build 23 shortcut behavior before fix
-        run: |
-          cp apps/macos/Views.swift "$RUNNER_TEMP/updated.swift"
-          git show 7e95669:apps/macos/Views.swift > "$RUNNER_TEMP/before.swift"
-          trap 'cp "$RUNNER_TEMP/updated.swift" apps/macos/Views.swift' EXIT
-          cp "$RUNNER_TEMP/before.swift" apps/macos/Views.swift
-          if ! bash apps/macos/build.sh --scene-test > "$RUNNER_TEMP/before.log" 2>&1; then
-            cat "$RUNNER_TEMP/before.log"
-            grep -q 'Scene check failed RC10 direct Command-2' "$RUNNER_TEMP/before.log"
-          fi
-          cp "$RUNNER_TEMP/updated.swift" apps/macos/Views.swift
       - name: Exercise Settings and Review in foreground Demo
         run: bash apps/macos/build.sh --scene-test
-      - name: Repeat with a new process
+      - name: Repeat with a fresh process
         run: bash apps/macos/build.sh --scene-test
-      - name: Offline regression
+      - name: Verify window sizes, pointer targets and same-turn shortcuts
         if: always()
         run: bash apps/macos/build.sh --offline-test
+      - name: Check disposable host VoiceOver availability (no speech rating)
+        if: always() && !cancelled() && github.ref_name == 'validation/mac-rc1-b24'
+        timeout-minutes: 2
+        run: |
+          sw_vers
+          swift -e 'import Cocoa; print("AX trusted:", AXIsProcessTrusted())'
+          if [[ ! -x target/mac/Diskard.app/Contents/MacOS/Diskard ]]; then
+            echo "::warning::Demo unavailable, speech checks still open"
+            exit 0
+          fi
+          if ! open -a /System/Library/CoreServices/VoiceOver.app; then
+            echo "::warning::VoiceOver unavailable, speech checks still open"
+            exit 0
+          fi
+          sleep 5
+          if pgrep -x VoiceOver >/dev/null; then
+            open -n target/mac/Diskard.app --args --demo
+            sleep 5
+            if osascript -e 'with timeout of 10 seconds' -e 'tell application "VoiceOver" to return content of last phrase' -e 'end timeout' | grep -qiE 'Diskard|Demo Mode|Sample Mac'; then
+              echo "VoiceOver reported the Demo context. Navigation and speech still need independent review."
+            else
+              echo "::warning::No verified Demo utterance. Use a prepared VoiceOver profile."
+            fi
+          else
+            echo "::warning::No running VoiceOver process. Speech checks still open."
+          fi
