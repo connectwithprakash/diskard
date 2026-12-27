@@ -8,6 +8,37 @@ struct Discovery: Identifiable, Sendable {
   var keep: ItemRow? = nil
   var id: String { file.key }
 
+  static func visibilityHint(total: Int, visible: Int) -> String? {
+    total > 0 && visible == 0 ? "All matches are hidden. Select Show hidden to see them." : nil
+  }
+
+  func keeperState(in plan: Planning) -> (label: String?, blocked: Bool) {
+    let selected = plan.items.first { $0.id == file.key }
+    if plan.items.contains(where: { $0.keep?.path == file.path }) {
+      return ("Your plan keeps this copy.", true)
+    }
+    guard let keep else { return (nil, false) }
+    if plan.items.contains(where: { $0.row.path == keep.path }) {
+      return (
+        "The matching copy is selected for cleanup. Remove it from the plan to keep it.",
+        selected == nil
+      )
+    }
+    if let selected {
+      guard let retained = selected.keep else {
+        return (
+          "Selected elsewhere without a protected copy. Deselect and include here to keep the match.",
+          false
+        )
+      }
+      if plan.invalid.contains(selected.id) {
+        return ("Selection unavailable. Review your plan.", false)
+      }
+      return ("Keep · " + retained.path, false)
+    }
+    return ("Keep if included · " + keep.path, false)
+  }
+
   static func stream(_ row: ItemRow, _ body: (FileHandle) throws -> Void) throws {
     let fd = open(row.path, O_RDONLY | O_NOFOLLOW_ANY | O_NONBLOCK | O_CLOEXEC)
     guard fd >= 0 else { throw CocoaError(.fileReadNoPermission) }
@@ -353,7 +384,7 @@ struct StorageTools: View {
         Text(
           tab == 2
             ? store.copyForMode(
-              "Compare eligible local files byte for byte. Large files can take time. One matching copy stays protected.",
+              "Compare eligible local files byte for byte. Large files can take time. Include a file here to protect its matching copy.",
               "Compare fictional files only. No personal files are read.")
             : "Review personal files of 100 MB or more and installers last modified more than 90 days ago. Check that you still need each file."
         ).fixedSize(horizontal: false, vertical: true)
@@ -370,7 +401,7 @@ struct StorageTools: View {
               Button(tab == 2 ? "Compare files" : "Find files") { run() }.scanAction()
             }
             Spacer()
-            if !results.isEmpty {
+            if !visible.isEmpty {
               Text("⌥↑ ↓ to focus · Space to toggle").font(.caption).foregroundStyle(.secondary)
             }
             HiddenFilesToggle(shown: $hidden, request: focusKey == nil ? focusRequest : nil) {
@@ -387,6 +418,9 @@ struct StorageTools: View {
             }.fixedSize()
           }
           if !status.isEmpty { Text(status).foregroundStyle(.secondary) }
+          if let hint = Discovery.visibilityHint(total: results.count, visible: visible.count) {
+            Text(hint).foregroundStyle(.secondary)
+          }
           ScrollView {
             LazyVStack(alignment: .leading, spacing: 8) {
               ForEach(visible) { match in
@@ -397,14 +431,12 @@ struct StorageTools: View {
                     Text(size(match.file.bytes))
                   }
                   Text(match.file.path).textSelection(.enabled)
-                  if let keep = match.keep {
-                    Text("Keep · " + keep.path).foregroundStyle(.secondary).textSelection(.enabled)
+                  let keeper = match.keeperState(in: store.plan)
+                  if let label = keeper.label {
+                    Text(label).foregroundStyle(.secondary).textSelection(.enabled)
                   }
                   HStack {
                     let row = match.file
-                    let blocked = store.plan.items.contains {
-                      $0.row.path == match.keep?.path || $0.keep?.path == row.path
-                    }
                     Toggle(
                       "Include in cleanup",
                       isOn: Binding(
@@ -417,14 +449,18 @@ struct StorageTools: View {
                             store.plan.add(item)
                           }
                         })
-                    ).disabled(blocked).accessibilityLabel("Include " + row.actionName)
+                    ).disabled(keeper.blocked).accessibilityLabel(
+                      "Include " + row.actionName + " in cleanup")
                     Spacer()
                     if !store.isDemo {
                       Button("Reveal") {
                         if row.access() == .local {
+                          status = ""
                           NSWorkspace.shared.activateFileViewerSelecting([row.url])
+                        } else {
+                          status = "File unavailable. Choose Done and rescan before revealing it."
                         }
-                      }
+                      }.accessibilityLabel("Reveal in Finder, " + row.actionName)
                     }
                     let excluded = store.plan.hidden(row)
                     let action = excluded ? "Unhide" : "Hide"

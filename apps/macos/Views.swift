@@ -2,7 +2,16 @@ import Charts
 import SwiftUI
 
 func size(_ bytes: UInt64) -> String {
-  ByteCountFormatter.string(fromByteCount: Int64(clamping: bytes), countStyle: .decimal)
+  if bytes == 0 { return "0 B" }
+  return ByteCountFormatter.string(fromByteCount: Int64(clamping: bytes), countStyle: .decimal)
+}
+func exactBytes(_ count: UInt64) -> String {
+  count == 1 ? "1 byte" : "\(count.formatted()) bytes"
+}
+func skippedSummary(shown: Int, total: Int) -> String {
+  total == 1
+    ? "Showing 1 skipped location"
+    : "Showing \(shown.formatted()) of \(total.formatted()) locations"
 }
 func exclusionCount(_ count: Int) -> String {
   count == 1 ? "1 hidden entry" : "\(count) hidden entries"
@@ -552,7 +561,7 @@ struct AccessReview: View {
       Text(
         report.issues.isEmpty
           ? "Rescan to see current paths."
-          : "Showing \(report.issues.count) of \(report.skipped) locations"
+          : skippedSummary(shown: report.issues.count, total: report.skipped)
       ).font(.headline)
       ScrollView {
         VStack(alignment: .leading, spacing: 10) {

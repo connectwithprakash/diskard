@@ -289,3 +289,11 @@ While a refresh runs, publish 1,000 progress changes. The counter must receive a
 - RC14. A seven-hour break between bursts of scans must show no connecting line or area. Keep the gap explanation when pinned. Choose each overlapping timestamp individually without moving comparison endpoints.
 - RC15. In Applications, invoke Find, enter Studio, invoke Find again and type Sketch immediately. The query must be Sketch. Preserve ordinary cursor edits and never target a field behind a sheet.
 - RC16. A flat trend must show distinct whole-byte axis labels. Never round half-byte ticks into repeated measurements.
+
+## RC1 audit corrections
+
+- RC17. Stage a duplicate from Compare, inspect it in Documents and reopen Review. Keep the same protected path and risk. Starting in Documents must never imply protection that the plan lacks. If both copies were staged before discovery, let the user remove either selection. Clear removes every protection claim.
+- RC18. Hide the final Large files or Duplicates match. Explain how to reveal it and distinguish an empty scan from filtered matches. Do not offer keyboard navigation for missing rows.
+- RC19. Check zero, one and many exact bytes in pinned values and spoken points. Check one and many skipped locations. Every discovery reveal action identifies the intended path and explains an unavailable target.
+- RC20. A failed or cancelled Demo run with zero moves must never suggest restoring that run, even with earlier outstanding items. Mixed and successful runs show recovery only when available. Preserve uncertain live outcomes.
+- RC21. Break hour-long and longer gaps adjacent to bursts. Keep regular daily samples connected across consecutive days. Offer exact scan selection where points overlap.

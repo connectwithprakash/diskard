@@ -231,7 +231,9 @@ extension Store {
     else { return nil }
     let cache = suggestions.contains { $0.key == row.key }
     guard Planning.allowed(row, home: plan.root, cache: cache, isDemo: isDemo) else { return nil }
-    return PlannedItem(row: row, cache: cache)
+    // Revalidate eligibility above before carrying the reviewed keeper into the inspector.
+    let staged = plan.items.first { $0.id == row.key }
+    return PlannedItem(row: row, cache: cache, keep: staged?.keep)
   }
   func lockReason(_ row: ItemRow) -> String {
     if retainedByPlan(row) { return "Your plan keeps this copy." }

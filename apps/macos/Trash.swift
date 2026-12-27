@@ -72,6 +72,18 @@ struct Cleanup {
   var available: UInt64?
   var moved: [MoveRecord] { records.filter(\.moved) }
   var bytes: UInt64 { moved.reduce(0) { $0 + $1.item.row.bytes } }
+  func recovery(demo: Bool, canRestore: Bool) -> String {
+    if demo {
+      let summary = "No personal files moved or disk space freed."
+      guard canRestore, !moved.isEmpty else { return summary }
+      return summary + " Show the sidebar, then choose Demo Mode → Restore sample items."
+    }
+    guard !moved.isEmpty else {
+      return records.contains { $0.result == .uncertain }
+        ? "Check Trash and rescan before selecting again." : "No items moved to Trash."
+    }
+    return "Items in Trash may still use space. Restore in Finder by dragging back to the original folder. Keep both if a name is taken, then rescan."
+  }
   var retryable: [MoveRecord] { records.filter { $0.result == .failed || $0.result == .pending } }
 }
 
@@ -210,10 +222,7 @@ struct Receipt: View {
           (run.available.map { size($0) + " available" } ?? "Available space unknown") + " · "
             + time.formatted())
         Text(
-          store.copyForMode(
-            "Items in Trash may still use space. Restore in Finder by dragging back to the original folder. Keep both if a name is taken, then rescan.",
-            "No personal files moved or disk space freed. Show the sidebar, then choose Demo Mode → Restore sample items."
-          )
+          run.recovery(demo: store.isDemo, canRestore: !store.demo.removed.isEmpty)
         ).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       }
       // Native list rows keep adjacent static outcomes separate in the accessibility tree.
