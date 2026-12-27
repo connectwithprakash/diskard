@@ -525,6 +525,19 @@ private final class MatrixWindow: NSWindow {
       }
       let samples = month.points
       precondition(ScanInterval.segments(samples).map(\.count) == [14, 14])
+      let bursts = [0, 5, 26160, 26550, 26557, 26560].map { seconds in
+        Observation(
+          id: UUID(), date: now.addingTimeInterval(Double(seconds)), scope: scope,
+          bytes: ["Documents": 100])
+      }
+      precondition(ScanInterval.segments(bursts).map(\.count) == [2, 4])
+      var cursor = HistorySelection()
+      for point in bursts {
+        cursor.preview = bursts.first?.id
+        cursor.choose(point)
+        precondition(cursor.displayed(in: bursts)?.id == point.id && cursor.preview == nil)
+      }
+      print("RC14 burst gap and exact pin selection passed")
       let ranked = ScanInterval.biggest(samples)
       precondition(ranked.count == 3 && ranked.first?.contributor?.id == "Developer")
       precondition(ranked.first?.net.delta == 6_965_000_000)
