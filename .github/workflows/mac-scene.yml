@@ -1,7 +1,7 @@
 name: Mac RC scene verification
 on:
   push:
-    branches: [validation/mac-scene-rc1]
+    branches: [validation/mac-rc1-b23-review]
 permissions:
   contents: read
 jobs:
@@ -19,6 +19,15 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Rank files across folders
         run: cargo test --locked -p diskard-mac
+      - name: Record build 23 shortcut behavior before fix
+        run: |
+          cp apps/macos/Views.swift "$RUNNER_TEMP/updated.swift"
+          git show 7e95669:apps/macos/Views.swift > apps/macos/Views.swift
+          if ! bash apps/macos/build.sh --scene-test > "$RUNNER_TEMP/before.log" 2>&1; then
+            cat "$RUNNER_TEMP/before.log"
+            grep -q 'Scene check failed RC10 direct Command-2' "$RUNNER_TEMP/before.log"
+          fi
+          cp "$RUNNER_TEMP/updated.swift" apps/macos/Views.swift
       - name: Exercise Settings and Review in foreground Demo
         run: bash apps/macos/build.sh --scene-test
       - name: Repeat with a new process

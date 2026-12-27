@@ -75,9 +75,9 @@ private struct ScanCounter: View {
   }
 }
 
-// The sidebar can change selection before SwiftUI installs the Overview buttons.
-// Serve that one transition from the outgoing detail, only in its own window.
-private struct OverviewTransition: NSViewRepresentable {
+// A detail remains mounted briefly when returning to Overview. Route shortcuts
+// during the transition as well as between categories, without touching History.
+private struct CategoryShortcuts: NSViewRepresentable {
   let store: Store
   let outgoing: String
 
@@ -86,12 +86,14 @@ private struct OverviewTransition: NSViewRepresentable {
     var outgoing = ""
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-      guard let store, store.selected == nil, let window, event.window === window,
+      guard let store, let window, window.isKeyWindow, event.window === window,
         window.attachedSheet == nil, event.type == .keyDown,
         event.modifierFlags.intersection([.command, .control, .option, .shift]) == .command,
         let key = event.charactersIgnoringModifiers, key.count == 1, let number = Int(key),
         let slices = store.snapshot?.report.slices, (1...9).contains(number),
-        number <= slices.count
+        number <= slices.count,
+        slices.contains(where: { $0.id == outgoing }),
+        store.selected == nil || slices.contains(where: { $0.id == store.selected })
       else { return super.performKeyEquivalent(with: event) }
       let name = slices[number - 1].id
       if name == outgoing {
@@ -364,7 +366,7 @@ struct Content: View {
     }.frame(minWidth: 760, minHeight: 520)
       .background {
         if let outgoing = store.selected {
-          OverviewTransition(store: store, outgoing: outgoing).accessibilityHidden(true)
+          CategoryShortcuts(store: store, outgoing: outgoing).accessibilityHidden(true)
         }
       }
       .onChange(of: store.plan.items.count) {
@@ -696,7 +698,10 @@ struct StorageSettings: View {
           "Save category totals from complete manual scans for up to 90 days. Turning this off stops new entries. Existing entries expire or can be erased below."
         ).font(.callout).foregroundStyle(.secondary)
         HStack {
-          Text("\(store.history.points.count) saved scans")
+          Text(
+            store.history.points.count == 1
+              ? "1 saved scan across all locations"
+              : "\(store.history.points.count) saved scans across all locations")
           Spacer()
           Button("Erase history…", role: .destructive) { store.history.confirming = true }
             .disabled(store.history.points.isEmpty && store.history.failure == nil)

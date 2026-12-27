@@ -247,7 +247,7 @@ struct HistoryView: View {
         Text(
           store.history.enabled
             ? "Complete manual scans save category totals locally for 90 days."
-            : "Recording is off. Saved totals expire after 90 days. Manage or erase them in Settings."
+            : "Turn on Keep scan history to save future manual scans. Saved totals expire after 90 days or can be erased in Settings."
         ).foregroundStyle(.secondary)
       }.frame(maxWidth: .infinity, alignment: .leading).padding(4)
     }
@@ -274,7 +274,7 @@ struct HistoryView: View {
         HStack {
           Text("Measured · " + end.date.formatted(date: .abbreviated, time: .omitted))
           Spacer()
-          Text("\(points.count) \(points.count == 1 ? "scan" : "scans") in period")
+          Text("\(points.count) \(points.count == 1 ? "scan" : "scans") in this period")
         }.foregroundStyle(.secondary).font(.callout)
         HStack(alignment: .firstTextBaseline) {
           Text(size(end.total)).font(.largeTitle.weight(.semibold))
