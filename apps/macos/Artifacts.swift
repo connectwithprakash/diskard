@@ -90,17 +90,18 @@ enum XcodeEvidence {
   static func oldFile(_ url: URL, limit: Int, header: Bool = false) -> Data? {
     var info = stat()
     let cutoff = Int(Date().timeIntervalSince1970) - 30 * 86400
-    guard lstat(url.path, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
+    guard ItemRow.pathAccess(url.path, info: &info) == .local, info.st_mode & S_IFMT == S_IFREG,
       info.st_uid == getuid(), info.st_nlink == 1, info.st_size > 0,
       info.st_mtimespec.tv_sec > 0, info.st_mtimespec.tv_sec <= cutoff,
-      ItemRow.resident(flags: info.st_flags, name: url.lastPathComponent),
       header || info.st_size <= limit, !FileManager.default.isUbiquitousItem(at: url)
     else { return nil }
     let fd = open(url.path, O_RDONLY | O_NOFOLLOW_ANY | O_NONBLOCK | O_CLOEXEC)
     guard fd >= 0 else { return nil }
     defer { close(fd) }
     var actual = stat()
-    guard fstat(fd, &actual) == 0, actual.st_dev == info.st_dev, actual.st_ino == info.st_ino,
+    guard fstat(fd, &actual) == 0,
+      ItemRow.resident(flags: actual.st_flags, name: url.lastPathComponent),
+      actual.st_dev == info.st_dev, actual.st_ino == info.st_ino,
       actual.st_size == info.st_size, actual.st_mtimespec.tv_sec == info.st_mtimespec.tv_sec,
       actual.st_mtimespec.tv_nsec == info.st_mtimespec.tv_nsec
     else { return nil }
