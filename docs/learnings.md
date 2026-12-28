@@ -461,3 +461,12 @@ The second launch on macOS 26 reproduced a missing Command-W menu item seen on 1
 - Resolve a resumed review through the final lead links, artifact digest and run UUID. Keep interrupted notes for provenance. Never count file count as reviewer count.
 - Separate physical delivery, controller targeting and in-process event dispatch. A snapshot between shortcuts changes timing and may retarget the controller. Prebuild the second event and compare immediate, delayed and closing-window destinations. A missed foreground precondition supplies no shortcut verdict.
 - Check a real single-byte scan, distinct from an axis tick. Fix the calendar and test a 25-hour interval crossing a missing date as well as regular intervals. Do not award speech for model assertions.
+
+## Signed candidate verification | Agent-stack proposals
+
+- Verify anonymous denial on a harmless draft attachment before staging authorized private artifacts. Require the actual signed ZIP digest at both ends. A draft on a public repository exposes assets to push collaborators and can be published later. Keep access tokens confined to the fetch step, never print redirected URLs, and never publish a test draft.
+- Finder can relocate a quarantined app. A path-only assertion reported failure after the welcome window appeared. Verify the running bundle signature and compare its executable and Info.plist against the pinned extraction. Preserve Gatekeeper and report synthetic quarantine separately from a real browser download.
+- A synchronous accessibility action can time out while a modal folder panel is already open. Check the destination before any retry. Count a refresh only when a changed fixture appears. Separate scheduling failures with zero steps from controller errors and product defects.
+- Exercise each final content reader directly with a marked parent and a resident-looking leaf. Top-level eligibility checks can hide a missing guard in a secondary metadata path. Record whether the provider was real and avoid extrapolating a synthetic test to hydration behavior.
+- A visible saved location proves presentation only. Add a marker while the app is closed between versions. Rescan without a new picker and require the new count to demonstrate working authorization.
+- Record each recovery phase separately. A modal receipt can prevent teardown after restoration succeeds. Verify its path, dismiss it explicitly and check the restored inode, hash and bystander. When the picker has already closed, require the exact generated scope and counts before interacting.

@@ -1,0 +1,188 @@
+#!/bin/bash
+# Only for clean, disposable hosted Macs. No user-selected file access or moves outside generated fixtures.
+set -euo pipefail
+[[ ${RUNNER_ENVIRONMENT:-} == github-hosted && ${RUNNER_OS:-} == macOS && $(uname -m) == arm64 ]]
+[[ $1 == upgrade || $1 == clean || $1 == scan || $1 == recovery || $1 == migrate ]]
+sw_vers
+spctl --status
+work=$(mktemp -d "$RUNNER_TEMP/diskard-signed.XXXXXXXX")
+app="$work/Diskard.app"
+container="$HOME/Library/Containers/org.diskard.Mac"
+prefs="$container/Data/Library/Preferences/org.diskard.Mac.plist"
+[[ ! -e "$container" ]] && ! pgrep -x Diskard >/dev/null || exit 1
+swiftc probes/macos/FirstOpen.swift -o "$work/inspect"
+install_build() {
+  local build=$1 hash=$2 zip="$RUNNER_TEMP/b$1.zip"
+  echo "$hash  $zip" | shasum -a 256 -c -
+  [[ ! -e "$app" ]]
+  ditto -xk "$zip" "$work"
+  [[ $(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist") == "$build" ]]
+  [[ $(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist") == org.diskard.Mac ]]
+  [[ $(lipo -archs "$app/Contents/MacOS/Diskard") == arm64 ]]
+  codesign --verify --deep --strict -R='anchor apple generic and certificate leaf[subject.OU] = "WMK84PPNJV" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists' "$app"
+  xcrun stapler validate "$app"
+  spctl --assess --type execute --verbose=4 "$app"
+  echo "verified build $build"
+}
+check_pid() {
+  pid=$(pgrep -x Diskard)
+  local exe bundle
+  exe=$(ps -p "$pid" -o comm=)
+  [[ "$exe" == */Diskard.app/Contents/MacOS/Diskard ]]
+  bundle=${exe%/Contents/MacOS/Diskard}
+  if [[ "$bundle" != "$app" ]]; then
+    echo "Checking relocated running bundle"
+    codesign --verify --deep --strict "$bundle"
+    cmp "$bundle/Contents/Info.plist" "$app/Contents/Info.plist"
+    cmp "$exe" "$app/Contents/MacOS/Diskard"
+  fi
+}
+quit_app() {
+  check_pid
+  osascript -e 'tell application "System Events" to tell process "Diskard" to keystroke "q" using command down'
+  for _ in {1..30}; do if ! kill -0 "$pid" 2>/dev/null; then return; fi; sleep 0.2; done
+  exit 1
+}
+demo() {
+  open -n "$app" --args --demo
+  sleep 5
+  check_pid
+  "$work/inspect" demo
+}
+if [[ $1 == migrate ]]; then
+  install_build 25 ffc8a54ecc7621457a21f37b56b51054147f7bb82f829b7d4a5cc2d357f80e1b
+  swiftc probes/macos/SignedScan.swift -o "$work/drive"
+  fixture=$(mktemp -d /private/tmp/diskard-signed.XXXXXXXX)/Fixture
+  mkdir "$fixture"
+  touch "$fixture/a.txt" "$fixture/b.txt"
+  open -n "$app"
+  sleep 4
+  check_pid
+  "$work/drive" "$fixture" grant
+  quit_app
+  mv "$app" "$work/previous.app"
+  touch "$fixture/new.txt"
+fi
+if [[ $1 == upgrade ]]; then
+  install_build 25 ffc8a54ecc7621457a21f37b56b51054147f7bb82f829b7d4a5cc2d357f80e1b
+  demo
+  osascript -e 'tell application "System Events" to tell process "Diskard" to keystroke "o" using command down'
+  sleep 4
+  "$work/inspect" downloads
+  quit_app
+  for _ in {1..20}; do
+    if [[ $(plutil -extract demoScope raw "$prefs" 2>/dev/null || true) == '/Sample Mac/Downloads' ]]; then break; fi
+    sleep 0.25
+  done
+  [[ $(plutil -extract demoScope raw "$prefs") == '/Sample Mac/Downloads' ]]
+  mv "$app" "$work/previous.app"
+  echo "build 25 wrote sample Downloads scope"
+fi
+install_build 26 6041a3186d721ce2a59325998c31dd3f5e3ff817007d40f73101ae14840f3e92
+if [[ $1 == migrate ]]; then
+  open -n "$app"
+  sleep 4
+  check_pid
+  "$work/drive" "$fixture" migrated
+  quit_app
+  exit 0
+fi
+if [[ $1 == recovery ]]; then
+  [[ $HOME == /Users/runner && -d "$HOME/Downloads" && ! -L "$HOME/Downloads" ]]
+  swiftc probes/macos/SignedScan.swift -o "$work/drive"
+  fixture=$(mktemp -d "$HOME/Downloads/diskard-signed.XXXXXXXX")/Fixture
+  mkdir "$fixture"
+  open -n "$app"
+  sleep 4
+  check_pid
+  python3 - "$work/drive" "$fixture" <<'PY'
+import hashlib, pathlib, subprocess, sys, uuid
+folder = pathlib.Path(sys.argv[2])
+assert folder.resolve() == folder and folder.parent.parent == pathlib.Path.home() / 'Downloads'
+item = folder / (str(uuid.uuid4()) + '.txt')
+keep = folder / 'keep.txt'
+with item.open('xb') as f:
+    for _ in range(101):
+        f.write(b'fixture123' * 100000)
+with keep.open('xb') as f:
+    f.write(b'keep')
+def identity(path):
+    s = path.lstat()
+    assert not path.is_symlink() and path.is_file()
+    return s.st_dev, s.st_ino, hashlib.sha256(path.read_bytes()).digest()
+before = identity(item), identity(keep)
+subprocess.run([sys.argv[1], str(folder), 'recover', item.name], check=True)
+trash = pathlib.Path.home() / '.Trash' / item.name
+assert not item.exists() and identity(keep) == before[1] and identity(trash) == before[0]
+subprocess.run(['/bin/mv', '-n', str(trash), str(item)], check=True)
+assert before == (identity(item), identity(keep)) and not trash.exists()
+print('Restored same inode and SHA256, unselected file unchanged')
+PY
+  quit_app
+  exit 0
+fi
+if [[ $1 == scan ]]; then
+  swiftc probes/macos/SignedScan.swift -o "$work/drive"
+  fixture=$(mktemp -d /private/tmp/diskard-signed.XXXXXXXX)/Fixture
+  mkdir "$fixture"
+  python3 - "$fixture" <<'PY'
+import sys,pathlib
+for i in range(100):
+ d=pathlib.Path(sys.argv[1])/str(i)
+ d.mkdir()
+ for n in range(1000):
+  (d/f"{n}.txt").write_bytes(b"x")
+PY
+  open -n "$app"
+  sleep 4
+  check_pid
+  python3 - "$pid" "$work/drive" "$fixture" <<'PY'
+import subprocess,socket,os,sys,time
+def sockets(pid):
+ r=subprocess.run(['lsof','-nP','-a','-p',str(pid),'-i','-Ff'],capture_output=True,text=True,timeout=5)
+ assert r.returncode in [0,1] and not r.stderr
+ return sum(s.startswith('f') for s in r.stdout.splitlines())
+with socket.socket() as s:
+ s.bind(('127.0.0.1',0))
+ s.listen()
+ assert sockets(os.getpid())>0
+p=subprocess.Popen(sys.argv[2:])
+counts=[]
+while p.poll() is None:
+ counts.append(sockets(sys.argv[1]))
+ time.sleep(.2)
+print('Fixture socket samples',len(counts),'peak',max(counts,default=-1))
+assert p.returncode==0 and len(counts)>4 and max(counts)==0
+PY
+  quit_app
+  open -n "$app"
+  sleep 4
+  check_pid
+  "$work/drive" "$fixture" reopen
+  quit_app
+  exit 0
+fi
+if [[ $1 == clean ]]; then
+  xattr -w com.apple.quarantine "0083;$(printf %x "$(date +%s)");DiskardQA;$(uuidgen)" "$app"
+  xattr -p com.apple.quarantine "$app"
+  osascript -e 'with timeout of 45 seconds' -e 'tell application "Finder" to open (POSIX file "'"$app"'" as alias)' -e 'end timeout' &
+  for i in {1..12}; do
+    sleep 3
+    if "$work/inspect" launch; then
+      check_pid
+      echo "clean quarantined Finder welcome verified"
+      exit 0
+    fi
+  done
+  exit 1
+fi
+demo
+"$work/inspect" downloads
+quit_app
+[[ $(plutil -extract demoScope raw "$prefs") == '/Sample Mac/Downloads' ]]
+python3 - "$prefs" <<'PY'
+import plistlib,sys
+with open(sys.argv[1],'rb') as f: prefs=plistlib.load(f)
+assert not prefs.get('sample.trash') and not prefs.get('folders')
+print('signed upgrade preserved sample Downloads, no simulated moves or live grants')
+PY

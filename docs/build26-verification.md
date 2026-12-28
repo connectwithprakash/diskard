@@ -52,3 +52,32 @@ The [candidate matrix](build26-matrix.csv) uses the original 109 IDs and 12 requ
 Do not forward or replay keys speculatively. Use a physical keyboard on the reporting OS with the verified candidate, confirm the Overview shortcut, then close Settings once and press Command-6 immediately. Repeat after inspecting and dismissing Window and compare with a deliberate pause. Record the first destination before retrying. Stop if focus leaves Diskard.
 
 Only ZIP is cleared among the twelve release gates. The other eleven require the remaining evidence in the matrix. The original build remains unchanged.
+
+## Signed build 26 follow-up, December 28
+
+Hold RC1. The unpublished draft contains two pinned ZIPs. Build 25 is the upgrade baseline. Build 26 is the candidate. Never publish the testing draft. The scripts verify the archive checksum, bundle and build, Apple signing requirement and team, staple and Gatekeeper assessment.
+
+| Signed test | macOS 15 arm64 | macOS 26 arm64 |
+| --- | --- | --- |
+| Synthetic quarantine, Finder to welcome | [Passed](https://github.com/connectwithprakash/diskard/actions/runs/52278498451/job/161672626769) | [Passed](https://github.com/connectwithprakash/diskard/actions/runs/52278498451/job/161706693145) |
+| Replace 25 with 26 at the same path | [Passed](https://github.com/connectwithprakash/diskard/actions/runs/52278498451/job/161672626921) | [Passed](https://github.com/connectwithprakash/diskard/actions/runs/52278498451/job/161672626842) |
+| Initial 100,000 files, seconds | 2.079 | 1.735 |
+| Three refreshes, seconds | 1.298, 0.774, 0.531 | 0.886, 0.536, 0.967 |
+| Sampled peak RSS, bytes | 111165440 | 132726784 |
+| PID Internet socket samples, none detected | 58 | 51 |
+
+Upgrade persisted the Demo Downloads scope without grants or simulated moves. Safari download, disconnected first launch and macOS 14 remain open. An earlier path assertion rejected a relocated app. The revised probe verifies its signature and compares the Info.plist and executable.
+
+The combined workflow stayed red because pressing a modal folder button synchronously timed out. The [separate signed scans](https://github.com/connectwithprakash/diskard/actions/runs/52279281443) used Command-O and verified the picker before granting the fixture. Each refresh had to show a new count. Relaunch showed the saved folder. Timings include accessibility polling. Socket sampling had a positive control and can miss transient traffic. Energy readings were unavailable. This exercise covers one folder and cannot establish full-volume performance or offline operation.
+
+## Source correction after signing
+
+RC24 reproduced two direct readers accepting a resident-looking leaf inside a synthetic remote.ICLOUD folder. Earlier eligibility checks may have prevented exposure. No live download was observed or tested. Commit aaebffb guards duplicate hashing and Xcode evidence reads. Local ordinary and network-denied tests passed. [Isolated source tests](https://github.com/connectwithprakash/diskard/actions/runs/52277710352) passed on both OS versions including resident controls and recovery fixtures. Build 26 lacks this correction. Package a new private candidate and retest before promotion.
+
+## Signed live upgrade and recovery
+
+The [live upgrade](https://github.com/connectwithprakash/diskard/actions/runs/52292721862) supersedes the saved-grant gap above on 15 and 26. Build 25 scanned two generated files. With Diskard closed, the test replaced it at the same path and added a third file. Signed build 26 rescanned the saved folder without a new grant and saw three files.
+
+The [first recovery run](https://github.com/connectwithprakash/diskard/actions/runs/52291932787) restored the selected file on 15 but left the receipt open at quit. On 26 the picker had already closed, and the driver stopped before selection. The revised probe checks the resulting scope, selected path and receipt, then dismisses the sheet. It never retries the Trash action.
+
+[Signed recovery passed on both hosts](https://github.com/connectwithprakash/diskard/actions/runs/52299623290). After cancellation both files remained present. One generated 101 MB file moved to Trash after plan validation. The driver checked the receipt path and restored the exact item without overwriting. Device, inode and SHA-256 matched for both files. This uses a scripted restore, leaving Finder Put Back and adversarial multi-item tests open.
