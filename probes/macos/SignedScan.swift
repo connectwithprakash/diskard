@@ -1,0 +1,205 @@
+import Cocoa
+import Darwin
+
+// Test-only driver for a fresh GitHub-hosted macOS account. Only generated fixtures.
+func require(_ ok: Bool, _ reason: String) {
+  if !ok { print("BLOCKED", reason); exit(1) }
+}
+require(ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] == "github-hosted", "disposable host")
+require(AXIsProcessTrusted(), "AX access unavailable")
+let folder = CommandLine.arguments[1]
+let mode = CommandLine.arguments.dropFirst(2).first
+if mode == "recover" {
+  require(folder.range(of: #"^/Users/runner/Downloads/diskard-signed\.[a-zA-Z0-9]{8}/Fixture$"#, options: .regularExpression) != nil, "scope")
+} else {
+require(folder.hasPrefix("/private/tmp/diskard-signed.") && folder.hasSuffix("/Fixture"), "scope")
+}
+let apps = NSRunningApplication.runningApplications(withBundleIdentifier: "org.diskard.Mac")
+require(apps.count == 1 && apps[0].isActive, "foreground")
+let pid = apps[0].processIdentifier
+let app = AXUIElementCreateApplication(pid)
+func value(_ e: AXUIElement, _ attr: String) -> CFTypeRef? {
+  var v: CFTypeRef?
+  AXUIElementCopyAttributeValue(e, attr as CFString, &v)
+  return v
+}
+func elements() -> [(String, AXUIElement)] {
+  var nodes = [(String, AXUIElement)]()
+  func visit(_ node: AXUIElement, _ depth: Int) {
+    guard depth < 24 && nodes.count < 400 else { return }
+    for attr in ["AXTitle", "AXDescription", "AXValue"] {
+      if let label = value(node, attr) as? String, !label.isEmpty { nodes.append((label, node)) }
+    }
+    for child in value(node, "AXChildren") as? [AXUIElement] ?? [] { visit(child, depth + 1) }
+  }
+  for w in value(app, "AXWindows") as? [AXUIElement] ?? [] { visit(w, 0) }
+  return nodes
+}
+func pause(_ seconds: Double) { Thread.sleep(forTimeInterval: seconds) }
+func press(_ label: String) {
+  for _ in 0..<20 {
+    for (text, node) in elements() where text == label {
+      if AXUIElementPerformAction(node, kAXPressAction as CFString) == .success { return }
+    }
+    pause(0.25)
+  }
+  print("Expected control", label, "visible", elements().prefix(16).map { $0.0 })
+  exit(1)
+}
+func key(_ code: CGKeyCode, _ flags: CGEventFlags = []) {
+  require(apps[0].isActive, "focus left Diskard")
+  for down in [true,false] {
+    let event = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: down)!
+    event.flags = flags
+    event.post(tap: .cghidEventTap)
+  }
+}
+func metrics() -> (UInt64, Double, Int64) {
+  var info = rusage_info_v6()
+  let status = withUnsafeMutablePointer(to: &info) { ptr in
+    ptr.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
+      proc_pid_rusage(pid, RUSAGE_INFO_V6, $0)
+    }
+  }
+  if status != 0 { return (0, -1, -1) }
+  return (info.ri_energy_nj, Double(info.ri_user_time + info.ri_system_time), Int64(info.ri_resident_size))
+}
+press("Use My Mac")
+pause(1)
+func confirmCount(_ count: Int) {
+  for _ in 0..<30 {
+    pause(0.3)
+    let names = elements().map { $0.0 }
+    if names.contains("Scan complete") && names.contains(where: { $0.hasPrefix("\(count) files") }) {
+      print("Verified generated scope with", count, "files")
+      exit(0)
+    }
+  }
+  print("Count missing", elements().prefix(16).map { $0.0 })
+  exit(1)
+}
+if mode == "migrated" {
+  require(elements().contains { $0.0.contains("Fixture") }, "saved location missing")
+  press(elements().contains { $0.0 == "Rescan" } ? "Rescan" : "Start scan")
+  confirmCount(3)
+}
+if mode == "reopen" {
+  require(elements().contains { $0.0.contains("Fixture") }, "saved location missing")
+  print("Relaunch found saved Fixture")
+  exit(0)
+}
+key(31, .maskCommand) // Command-O opens the modal panel asynchronously.
+pause(2)
+key(5, [.maskCommand, .maskShift])
+pause(1)
+NSPasteboard.general.clearContents()
+NSPasteboard.general.setString(folder, forType: .string)
+key(9, .maskCommand)
+pause(1)
+key(36)
+pause(2)
+let labels = elements().map { $0.0 }
+print("picker", labels.suffix(24))
+let accepted = labels.contains("Scan scope · Fixture") && labels.contains("Scan complete") && !labels.contains("Allow access")
+require(accepted || (labels.contains(where: { $0.contains("Fixture") }) && labels.contains("Allow access")), "picker scope not verified")
+if mode == "mixed" {
+  if !accepted { key(36) }
+  for expected in ["16 bytes in 3 files", "17 bytes in 4 files"] {
+    if expected.hasPrefix("17 ") {
+      let marker = URL(fileURLWithPath: folder).appendingPathComponent("marker.txt")
+      try Data([1]).write(to: marker, options: .withoutOverwriting)
+      press("Rescan")
+    }
+    var matched = false
+    for _ in 0..<40 {
+      pause(0.25)
+      let names = elements().map { $0.0 }
+      if names.contains("Scan complete") && names.contains(expected) && !names.contains("Review") {
+        matched = true
+        break
+      }
+    }
+    if !matched { print("Mixed UI", elements().prefix(35).map { $0.0 }); exit(1) }
+    print("Verified signed", expected)
+  }
+  exit(0)
+}
+if mode == "grant" {
+  if !accepted { key(36) }
+  confirmCount(2)
+}
+if mode == "recover" {
+  let file = CommandLine.arguments[3]
+  let path = folder + "/" + file
+  func labelsNow() -> [String] { elements().map { $0.0 } }
+  func check(_ ok: Bool) {
+    if !ok { print("Recovery UI", labelsNow().suffix(35)); exit(1) }
+  }
+  if !accepted { key(36) }
+  pause(3)
+  check(labelsNow().contains("Scan complete") && labelsNow().contains { $0.contains("2 files") })
+  press("Large files")
+  pause(1)
+  if labelsNow().contains("Find files") { press("Find files") }
+  pause(2)
+  let options = Set(labelsNow().filter { $0.hasPrefix("Include " + file + ", ") && $0.hasSuffix(", " + folder + " in cleanup") })
+  check(options.count == 1)
+  press(options.first!)
+  pause(1)
+  press("Done")
+  pause(1)
+  func review() {
+    press("Review")
+    pause(1)
+    let names = labelsNow()
+    let rows = Set(names.filter { $0.hasPrefix("Remove from plan, ") })
+    check(names.contains(path) && rows.count == 1 && rows.first!.hasPrefix("Remove from plan, " + file + ", "))
+  }
+  review()
+  press("Cancel")
+  pause(1)
+  check(Set(try FileManager.default.contentsOfDirectory(atPath: folder)) == [file, "keep.txt"])
+  print("Cancelled with both files present")
+  review()
+  press("Check plan")
+  pause(2)
+  check(labelsNow().contains("Checks passed. No files changed.") && labelsNow().contains(path))
+  let move = elements().filter { $0.0 == "Move to Trash" }
+  check(move.count == 1 && apps[0].isActive)
+  _ = AXUIElementPerformAction(move[0].1, kAXPressAction as CFString)
+  pause(3)
+  print("Receipt", labelsNow().suffix(20))
+  check(!FileManager.default.fileExists(atPath: path))
+  check(labelsNow().contains { $0.hasPrefix("Moved to Trash, ") && $0.hasSuffix(", " + path) })
+  press("Done")
+  pause(1)
+  check(!labelsNow().contains("Cleanup receipt"))
+  exit(0)
+}
+let before = metrics()
+var peak: Int64 = -1
+for trial in 0...3 {
+  let start = ProcessInfo.processInfo.systemUptime
+  if trial == 0 {
+    if !accepted { key(36) }
+  } else {
+    let marker = URL(fileURLWithPath: folder).appendingPathComponent("refresh-\(trial).txt")
+    try Data([1]).write(to: marker, options: .withoutOverwriting)
+    press("Rescan")
+  }
+  var complete = false
+  for _ in 0..<160 {
+    pause(0.15)
+    peak = max(peak,metrics().2)
+    let names = elements().map { $0.0 }
+    if names.contains("Scan complete") && names.contains(where: { $0.contains("100,00\(trial) files") }) {
+      complete = true
+      break
+    }
+  }
+  if !complete { print("UI", elements().prefix(30).map { $0.0 }); exit(1) }
+  print("Signed fixture",trial,"elapsed including AX",ProcessInfo.processInfo.systemUptime-start)
+}
+let after = metrics()
+print("sampled peak RSS bytes",peak,"CPU ticks",after.1 > before.1 && before.1 >= 0 ? after.1-before.1 : -1,
+      "energy nJ",before.0 > 0 && after.0 > before.0 ? String(after.0-before.0) : "unavailable")

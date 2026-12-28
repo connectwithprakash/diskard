@@ -90,3 +90,39 @@ Use the system family and tabular digits. Use spacing steps of 4, 8, 12, 16, 24 
 | Receipt | Moved, skipped, failed, remaining and available space | Include the time measured and recovery route. Never hide failures in a transient notification. |
 
 For event behavior see [interaction conventions](interactions.md). For native sign-off see [H01 through H06](backlog.md).
+
+## Native navigation after v0.4.1
+
+Use a resizable, collapsible sidebar. Show Overview plus categories from the current snapshot, with the same order, symbols and colors as the Overview rows. Keep the startup disk name and free space above Settings. The Overview header identifies the actual scan scope. A first scan has no category rows until data exists.
+
+Keep navigation available during refresh. Label the earlier snapshot and retain the category the user is viewing unless it disappears. Settings (Command-comma) owns Storage Access, launch preferences and project support. Disable only controls that would alter the active scan scope. Command-O remains a shortcut to add folders.
+
+## Native contracts from Beta 7
+
+The SwiftUI reference is [DesignSystem.swift](../apps/macos/DesignSystem.swift). Web pixel targets are prototype guidance. Use system fonts, native focus and button states, semantic foregrounds and the system accent. Support keyboard operation and expose state in words. Keep destructive styling for final confirmation. Use platform materials only where text remains readable.
+
+| Surface | Placement and scale in points | Behavior at constrained sizes |
+| --- | --- | --- |
+| Welcome and scan | Center the choice, large primary action, supporting text below. Use the shared panel with 20 inset. | Keep the Demo and live consequences visible before entry. |
+| Sidebar | 185 minimum, 215 preferred, 285 maximum. Demo Mode menu above navigation, disk and settings below. | Keep navigation scrollable. Preserve the Demo Mode window title when collapsed. |
+| Detail | 20 page inset, 12 between sections, 8 between related controls. Back and title lead, receipt and scan actions trail. | Give results remaining space. Keep inspection and the selection tray outside scrolling results. |
+| Capacity | Available space above used progress. Pair the 132 diameter ring with labeled rows. Share its radius with hit testing. | Prioritize visible categories above the fold. Report partial coverage explicitly. |
+| Explorer | Search grows beside a 94 extension field except in Applications. Keep the clear icon inside search. Size, age and conditional Clear filters lead the second line. Sort with Name, Modified and Size headers. | Keep two stable lines to preserve editor identity. Clearing filters preserves the plan. Search clear retains focus. |
+| Rows and cards | Use body for identity, secondary captions for context, trailing monospaced amounts and an 85 minimum amount column in category lists. Grouped cards use 12 inset and radius. | Preserve path disambiguation and keyboard access. Use an inspector for full text. |
+| History, review and receipts | Distinguish scope, absolute change, estimates and measured results. Pair status with text. | Keep decisions and recovery reachable. Scroll long evidence, never hide failures behind transient feedback. |
+
+Before merging a UI change, link the matching story and name deliberate exceptions. Run DISKARD_WINDOW_QA=1 bash apps/macos/build.sh --test from the repository root. Inspect Window and Inspector PNGs in target/mac at 760 × 520, 850 × 572 and 940 × 640 in light and dark with both sample scopes. Check final rows, tray, focus, and action reachability. Inspect Sidebar images separately. Native material layers may be absent from offscreen captures. Verify them in a real window before visual sign-off. Never use fixtures to certify live access, recovery or VoiceOver speech.
+
+## Beta 10 native rules
+
+Use A for exploration, B for review hierarchy and C for proportions. See the [decision and evidence](beta10-design-review.md). Keep dates in a 108 point column with full timestamps on hover. Use 52 point minimum rows, 44 while inspecting. Keep the amount column at 85. The 4 point bar supplements the exact value. Use the system accent for apps and the ring color for categories. Bars represent shares of matching or scanned bytes, never reclaimable space.
+
+## Launch actions
+
+Use LaunchAction for the primary Welcome and initial scan buttons. The active Demo capture on build 21 showed inadequate contrast on translucent blue. Use opaque blue with white text in light appearance and pale blue with black text in dark appearance. Require 4.5 to 1 for enabled labels. Preserve Return activation, press feedback and increased contrast outline. Check active and inactive windows separately.
+
+## Folder and individual file views
+
+Keep the folder tree as the category default. Place By folder and All files beside the extension field on the search row. All files starts in descending size order across the current scope, including files smaller than the discovery threshold. Keep active filters and staged identities. Reset paging and inspection when changing views. Restore folder order and expansion on return. Show full paths to distinguish equal names. Keep application bundles grouped.
+
+For History, distinguish preview from pinned state. Leaving a preview restores the pinned measurement. Changing the period clears both. A narrower comparison changes From and To while chart changes remain relative to the first scan in the period.

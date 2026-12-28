@@ -102,13 +102,40 @@ class Probe: NSObject, NSApplicationDelegate {
         report("PASS")
         exit(0)
       }
+      if !second {
+        let nested = root.appendingPathComponent("Documents/Trip")
+        try fm.createDirectory(at: nested, withIntermediateDirectories: true)
+        let sample = nested.appendingPathComponent("Photo.jpg")
+        try expected.write(to: sample, options: .withoutOverwriting)
+        let key = try fm.attributesOfItem(atPath: sample.path)[.systemFileNumber] as! NSNumber
+        var destination: NSURL?
+        try fm.trashItem(at: sample, resultingItemURL: &destination)
+        guard let moved = destination as URL? else { exit(1) }
+        try fm.moveItem(at: moved, to: sample)
+        let restored = try fm.attributesOfItem(atPath: sample.path)
+        check(
+          restored[.systemFileNumber] as? NSNumber == key
+            && fm.contents(atPath: sample.path) == expected,
+          "Nested grant restored original identity and content")
+      }
       var location: NSURL?
-      try fm.trashItem(at: item, resultingItemURL: &location)
+      guard let reference = (item as NSURL).fileReferenceURL() else { exit(1) }
+      try fm.trashItem(at: reference, resultingItemURL: &location)
       check(!fm.fileExists(atPath: item.path), "moved to Trash")
       guard let trashed = location as URL? else {
         report("FAIL missing recovery URL")
         exit(1)
       }
+      let occupant = Data(UUID().uuidString.utf8)
+      try occupant.write(to: item, options: .withoutOverwriting)
+      do {
+        try fm.moveItem(at: trashed, to: item)
+        report("FAIL replaced occupant")
+        exit(1)
+      } catch {
+        check(fm.contents(atPath: item.path) == occupant, "occupied path preserved")
+      }
+      try fm.moveItem(at: item, to: root.appendingPathComponent(UUID().uuidString))
       try fm.moveItem(at: trashed, to: item)
       check(fm.contents(atPath: item.path) == expected, "restored bytes")
       report("PASS")

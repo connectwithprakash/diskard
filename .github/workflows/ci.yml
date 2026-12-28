@@ -1,6 +1,8 @@
 name: CI
 
 on:
+  push:
+    branches: [validation/mac-rc1-b21, validation/mac-rc1-b20, validation/mac-rc1-b20-ci]
   workflow_call:
   pull_request:
     branches: [main]
@@ -16,7 +18,7 @@ jobs:
     name: Format
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
@@ -26,7 +28,7 @@ jobs:
     name: Clippy
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
@@ -40,7 +42,7 @@ jobs:
         os: [macos-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --workspace --locked
@@ -51,14 +53,18 @@ jobs:
         if: runner.os == 'macOS'
         run: probes/macos/run.sh --build-only
 
+      - name: Build and test SwiftUI with the Rust scanner
+        if: runner.os == 'macOS'
+        run: apps/macos/build.sh --test
+
   prototype:
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: prototype
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm

@@ -260,7 +260,7 @@ document.oninput = (e) => {
 };
 document.onchange = (e) => {
   const t = e.target;
-  if (t.type === "checkbox") {
+  if (t.matches("input[data-check]")) {
     selected[t.checked ? "add" : "delete"](files[t.dataset.check]);
     tray();
   } else if (t.id === "type") {
@@ -317,4 +317,4 @@ document.addEventListener("click", (e) => {
     renderApp();
   }
 });
-renderApp();
+if (location.search === "?demo") renderApp();

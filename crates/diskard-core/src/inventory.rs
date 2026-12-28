@@ -1,7 +1,7 @@
 //! Read-only scope inventory for native scans. This reports measurements,
 //! never cleanup candidates. The OS sandbox remains the access boundary.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::{self, Metadata};
 use std::io;
 use std::os::unix::fs::MetadataExt;
@@ -16,8 +16,52 @@ pub struct Volume {
     pub available_bytes: u64,
 }
 
+#[derive(Debug, Default, serde::Serialize)]
+pub struct CategorySize {
+    pub files: u64,
+    pub bytes: u64,
+}
+
+// Display grouping only. This is never evidence that a file is removable.
+// All immediate children share the same ancestor precedence and bundle.
+fn folder_category(parent: &Path) -> Option<&'static str> {
+    for part in parent.ancestors() {
+        match part.file_name().and_then(|s| s.to_str()) {
+            Some("node_modules" | "DerivedData" | ".cargo" | ".git" | ".gradle") => {
+                return Some("Developer")
+            }
+            Some("Caches") => return Some("Caches"),
+            Some(s) if s.ends_with(".app") => return Some("Applications"),
+            _ => {}
+        }
+    }
+    None
+}
+
+fn file_category(path: &Path) -> &'static str {
+    let extension = path
+        .extension()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .to_ascii_lowercase();
+    match extension.as_str() {
+        "rs" | "swift" | "js" | "ts" | "py" | "cpp" | "java" | "go" | "h" | "c" => "Developer",
+        "jpg" | "jpeg" | "png" | "heic" | "mov" | "mp4" | "gif" | "webp" | "mkv" => {
+            "Photos & video"
+        }
+        "gguf" | "safetensors" | "onnx" => "AI models",
+        "zip" | "dmg" | "pkg" | "tar" | "gz" | "7z" => "Archives & installers",
+        "pdf" | "txt" | "pages" | "doc" | "docx" | "xlsx" | "md" | "key" | "csv" | "pptx" => {
+            "Documents"
+        }
+        _ => "Other",
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct Inventory {
+    pub groups: BTreeMap<&'static str, HashMap<PathBuf, CategorySize>>,
+    pub categories: BTreeMap<&'static str, CategorySize>,
     /// Entries examined, including roots, duplicates and excluded links.
     pub visited: u64,
     /// Unique regular files by device and inode.
@@ -32,6 +76,20 @@ pub struct Inventory {
     pub volumes: Vec<Volume>,
 }
 
+fn grouping(parent: &Path) -> (Option<&'static str>, &Path) {
+    let inherited = folder_category(parent);
+    let location = if inherited == Some("Applications") {
+        parent
+            .ancestors()
+            .filter(|p| p.extension().is_some_and(|e| e == "app"))
+            .last()
+            .unwrap_or(parent)
+    } else {
+        parent
+    };
+    (inherited, location)
+}
+
 impl Inventory {
     /// Coverage of the requested roots only. Excludes links and special files.
     pub fn complete(&self) -> bool {
@@ -44,10 +102,29 @@ impl Inventory {
         !self.cancelled
     }
 
-    fn add_file(&mut self, path: &Path, metadata: &Metadata) {
+    fn add_file(
+        &mut self,
+        path: &Path,
+        metadata: &Metadata,
+        inherited: Option<&'static str>,
+        location: &Path,
+        record: &mut impl FnMut(&'static str, &Path, &Metadata),
+    ) {
         self.files += 1;
         if let Some(bytes) = self.logical_bytes.checked_add(metadata.len()) {
             self.logical_bytes = bytes;
+            let key = inherited.unwrap_or_else(|| file_category(path));
+            record(key, path, metadata);
+            let groups = self.groups.entry(key).or_default();
+            let detail = match groups.get_mut(location) {
+                Some(detail) => detail,
+                None => groups.entry(location.to_owned()).or_default(),
+            };
+            detail.files += 1;
+            detail.bytes += metadata.len();
+            let group = self.categories.entry(key).or_default();
+            group.files += 1;
+            group.bytes += metadata.len();
         } else {
             self.skipped
                 .push((path.into(), "logical size overflow".into()));
@@ -56,6 +133,18 @@ impl Inventory {
             .allocated_bytes
             .and_then(|n| n.checked_add(metadata.blocks().checked_mul(512)?));
     }
+}
+
+#[cfg(any(target_os = "macos", test))]
+fn dataless(flags: u32) -> bool {
+    // Darwin sys/stat.h SF_DATALESS. Enumerating this folder can fetch cloud data.
+    flags & 0x4000_0000 != 0
+}
+
+#[test]
+fn cloud_flag_is_independent_of_other_flags() {
+    assert!(dataless(0x4000_0001));
+    assert!(!dataless(1));
 }
 
 // symlink_metadata alone would still follow links in intermediate components.
@@ -75,6 +164,10 @@ fn checked_metadata(path: &Path) -> io::Result<Metadata> {
         if metadata.is_symlink() {
             return Err(io::Error::other("symbolic link in path"));
         }
+        #[cfg(target_os = "macos")]
+        if metadata.is_dir() && dataless(std::os::macos::fs::MetadataExt::st_flags(&metadata)) {
+            return Err(io::Error::other("cloud folder unavailable offline"));
+        }
         last = Some(metadata);
     }
     last.ok_or_else(|| io::Error::other("missing path"))
@@ -84,16 +177,27 @@ fn checked_metadata(path: &Path) -> io::Result<Metadata> {
 /// Invoke on a worker thread. The callback runs for each attempted entry.
 /// Returning false ends the scan and retains its partial measurements.
 /// No progress or cancellation state is shared across scans.
-pub fn scan(roots: &[PathBuf], mut progress: impl FnMut(&Inventory) -> bool) -> Inventory {
+pub fn scan(roots: &[PathBuf], progress: impl FnMut(&Inventory) -> bool) -> Inventory {
+    scan_with_files(roots, progress, |_, _, _, _| {})
+}
+
+/// Observe each counted file once, on the scanner thread, without another traversal.
+pub fn scan_with_files(
+    roots: &[PathBuf],
+    mut progress: impl FnMut(&Inventory) -> bool,
+    mut file: impl FnMut(&'static str, &Path, &Path, &Metadata),
+) -> Inventory {
     let mut result = Inventory {
         allocated_bytes: Some(0),
         ..Inventory::default()
     };
-    let mut seen = HashSet::new();
-    let mut devices = HashSet::new();
+    // Entries below a directory stay on the same device. Store that device
+    // once instead of repeating it in every file identity.
+    let mut devices: HashMap<u64, HashSet<u64>> = HashMap::new();
     let mut pending = Vec::new();
 
     for root in roots {
+        let mut record = |key, path: &Path, meta: &Metadata| file(key, root, path, meta);
         if !result.visit(&mut progress) {
             return result;
         }
@@ -113,10 +217,11 @@ pub fn scan(roots: &[PathBuf], mut progress: impl FnMut(&Inventory) -> bool) -> 
                     .push((path, "directory changed during scan".into()));
                 continue;
             }
-            if !seen.insert((dev, metadata.ino())) {
+            let seen = devices.entry(dev).or_default();
+            if !seen.insert(metadata.ino()) {
                 continue;
             }
-            if devices.insert(dev) {
+            if seen.len() == 1 {
                 match fs2::statvfs(&path) {
                     Ok(stats) => result.volumes.push(Volume {
                         root: path.clone(),
@@ -127,7 +232,8 @@ pub fn scan(roots: &[PathBuf], mut progress: impl FnMut(&Inventory) -> bool) -> 
                 }
             }
             if metadata.is_file() {
-                result.add_file(&path, &metadata);
+                let (inherited, location) = grouping(path.parent().unwrap_or(&path));
+                result.add_file(&path, &metadata, inherited, location, &mut record);
                 continue;
             }
             if !metadata.is_dir() {
@@ -141,6 +247,7 @@ pub fn scan(roots: &[PathBuf], mut progress: impl FnMut(&Inventory) -> bool) -> 
                     continue;
                 }
             };
+            let (inherited, location) = grouping(&path);
             for entry in entries {
                 if !result.visit(&mut progress) {
                     return result;
@@ -159,8 +266,8 @@ pub fn scan(roots: &[PathBuf], mut progress: impl FnMut(&Inventory) -> bool) -> 
                         .skipped
                         .push((entry.path(), "nested volume requires its own root".into())),
                     Ok(m) if m.is_dir() => pending.push((entry.path(), Some((dev, m.ino())))),
-                    Ok(m) if m.is_file() && seen.insert((dev, m.ino())) => {
-                        result.add_file(&entry.path(), &m);
+                    Ok(m) if m.is_file() && seen.insert(m.ino()) => {
+                        result.add_file(&entry.path(), &m, inherited, location, &mut record);
                     }
                     _ => {}
                 }
@@ -297,5 +404,87 @@ mod tests {
         let restarted = scan(&roots, |_| true);
         assert!(restarted.complete());
         assert_eq!(restarted.files, 32);
+    }
+}
+
+#[cfg(test)]
+mod category_tests {
+    use super::*;
+    #[test]
+    fn b05_b06_partition_unique_files_even_in_nested_roots() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().canonicalize().unwrap();
+        let cache = root.join("node_modules");
+        fs::create_dir(&cache).unwrap();
+        fs::write(cache.join("icon.png"), b"asset").unwrap();
+        fs::write(root.join("test.PDF"), b"abc").unwrap();
+        fs::write(root.join("movie.mov"), b"film").unwrap();
+        fs::write(root.join("unknown"), b"x").unwrap();
+        let result = scan(&[root, cache], |_| true);
+        assert_eq!(result.categories["Developer"].bytes, 5);
+        assert_eq!(result.categories["Documents"].bytes, 3);
+        assert_eq!(result.categories["Photos & video"].bytes, 4);
+        assert_eq!(result.categories["Other"].bytes, 1);
+        assert_eq!(
+            result.categories.values().map(|c| c.bytes).sum::<u64>(),
+            result.logical_bytes
+        );
+    }
+}
+
+#[cfg(test)]
+mod breakdown_tests {
+    use super::*;
+
+    #[test]
+    fn siblings_share_ancestors_but_keep_extension_and_nearest_override() {
+        let root = tempfile::tempdir_in(std::env::temp_dir().canonicalize().unwrap()).unwrap();
+        for name in [
+            "a.pdf",
+            "b.jpg",
+            "Editor.app/Contents/a.pdf",
+            "Editor.app/Contents/b.jpg",
+            "Editor.app/Caches/a.pdf",
+            "Editor.app/Caches/.git/b.jpg",
+        ] {
+            let path = root.path().join(name);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, b"x").unwrap();
+        }
+        let result = scan(
+            &[
+                root.path().join("Editor.app/Caches/a.pdf"),
+                root.path().into(),
+            ],
+            |_| true,
+        );
+        assert_eq!(result.files, 6);
+        assert_eq!(result.categories["Applications"].files, 2);
+        for key in ["Documents", "Photos & video", "Developer", "Caches"] {
+            assert_eq!(result.categories[key].files, 1);
+        }
+    }
+    #[test]
+    fn bundles_and_parent_folders_reconcile_without_merging_names() {
+        let root = tempfile::tempdir_in(std::env::temp_dir().canonicalize().unwrap()).unwrap();
+        for name in ["a", "b"] {
+            let dir = root.path().join(name);
+            let contents = dir.join("Editor.app/Contents");
+            fs::create_dir_all(&contents).unwrap();
+            fs::write(contents.join("one"), b"abc").unwrap();
+            fs::write(contents.join("two"), b"x").unwrap();
+            fs::write(dir.join("unknown.xyz"), b"ab").unwrap();
+        }
+        let result = scan(&[root.path().into(), root.path().join("a")], |_| true);
+        let apps = &result.groups["Applications"];
+        assert_eq!(apps.len(), 2);
+        assert_eq!(apps[&root.path().join("a/Editor.app")].bytes, 4);
+        assert_eq!(result.groups["Other"].len(), 2);
+        for (key, total) in &result.categories {
+            assert_eq!(
+                result.groups[key].values().map(|g| g.bytes).sum::<u64>(),
+                total.bytes
+            );
+        }
     }
 }

@@ -28,3 +28,17 @@ Run `npm install`, `npx playwright install chromium`, then `npm test` in this di
 ## Native release gates
 
 The demo uses invented data and simulated Trash. Before connecting real cleanup, test permission denial, stale or changed files, symlinks, duplicate selections, partial failures, actual recovery and free-space measurements on isolated fixtures. Finder integration and Quick Look need native tests.
+
+## First scan prototype
+
+B01 to B07 use simulated permissions and file metadata. Start without grants, cancel the chooser, then allow two locations. Remove one and check that only the remaining location contributes bytes. Stop before completion and retry. Deny one requested location and verify unknown size, partial scope and a recovery route. Compare the ring and list. Fail a refresh and retain the last completed timestamp. Returning to the sample cleanup demo starts a separate session.
+
+## Beta 10 comparison
+
+Open [the comparison](beta10.html) locally. DS01 to DS03 use one shared fictional session. Compare each screen, resize a pane, toggle appearance and try the same path in each direction. Applications are inspection only. No account, folder access or live deletion.
+
+### History and Trends comparison
+
+- HT01. Open [the comparison](history.html). Compare the same 30 calendar days, scope, units and net change across all three directions. Switching to seven days updates all three.
+- HT02. Hover to preview, click to pin and step with arrow keys. Missing days have no samples. Interval changes spanning gaps must disclose the full interval.
+- HT03. Inspect a category or event and close it without losing the comparison. Two scans must still show a useful comparison. One scan cannot imply a change. No cleanup actions or real filesystem access.

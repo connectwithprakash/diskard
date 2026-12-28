@@ -1,0 +1,16 @@
+{
+ "identifier":"757A49BA-845B-43B6-ABAE-D1828D46AE54",
+ "nonRenewingSubscriptions":[],
+ "products":[{
+   "displayPrice":"0.99",
+   "familyShareable":false,
+   "internalID":"1234567890",
+   "localizations":[{"description":"One-time simulated contribution","displayName":"Test tip","locale":"en_US"}],
+   "productID":"org.diskard.Mac.tip.coffee",
+   "referenceName":"Test tip",
+   "type":"Consumable"
+ }],
+ "settings":{"_locale":"en_US","_storefront":"USA"},
+ "subscriptionGroups":[],
+ "version":{"major":3,"minor":0}
+}

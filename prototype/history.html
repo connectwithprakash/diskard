@@ -1,0 +1,978 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>History &amp; Trends · Diskard</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    :root {
+      color-scheme: light;
+      --bg: #eff2f7;
+      --paper: #fff;
+      --ink: #1b2332;
+      --muted: #616d80;
+      --line: #e3e7ee;
+      --soft: #f5f7fa;
+      --blue: #176fea;
+      --purple: #7550db;
+      --teal: #007f78;
+      --coral: #ce643d;
+      --shadow: 0 12px 26px -12px #18284922, 0 2px 4px #18284908;
+    }
+    :root.dark {
+      color-scheme: dark;
+      --bg: #12151b;
+      --paper: #242830;
+      --ink: #f4f6fc;
+      --muted: #b1bbca;
+      --line: #393f49;
+      --soft: #30353e;
+      --blue: #64aaff;
+      --purple: #b399ff;
+      --teal: #52cebd;
+      --coral: #ff9a72;
+      --shadow: 0 8px 24px #0003;
+    }
+    body {
+      margin: auto;
+      background: var(--bg);
+      color: var(--ink);
+      font:
+        14px/1.4 -apple-system,
+        BlinkMacSystemFont,
+        "Helvetica Neue",
+        Arial,
+        sans-serif;
+      font-variant-numeric: tabular-nums;
+      -webkit-font-smoothing: antialiased;
+    }
+    main {
+      max-width: 1680px;
+      margin: auto;
+      padding: 0 clamp(18px, 3vw, 50px) 30px;
+    }
+    header,
+    .flex,
+    nav,
+    .bar,
+    .heading,
+    .row,
+    .controls,
+    .meta,
+    .foot,
+    .readout {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    header,
+    .heading,
+    .row,
+    .meta,
+    .foot,
+    .readout {
+      justify-content: space-between;
+    }
+    header {
+      height: 72px;
+      border-bottom: 1px solid var(--line);
+    }
+    .brand {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.6px;
+    }
+    .brand span {
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 0;
+      border-left: 1px solid var(--line);
+      padding-left: 14px;
+      margin-left: 4px;
+    }
+    .logo,
+    .badge,
+    .tile {
+      display: inline-grid;
+      place-items: center;
+      flex: none;
+    }
+    .logo {
+      width: 32px;
+      height: 32px;
+      background: linear-gradient(150deg, #568bfd, #2352d8);
+      border-radius: 9px;
+      color: white;
+      box-shadow:
+        inset 0 1px #fff4,
+        0 2px 4px #2440ab28;
+    }
+    svg {
+      display: block;
+    }
+    button,
+    select {
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+      background: none;
+      border: none;
+      padding: 0;
+      border-radius: 8px;
+    }
+    button:hover {
+      background: var(--soft);
+    }
+    button:focus-visible,
+    select:focus-visible,
+    .plot:focus-visible {
+      outline: 3px solid var(--blue);
+      outline-offset: 3px;
+    }
+    button:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+    nav,
+    .segment {
+      display: flex;
+      gap: 2px;
+      padding: 3px;
+      border-radius: 10px;
+      background: color-mix(in srgb, var(--muted) 11%, transparent);
+    }
+    nav button,
+    .segment button {
+      font-size: 13px;
+      padding: 6px 13px;
+      color: var(--muted);
+      font-weight: 550;
+    }
+    [aria-pressed="true"]:is(nav button, .segment button) {
+      color: var(--ink);
+      background: var(--paper);
+      box-shadow: 0 1px 4px #1b253822;
+    }
+    .icon,
+    select {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      padding: 9px;
+      font-size: 13px;
+    }
+    .heading {
+      margin: 29px 0 26px;
+      flex-wrap: wrap;
+    }
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: clamp(27px, 2.4vw, 36px);
+      letter-spacing: -1.3px;
+      font-weight: 680;
+    }
+    small,
+    .muted,
+    .brand span,
+    .foot {
+      color: var(--muted);
+    }
+    small {
+      font-size: 12px;
+      display: block;
+    }
+    .subtitle {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 5px;
+      gap: 7px;
+    }
+    #board {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: clamp(14px, 1.6vw, 26px);
+    }
+    article {
+      min-width: 0;
+      --wash: color-mix(in srgb, var(--accent) 10%, var(--paper));
+    }
+    .label {
+      margin-bottom: 13px;
+      gap: 11px;
+    }
+    .badge {
+      width: 31px;
+      height: 31px;
+      border-radius: 9px;
+      color: var(--accent);
+      background: var(--wash);
+      font-weight: 730;
+      border: 1px solid color-mix(in srgb, var(--accent) 18%, transparent);
+    }
+    h2 {
+      font-size: 16px;
+      letter-spacing: -0.35px;
+      font-weight: 650;
+    }
+    .label small {
+      margin-top: 1px;
+    }
+    .window,
+    dialog {
+      border-radius: 18px;
+      background: var(--paper);
+      border: 1px solid color-mix(in srgb, var(--line), var(--muted) 12%);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .bar {
+      height: 46px;
+      position: relative;
+      background: color-mix(in srgb, var(--soft) 65%, var(--paper));
+      border-bottom: 1px solid var(--line);
+      padding: 0 14px;
+      justify-content: space-between;
+    }
+    .bar strong {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 13px;
+    }
+    .lights {
+      display: flex;
+      gap: 6px;
+    }
+    .lights i {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: #ff605a;
+      box-shadow: inset 0 0 0 1px #0001;
+    }
+    .lights i:nth-child(2) {
+      background: #ffbd44;
+    }
+    .lights i:last-child {
+      background: #28c841;
+    }
+    .bar button,
+    .smallbtn {
+      padding: 6px;
+      color: var(--muted);
+    }
+    .content {
+      padding: clamp(14px, 1.5vw, 25px);
+    }
+    .meta {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 520;
+    }
+    .metric {
+      margin-top: 6px;
+      display: flex;
+      gap: 9px;
+      align-items: baseline;
+      flex-wrap: wrap;
+    }
+    .big {
+      font-size: clamp(29px, 2.6vw, 40px);
+      font-weight: 650;
+      letter-spacing: -1.45px;
+      line-height: 1.18;
+    }
+    .big em {
+      font-size: 0.61em;
+      font-weight: 550;
+      font-style: normal;
+      letter-spacing: -0.6px;
+    }
+    .pill {
+      background: var(--wash);
+      color: var(--accent);
+      border-radius: 7px;
+      padding: 3px 7px;
+      font-size: 12px;
+      font-weight: 630;
+    }
+    .summary {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 6px;
+      min-height: 37px;
+    }
+    .summary b {
+      color: var(--ink);
+      font-weight: 590;
+    }
+    .plot {
+      position: relative;
+      margin-top: 10px;
+      border-radius: 5px;
+      cursor: crosshair;
+      touch-action: pan-y;
+    }
+    .plot svg {
+      width: 100%;
+      overflow: visible;
+    }
+    .plot text {
+      font:
+        11px -apple-system,
+        BlinkMacSystemFont,
+        Arial,
+        sans-serif;
+      fill: var(--muted);
+    }
+    .readout {
+      font-size: 12px;
+      margin: 9px 0 17px;
+      background: var(--soft);
+      padding: 7px 6px;
+      border-radius: 9px;
+      min-height: 39px;
+      gap: 3px;
+    }
+    .readout button {
+      padding: 4px;
+    }
+    .readout button:hover {
+      background: var(--paper);
+    }
+    .readout span {
+      text-align: center;
+    }
+    .readout b {
+      font-weight: 600;
+    }
+    h3 {
+      font-size: 14px;
+      letter-spacing: -0.2px;
+    }
+    .section {
+      padding: 0 0 8px;
+    }
+    .row {
+      width: 100%;
+      text-align: left;
+      padding: 9px 0;
+      gap: 8px;
+      min-height: 53px;
+      border-top: 1px solid var(--line);
+      border-radius: 0;
+      font-size: 13px;
+    }
+    .row:hover {
+      background: var(--soft);
+    }
+    .tile {
+      width: 29px;
+      height: 29px;
+      border-radius: 8px;
+      background: color-mix(in srgb, var(--tint) 12%, var(--paper));
+      color: var(--tint);
+    }
+    .name {
+      font-weight: 540;
+      flex: 1;
+      min-width: 0;
+    }
+    .val {
+      text-align: right;
+      min-width: 66px;
+      font-weight: 590;
+    }
+    .row small {
+      font-weight: 400;
+      font-size: 11px;
+    }
+    .track {
+      width: 21%;
+      border-radius: 5px;
+      background: var(--line);
+      height: 5px;
+    }
+    .track i {
+      display: block;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--tint);
+    }
+    .row > svg:last-child {
+      color: var(--muted);
+    }
+    .foot {
+      border-top: 1px solid var(--line);
+      padding: 12px 18px;
+      font-size: 11px;
+    }
+    .guide {
+      margin: 20px 0 0;
+      justify-content: center;
+      color: var(--muted);
+      font-size: 12px;
+      text-align: center;
+    }
+    #board.solo {
+      grid-template-columns: minmax(0, 820px);
+      justify-content: center;
+    }
+    .solo .content {
+      padding: 26px 32px;
+    }
+    .solo .row {
+      min-height: 53px;
+    }
+    .solo .track {
+      width: 42%;
+    }
+    .solo .big {
+      font-size: 42px;
+    }
+    .solo .summary {
+      min-height: 0;
+    }
+    .empty {
+      min-height: 220px;
+      display: grid;
+      place-content: center;
+      text-align: center;
+      gap: 10px;
+      color: var(--muted);
+    }
+    dialog {
+      width: min(490px, 94vw);
+      color: var(--ink);
+      padding: 24px;
+      overflow: auto;
+      --accent: var(--blue);
+    }
+    dialog::backdrop {
+      background: #12192e59;
+      backdrop-filter: blur(5px);
+    }
+    dialog p {
+      margin: 15px 0;
+      color: var(--muted);
+    }
+    dialog h2 {
+      font-size: 21px;
+    }
+    dialog .row {
+      cursor: default;
+    }
+    @media (max-width: 1100px) {
+      #board:not(.solo) {
+        display: flex;
+        overflow-x: auto;
+        scroll-snap-type: x proximity;
+        padding-bottom: 18px;
+      }
+      article {
+        flex: 1 0 350px;
+        scroll-snap-align: start;
+      }
+      .track {
+        width: 15%;
+      }
+    }
+    @media (max-width: 700px) {
+      header {
+        height: auto;
+        padding: 16px 0;
+        flex-wrap: wrap;
+      }
+      .brand span {
+        display: none;
+      }
+      nav button,
+      .segment button {
+        padding: 6px 9px;
+      }
+      .heading {
+        margin: 19px 0;
+      }
+      .controls {
+        flex-wrap: wrap;
+      }
+      .solo .content {
+        padding: 16px;
+      }
+      #board:not(.solo) {
+        display: grid;
+        grid-template-columns: 1fr;
+      }
+      .solo .track {
+        width: 16%;
+      }
+      .guide {
+        justify-content: start;
+      }
+      .row {
+        font-size: 12px;
+        gap: 6px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <div class="brand flex">
+        <div class="logo" id="logo"></div>
+        Diskard <span>Design review</span>
+      </div>
+      <div class="flex">
+        <nav aria-label="View direction"></nav>
+        <button class="icon" id="theme" aria-label="Switch appearance"></button>
+      </div>
+    </header>
+    <div class="heading">
+      <div>
+        <h1>History &amp; Trends</h1>
+        <div class="subtitle flex" id="scope"></div>
+      </div>
+      <div class="controls">
+        <select id="fixture" aria-label="Scan history">
+          <option value="all">Typical month</option>
+          <option value="2">Two scans</option>
+          <option value="1">First scan</option>
+        </select>
+        <div class="segment" id="period" aria-label="Period"></div>
+      </div>
+    </div>
+    <div id="board"></div>
+    <p class="guide flex" id="guide"></p>
+  </main>
+  <dialog aria-label="Inspect measurements"></dialog>
+  <script>
+    const $ = (s) => document.querySelector(s);
+    const paths = {
+      disk: "M3 14 6 5h12l3 9M4 14h16a1 1 0 0 1 1 1v4H3v-4a1 1 0 0 1 1-1M6 17h1m3 0h1",
+      logo: "M3 7c0-5 18-5 18 0s-18 5-18 0v10c0 5 18 5 18 0V7M3 12c0 5 18 5 18 0",
+      moon: "M21 14a9 9 0 1 1-11-11 8 8 0 0 0 11 11Z",
+      sun: "M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0",
+      expand: "M14 4h6v6m0-6-6 6M10 20H4v-6m0 6 6-6",
+      back: "M9 4v5H4m5 0L3 3m12 17v-5h5m-5 0 6 6",
+      left: "m15 6-6 6 6 6",
+      right: "m9 6 6 6-6 6",
+      close: "m6 6 12 12M6 18 18 6",
+      code: "m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16",
+      doc: "M6 3h8l5 5v13H6zM14 3v6h5M9 13h7m-7 4h5",
+      photo:
+        "M3 4h18v16H3zM3 16l5-5 5 5 3-3 5 5M17 9a1 1 0 1 1-2 0 1 1 0 1 1 2 0",
+      app: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
+      cache: "M4 7h16v14H4zM3 3h18v4H3zM10 11h4",
+      other: "M2 6h8l2 2h10v12H2z",
+      help: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6m0-10v.3",
+      up: "M5 17 17 5M6 5h11v11",
+      down: "M5 7l12 12M6 19h11V8",
+    };
+    const icon = (k, n = 16) =>
+      '<svg aria-hidden="true" width="' +
+      n +
+      '" height="' +
+      n +
+      '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' +
+      paths[k] +
+      '"/></svg>';
+    const names = [
+      "Developer",
+      "Documents",
+      "Photos & video",
+      "Applications",
+      "Caches",
+      "Other",
+    ];
+    const icons = ["code", "doc", "photo", "app", "cache", "other"];
+    const palette = [
+      "#3685f5",
+      "#9370eb",
+      "#ee9c38",
+      "#2fb6ac",
+      "#eb7187",
+      "#909eb5",
+    ];
+    const sum = (a) => a.reduce((n, x) => n + x, 0);
+    const fmt = (n) =>
+      n === 0
+        ? "0 B"
+        : Math.abs(n) < 1000
+          ? Math.abs(n) + " MB"
+          : +(Math.abs(n) / 1000).toFixed(2) + " GB";
+    const signed = (n) =>
+      n === 0 ? "No change" : (n > 0 ? "+" : "−") + fmt(n);
+    const date = (d) => "Nov " + d;
+    // Synthetic snapshots in decimal MB. Missing dates have no stored observation.
+    const jumps = {
+      4: [2, 3800],
+      7: [0, 5800],
+      10: [4, -3100],
+      13: [1, 4600],
+      17: [3, 1700],
+      20: [0, 7200],
+      23: [2, -2600],
+      26: [4, -5300],
+      28: [1, 1400],
+    };
+    const values = [38400, 50200, 89600, 41600, 18700, 73900];
+    const scans = [];
+    for (let d = 1; d <= 30; d++) {
+      if (d === 15 || d === 16) continue;
+      if (d > 1) {
+        values[0] += [-220, 80, 180, 260, -120, 90][d % 6];
+        values[1] += [60, -130, 190, 80, 40][d % 5];
+        values[2] += [20, 0, 80, 40][d % 4];
+        values[4] += [130, 340, -420, 90, 80][d % 5];
+        values[5] += [60, -50, 0][d % 3];
+        if (jumps[d]) values[jumps[d][0]] += jumps[d][1];
+      }
+      scans.push({ d, v: values.slice(), total: sum(values) });
+    }
+    const directions = [
+      ["A", "Storage trend", "How much has changed?", "var(--blue)"],
+      ["B", "Category mix", "What takes up space?", "var(--purple)"],
+      ["C", "Change timeline", "When did storage shift?", "var(--teal)"],
+    ];
+    let days = 30,
+      mode = -1,
+      data,
+      pinned,
+      preview,
+      first,
+      last;
+    const delta = (i) => last.v[i] - first.v[i];
+    const sorted = (f) => names.map((_, i) => i).sort((a, b) => f(b) - f(a));
+    const range = (a, b) => (a === b ? date(a) : date(a) + " to " + b);
+    function controls() {
+      $("#logo").innerHTML = icon("logo", 22);
+      $("#theme").innerHTML = icon(
+        document.documentElement.classList.contains("dark") ? "sun" : "moon",
+        17,
+      );
+      $("nav").innerHTML = ["Compare", "A", "B", "C"]
+        .map(
+          (t, i) =>
+            '<button aria-pressed="' +
+            (mode === i - 1) +
+            '" data-mode="' +
+            (i - 1) +
+            '">' +
+            t +
+            "</button>",
+        )
+        .join("");
+      $("#period").innerHTML = [7, 30]
+        .map(
+          (n) =>
+            '<button aria-pressed="' +
+            (n === days) +
+            '" data-days="' +
+            n +
+            '">' +
+            n +
+            " days</button>",
+        )
+        .join("");
+    }
+    function refresh() {
+      data = scans.filter((s) => s.d > 30 - days);
+      if ($("#fixture").value === "1") data = data.slice(-1);
+      if ($("#fixture").value === "2") data = [data[0], data.at(-1)];
+      first = data[0];
+      last = data.at(-1);
+      pinned = data.length - 1;
+      preview = null;
+      render();
+    }
+
+    const diff = (i) => (i ? data[i].total - data[i - 1].total : 0);
+    const changes = () =>
+      data
+        .map((_, i) => i)
+        .slice(1)
+        .sort((a, b) => Math.abs(diff(b)) - Math.abs(diff(a)));
+    const lead = (i) =>
+      sorted((k) => Math.abs(data[i].v[k] - data[i - 1].v[k]))[0];
+    const tile = (key, c) =>
+      `<span class="tile" style="--tint:${c}">${icon(key)}</span>`;
+    function rows(m) {
+      if (m === 2)
+        return changes()
+          .slice(0, 6)
+          .map((i) => {
+            const up = diff(i) > 0;
+            return `<button class="row" data-event="${i}">${tile(up ? "up" : "down", up ? "var(--teal)" : "var(--coral)")}<span class="name">${names[lead(i)]}<small>${range(data[i - 1].d, data[i].d)}</small></span><span class="val">${signed(diff(i))}</span>${icon("right", 14)}</button>`;
+          })
+          .join("");
+      const order = sorted((k) => (m ? last.v[k] : Math.abs(delta(k))));
+      return order
+        .map((k) => {
+          const value = m ? last.v[k] : delta(k),
+            fraction =
+              Math.abs(value) /
+              (m ? last.total : Math.abs(delta(order[0])) || 1);
+          return `<button class="row" data-cat="${k}" style="--tint:${palette[k]}">${tile(icons[k], palette[k])}<span class="name">${names[k]}</span><span class="track"><i style="width:${100 * fraction}%"></i></span><span class="val">${m ? fmt(value) : signed(value)}${m ? "<small>" + Math.round(100 * fraction) + "%</small>" : ""}</span>${icon("right", 14)}</button>`;
+        })
+        .join("");
+    }
+    function panel(m) {
+      const [letter, title, question, color] = directions[m],
+        one = data.length === 1;
+      const biggest = changes()[0],
+        growth = sorted(delta)[0],
+        largest = sorted((k) => last.v[k])[0];
+      const metric = [
+        fmt(last.total),
+        fmt(last.v[largest]),
+        one ? "No change data" : signed(diff(biggest)),
+      ][m];
+      const pill = [
+        one ? "First scan" : signed(last.total - first.total),
+        Math.round((100 * last.v[largest]) / last.total) + "% of total",
+        one ? "" : range(data[biggest - 1].d, data[biggest].d),
+      ][m];
+      const summary = [
+        one
+          ? "Scan again to compare category sizes."
+          : `<b>${names[growth]}</b> grew the most (${signed(delta(growth))}).`,
+        `<b>${names[largest]}</b> accounts for the largest share of ${fmt(last.total)}. `,
+        one
+          ? "Two scans are needed to measure change."
+          : `<b>${names[lead(biggest)]}</b> contributed most to this change.`,
+      ][m];
+      return `<article style="--accent:${color}"><div class="label flex"><span class="badge">${letter}</span><div><h2>${title}</h2><small>${question}</small></div></div>
+ <div class="window"><div class="bar"><div class="lights"><i></i><i></i><i></i></div><strong>History</strong><button aria-label="${mode < 0 ? "Expand " + letter : "Compare all"}" data-mode="${mode < 0 ? m : -1}">${icon(mode < 0 ? "expand" : "back")}</button></div>
+ <div class="content"><div class="meta"><span>${["Measured storage", "Largest category", "Largest net change"][m]}</span>${m === 2 ? range(first.d, last.d) : date(last.d)}</div>
+ <div class="metric"><span class="big">${metric.replace(" GB", " <em>GB</em>")}</span>${pill ? '<span class="pill">' + pill + "</span>" : ""}</div>
+ <p class="summary">${summary}</p>
+ ${
+   one && m === 2
+     ? '<div class="empty">Waiting for a second scan</div>'
+     : `<div class="plot" role="slider" tabindex="0" aria-label="${title}, scan" aria-valuemin="1" aria-valuemax="${data.length}" data-chart="${m}"></div>
+ <div class="readout"><button aria-label="Previous scan" data-step="-1">${icon("left")}</button><span></span><button aria-label="Next scan" data-step="1">${icon("right")}</button></div>`
+ }
+ ${one && m !== 1 ? "" : `<div class="section meta"><h3 style="color:var(--ink)">${["Change by category", "Storage by category", "Biggest changes"][m]}</h3>${[range(first.d, last.d), date(last.d), "Top contributor · Net"][m]}</div>${rows(m)}`}
+ </div><div class="foot"><span>${data.length} scan${one ? "" : "s"}</span>${data.length === 28 ? "No scans on Nov 15 and 16" : data.length === 2 ? "Endpoints only" : "Sample data"}</div></div></article>`;
+    }
+    function render() {
+      controls();
+      $("#scope").innerHTML =
+        icon("disk") +
+        "Sample Mac · " +
+        range(first.d, last.d) +
+        ", 2026 · Simulated data";
+      $("#board").className = mode < 0 ? "" : "solo";
+      $("#board").innerHTML = directions
+        .map((_, m) => (mode < 0 || mode === m ? panel(m) : ""))
+        .join("");
+      $("#guide").innerHTML =
+        icon("help") +
+        "Hover to compare scans, click to pin or use arrow keys. Open a row for details.";
+      draw();
+    }
+    function draw() {
+      const index = preview ?? pinned,
+        s = data[index];
+      document.querySelectorAll(".plot").forEach((el) => {
+        const m = +el.dataset.chart,
+          w = el.clientWidth,
+          h = mode < 0 ? 178 : 240;
+        const left = 43,
+          right = w - 14,
+          base = h - 25,
+          top = 13,
+          step = (right - left) / days;
+        const x = (d) => left + step * (d - 30 + days - 0.5),
+          bw = Math.min(step * 0.78, 36);
+        const totals = data.map((a) => a.total);
+        const lim = Math.max(
+          1000,
+          Math.ceil(Math.max(...data.map((_, i) => Math.abs(diff(i)))) / 2000) *
+            2000,
+        );
+        const lo =
+          m === 2
+            ? -lim
+            : m
+              ? 0
+              : Math.floor((Math.min(...totals) - 1000) / 5000) * 5000;
+        const hi =
+          m === 2
+            ? lim
+            : Math.ceil((Math.max(...totals) + 1000) / (m ? 40000 : 5000)) *
+              (m ? 40000 : 5000);
+        const y = (v) => base - ((v - lo) / (hi - lo)) * (base - top);
+        let svg = `<svg aria-hidden="true" height="${h}"><defs><linearGradient id="fill" x2="0" y2="1"><stop stop-color="var(--blue)" stop-opacity=".24"/><stop offset="1" stop-color="var(--blue)" stop-opacity=".02"/></linearGradient></defs>`;
+        const ticks = m ? 4 : (hi - lo) / 5000;
+        for (let j = 0; j <= ticks; j++) {
+          const v = lo + ((hi - lo) * j) / ticks;
+          svg += `<text x="${left - 6}" y="${y(v) + 4}" text-anchor="end">${v / 1000} GB</text><path d="M${left} ${y(v)}H${right}" stroke="var(--${v === 0 ? "muted" : "line"})"/>`;
+        }
+        for (const d of days === 30 ? [1, 8, 15, 22, 30] : [24, 26, 28, 30])
+          svg += `<text x="${x(d)}" y="${h - 4}" text-anchor="middle">${d === 31 - days ? date(d) : d}</text>`;
+        if (data.length === 28)
+          svg += `<rect x="${x(15) - step / 2}" y="${top}" width="${step * 2}" height="${base - top}" fill="var(--muted)" opacity=".09"/>`;
+        if (!m) {
+          const groups = [];
+          data.forEach((a, i) => {
+            if (!i || a.d !== data[i - 1].d + 1) groups.push([]);
+            groups.at(-1).push(a);
+          });
+          for (const g of groups) {
+            const line =
+              "M" + g.map((a) => x(a.d) + " " + y(a.total)).join("L");
+            svg += `<path d="${line}V${base}H${x(g[0].d)}Z" fill="url(#fill)"/><path d="${line}" stroke="var(--blue)" fill="none" stroke-width="2.5" stroke-linejoin="round"/>`;
+            for (const a of g)
+              svg += `<circle cx="${x(a.d)}" cy="${y(a.total)}" r="${g.length < 3 ? 3 : 1.6}" fill="var(--blue)"/>`;
+          }
+        } else
+          data.forEach((a, i) => {
+            let bottom = 0;
+            const vals = m === 1 ? a.v : [diff(i)];
+            vals.forEach((v, k) => {
+              if (v)
+                svg += `<rect x="${x(a.d) - bw / 2}" y="${y(bottom + Math.max(v, 0))}" width="${bw}" height="${Math.abs(y(v) - y(0))}" rx="${m === 2 ? 1.6 : 0.6}" fill="${m === 1 ? palette[k] : v > 0 ? "var(--teal)" : "var(--coral)"}" opacity="${i === index ? 1 : 0.83}"/>`;
+              bottom += v;
+            });
+          });
+        svg += `<path d="M${x(s.d)} ${top}V${base}" stroke="var(--ink)" opacity=".5" stroke-dasharray="3 3"/>`;
+        if (m !== 2 || index)
+          svg += `<circle cx="${x(s.d)}" cy="${y(m === 2 ? diff(index) : s.total)}" r="4.5" fill="var(--accent)" stroke="var(--paper)" stroke-width="2"/>`;
+        el.innerHTML = svg + "</svg>";
+        const detail =
+          m === 2
+            ? index
+              ? range(data[index - 1].d, s.d) + " · " + signed(diff(index))
+              : "Nov " + s.d + " · Baseline"
+            : date(s.d) +
+              " · " +
+              fmt(s.total) +
+              (m
+                ? " · " + fmt(s.v[2]) + " photos & video"
+                : index
+                  ? " · " + signed(s.total - first.total)
+                  : " · Baseline");
+        el.nextElementSibling.querySelector("span").textContent = detail;
+        el.setAttribute("aria-valuenow", index + 1);
+        el.setAttribute("aria-valuetext", detail);
+        el.nextElementSibling.firstElementChild.disabled = !pinned;
+        el.nextElementSibling.lastElementChild.disabled =
+          pinned === data.length - 1;
+      });
+    }
+
+    const dialog = $("dialog");
+    function inspect(button) {
+      const k = Number(button.dataset.cat),
+        i = Number(button.dataset.event);
+      const category = Number.isInteger(k);
+      const title = category ? names[k] : range(data[i - 1].d, data[i].d);
+      const desc = category
+        ? fmt(last.v[k]) +
+          " on Nov 30" +
+          (data.length > 1
+            ? " · " + signed(delta(k)) + " since " + date(first.d)
+            : "")
+        : signed(diff(i)) + " across all categories";
+      const items = category
+        ? data
+            .map((a, j) => [
+              date(a.d),
+              fmt(a.v[k]),
+              j ? signed(a.v[k] - data[j - 1].v[k]) : "Baseline",
+            ])
+            .reverse()
+        : sorted((c) => Math.abs(data[i].v[c] - data[i - 1].v[c])).map((c) => [
+            names[c],
+            fmt(data[i].v[c]),
+            signed(data[i].v[c] - data[i - 1].v[c]),
+          ]);
+      dialog.innerHTML =
+        `<div class="meta"><h2 style="color:var(--ink)">${title}</h2><button class="smallbtn" aria-label="Close" onclick="this.closest('dialog').close()">${icon("close")}</button></div><p>${desc}</p><div class="meta section"><span class="name">${category ? "Scan" : "Category"}</span><span>Measured</span><span class="val" style="min-width:92px">vs prior scan</span></div>` +
+        items
+          .map(
+            ([name, v, d]) =>
+              `<div class="row"><span class="name">${name}</span>${v}<span class="val" style="min-width:92px">${d}</span></div>`,
+          )
+          .join("");
+      dialog.showModal();
+      dialog.scrollTop = 0;
+    }
+    function pin(i) {
+      pinned = Math.max(0, Math.min(data.length - 1, i));
+      preview = null;
+      draw();
+    }
+    function nearest(e, el) {
+      const day =
+        30 -
+        days +
+        0.5 +
+        ((e.clientX - el.getBoundingClientRect().left - 43) * days) /
+          (el.clientWidth - 57);
+      return data.reduce(
+        (best, a, i) =>
+          Math.abs(a.d - day) < Math.abs(data[best].d - day) ? i : best,
+        0,
+      );
+    }
+    $("#board").addEventListener("pointermove", (e) => {
+      const el = e.target.closest(".plot");
+      const next = el ? nearest(e, el) : null;
+      if (next !== preview) {
+        preview = next;
+        draw();
+      }
+    });
+    $("#board").onpointerleave = () => {
+      preview = null;
+      draw();
+    };
+    $("#board").onkeydown = (e) => {
+      if (!e.target.matches(".plot")) return;
+      const n = {
+        ArrowRight: pinned + 1,
+        ArrowLeft: pinned - 1,
+        Home: 0,
+        End: data.length - 1,
+      }[e.key];
+      if (n !== undefined) {
+        e.preventDefault();
+        pin(n);
+      }
+    };
+    document.onclick = (e) => {
+      const plot = e.target.closest(".plot");
+      if (plot) return pin(nearest(e, plot));
+      const b = e.target.closest("button");
+      if (!b) return;
+      const d = b.dataset;
+      if (b.id === "theme") {
+        document.documentElement.classList.toggle("dark");
+        controls();
+      }
+      if ("mode" in d) {
+        mode = +d.mode;
+        preview = null;
+        render();
+        $("nav [aria-pressed=true]").focus({ preventScroll: true });
+      }
+      if (d.days) {
+        days = +d.days;
+        refresh();
+        $("#period [aria-pressed=true]").focus({ preventScroll: true });
+      }
+      if (d.step) pin(pinned + Number(d.step));
+      if ("cat" in d || "event" in d) inspect(b);
+    };
+    $("#fixture").onchange = refresh;
+    window.onresize = draw;
+    refresh();
+  </script>
+</html>

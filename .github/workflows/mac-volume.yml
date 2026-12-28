@@ -1,0 +1,41 @@
+name: Isolated Mac volume validation
+on:
+  push:
+    branches: [validation/mac-rc1-b21, validation/mac-rc1-b20]
+permissions:
+  contents: read
+jobs:
+  volume:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - order: candidate-first
+            image: macos-26
+          - order: baseline-first
+            image: macos-26
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.ref_name == 'validation/mac-rc1-b21' && 'ac03d19419a2b79336c3643cdf35605a6bbc9ab6' || 'c0d477fea06e5f144642cbebd6e613f519d0c6c8' }}
+          path: baseline
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Verify signed app and exercise startup volume
+        env:
+          BENCHMARK_ORDER: ${{ matrix.order }}
+          DISKARD_CACHE_BENCH: "1"
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: |
+          sw_vers
+          apps/macos/build.sh --preview
+          # Keep each revision's source list. Their measurement harnesses match.
+          cp apps/macos/HostedVolume.swift baseline/apps/macos/HostedVolume.swift
+          baseline/apps/macos/build.sh --prepare-volume
+          apps/macos/build.sh --prepare-volume
+          python3 apps/macos/hosted_volume.py "$PWD/target/mac/HostedVolume.app" "$PWD/baseline/target/mac/HostedVolume.app"

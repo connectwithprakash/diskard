@@ -1,0 +1,14 @@
+[package]
+name = "diskard-mac"
+version = "0.9.0"
+edition = "2021"
+publish = false
+
+[lib]
+path = "bridge.rs"
+crate-type = ["staticlib"]
+
+[dependencies]
+diskard-core = { path = "../../crates/diskard-core" }
+serde_json = "1"
+serde = { version = "1", features = ["derive"] }

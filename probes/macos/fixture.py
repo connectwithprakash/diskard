@@ -7,7 +7,7 @@ import tempfile
 import uuid
 
 
-def verify(app, work):
+def verify(app, work, check_erasure=False):
     payload = str(uuid.uuid4()).upper()
     scopes = [work / "granted", work / "denied"]
     for scope in scopes:
@@ -17,7 +17,12 @@ def verify(app, work):
             (load / str(i)).write_bytes(b"x")
         (scope / f"{payload}.txt").write_text(payload)
 
-    for scope in scopes:
+    launches = scopes.copy()
+    if check_erasure:
+        marker = work / "after-erasure"
+        marker.mkdir()
+        launches.append(marker)
+    for scope in launches:
         report = scope.with_suffix(".report")
         log = scope.with_suffix(".log")
         subprocess.run(
@@ -42,4 +47,4 @@ def verify(app, work):
 if __name__ == "__main__":
     # Use the physical path. The inventory intentionally rejects symlink roots.
     with tempfile.TemporaryDirectory(prefix="diskard-probe.", dir="/private/tmp") as tmp:
-        verify(Path(sys.argv[1]), Path(tmp))
+        verify(Path(sys.argv[1]), Path(tmp), "--check-erasure" in sys.argv[2:])
