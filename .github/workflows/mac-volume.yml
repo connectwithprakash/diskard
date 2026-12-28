@@ -1,7 +1,7 @@
 name: Isolated Mac volume validation
 on:
   push:
-    branches: [validation/mac-rc1-b21, validation/mac-rc1-b20]
+    branches: [validation/mac-volume-b27]
 permissions:
   contents: read
 jobs:
@@ -15,21 +15,22 @@ jobs:
           - order: baseline-first
             image: macos-26
     runs-on: ${{ matrix.image }}
-    timeout-minutes: 30
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - uses: actions/checkout@v6
         with:
-          ref: ${{ github.ref_name == 'validation/mac-rc1-b21' && 'ac03d19419a2b79336c3643cdf35605a6bbc9ab6' || 'c0d477fea06e5f144642cbebd6e613f519d0c6c8' }}
+          ref: 15682761a32d6eab9b3b7e32db026dc438708ce1
           path: baseline
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
-      - name: Verify signed app and exercise startup volume
+      - name: Exercise sandboxed source probes in both orders
         env:
           BENCHMARK_ORDER: ${{ matrix.order }}
           DISKARD_CACHE_BENCH: "1"
+          DISKARD_REPEAT_PAIR: "1"
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
           sw_vers

@@ -9,12 +9,23 @@ import AppKit
     withExtendedLifetime(delegate) { NSApplication.shared.run() }
   }
 
+  private func energy() -> UInt64? {
+    var usage = rusage_info_v6()
+    let status = withUnsafeMutablePointer(to: &usage) { ptr in
+      ptr.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
+        proc_pid_rusage(getpid(), RUSAGE_INFO_V6, $0)
+      }
+    }
+    return status == 0 && usage.ri_energy_nj > 0 ? usage.ri_energy_nj : nil
+  }
+
   func log(_ s: String) {
     print("METRIC " + s)
     fflush(stdout)
   }
 
   func application(_ application: NSApplication, open urls: [URL]) {
+    log("PID "+String(getpid()))
     let roots = urls.filter { $0.path == "/" }
     let extras = urls.filter { $0.path != "/" }
     guard roots.count == 1, extras.count == 2 else {
@@ -83,6 +94,7 @@ import AppKit
       // Sample that queue independently using a dispatch timer.
       @MainActor func measure(_ phase: String, previous: ScanIndex? = nil) async {
         let before = usage()
+        let priorEnergy = energy()
         let start = now()
         var last = start
         var gap = 0.0
@@ -123,6 +135,7 @@ import AppKit
           }
         }
         let elapsed = now() - start
+        if let first = priorEnergy, let last = energy(), last > first { log("energy_nJ=\(last-first)") } else { log("energy unavailable") }
         timer.cancel()
         mainGap = max(mainGap, now() - mainLast)
         log("dispatch=\(phase) launch_ms=\(Int(launch*1000)) max_main_ms=\(Int(mainGap*1000))")

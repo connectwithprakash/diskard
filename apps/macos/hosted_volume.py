@@ -1,5 +1,5 @@
 """Only run against an ephemeral GitHub-hosted Mac. Never emit inventory paths."""
-import os
+import os, socket, time
 from pathlib import Path
 import subprocess
 import sys
@@ -31,15 +31,42 @@ for i in range(125):
     (directory / "sample.xyz").write_bytes(b"x" * (i+1))
 
 
+def socket_count(pid):
+    result = subprocess.run(
+        ["lsof", "-nP", "-a", "-p", str(pid), "-i", "-Ff"],
+        capture_output=True, text=True, timeout=5)
+    if result.returncode not in (0, 1) or result.stderr:
+        raise RuntimeError("Socket observer unavailable")
+    return sum(line.startswith("f") for line in result.stdout.splitlines())
+
+
+with socket.socket() as control:
+    control.bind(("127.0.0.1", 0))
+    control.listen()
+    if not socket_count(os.getpid()):
+        raise RuntimeError("Observer failed loopback control")
+
 def measure(version, app):
     print("METRIC version", version, flush=True)
     log = fixture / "metrics"
     log.write_text("")
     hidden.chmod(0)
     try:
-        subprocess.run(
+        launch = subprocess.Popen(
             ["open", "-n", "-g", "-W", "--stdout", log, "--stderr", fixture / "stderr",
-             "-a", app, "/", home_fixture, fixture], check=True, timeout=1200)
+             "-a", app, "/", home_fixture, fixture])
+        counts = []
+        limit = time.monotonic() + 1200
+        while launch.poll() is None and time.monotonic() < limit:
+            lines = log.read_text().splitlines()
+            for row in lines:
+                if row.startswith("METRIC PID "):
+                    counts.append(socket_count(int(row.split()[-1])))
+                    break
+            time.sleep(0.5)
+        assert launch.wait(timeout=5)==0 and len(counts)>10
+        print("Samples",len(counts),"peak sockets",max(counts))
+        assert max(counts)==0
     finally:
         hidden.chmod(0o700)
         lines = [s for s in log.read_text().splitlines() if s.startswith("METRIC ")]
