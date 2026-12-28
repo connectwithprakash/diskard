@@ -1484,7 +1484,11 @@ private final class MatrixWindow: NSWindow {
     let placeholders = [
       cloud.appendingPathComponent("copy.txt"), docs.appendingPathComponent(".copy.txt.icloud"),
     ]
-    for url in placeholders { try Data("aaaa".utf8).write(to: url) }
+    for url in placeholders {
+      try Data("aaaa".utf8).write(to: url)
+      try fm.setAttributes(
+        [.modificationDate: Date(timeIntervalSince1970: 1_000_000_000)], ofItemAtPath: url.path)
+    }
     let old = docs.appendingPathComponent("old.dmg")
     try Data("installer".utf8).write(to: old)
     try fm.setAttributes(
@@ -1498,13 +1502,25 @@ private final class MatrixWindow: NSWindow {
     let categories = Array(report.categories.keys)
     let index = store.index!
     let indexed = categories.flatMap { index.page(ItemQuery(category: $0, inventory: true))!.rows }
+    var unexpectedReads = 0
     for url in placeholders {
       guard let row = indexed.first(where: { $0.path == url.path }) else {
         fatalError("Missing synthetic marker")
       }
       precondition(row.access() == .unavailable)
       precondition(!Planning.allowed(row, home: home.path, cache: false))
+      if (try? Discovery.digest(row)) != nil {
+        print("RC24 duplicate reader accepted", url.lastPathComponent)
+        unexpectedReads += 1
+      }
+      if XcodeEvidence.oldFile(url, limit: 10) != nil {
+        print("RC24 metadata reader accepted", url.lastPathComponent)
+        unexpectedReads += 1
+      }
     }
+    guard unexpectedReads == 0 else { exit(1) }
+    precondition(XcodeEvidence.oldFile(old, limit: 10) == Data("installer".utf8))
+    print("RC24 reader boundary and local control passed")
     print("RC02 leaf and ancestor markers unavailable")
     let matches = try Discovery.find(
       index, categories: categories, home: home.path, demo: false, duplicates: true)

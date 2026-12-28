@@ -40,6 +40,7 @@ struct Discovery: Identifiable, Sendable {
   }
 
   static func stream(_ row: ItemRow, _ body: (FileHandle) throws -> Void) throws {
+    guard row.access() == .local else { throw CocoaError(.fileReadNoPermission) }
     let fd = open(row.path, O_RDONLY | O_NOFOLLOW_ANY | O_NONBLOCK | O_CLOEXEC)
     guard fd >= 0 else { throw CocoaError(.fileReadNoPermission) }
     let file = FileHandle(fileDescriptor: fd, closeOnDealloc: true)

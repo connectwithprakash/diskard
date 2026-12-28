@@ -100,19 +100,25 @@ struct ItemRow: Codable, Identifiable, Sendable {
   }
 
   // Inspect metadata only. Never probe document contents or follow a substituted link.
-  func access() -> ItemAccess {
-    guard !folder, let identity, path.hasPrefix("/"), !path.utf8.contains(0) else {
-      return .changed
-    }
+  static func pathAccess(_ path: String, info: inout stat) -> ItemAccess {
+    guard path.hasPrefix("/"), !path.utf8.contains(0) else { return .changed }
     var current = ""
-    var info = stat()
     for component in path.split(separator: "/") {
+      guard component != ".." else { return .changed }
       current += "/" + component
       guard lstat(current, &info) == 0, info.st_mode & S_IFMT != S_IFLNK else { return .changed }
       guard Self.resident(flags: info.st_flags, name: String(component)) else {
         return .unavailable
       }
     }
+    return .local
+  }
+
+  func access() -> ItemAccess {
+    guard !folder, let identity else { return .changed }
+    var info = stat()
+    let checked = Self.pathAccess(path, info: &info)
+    guard checked == .local else { return checked }
     let stamp = info.st_mtimespec
     let token =
       "\(UInt32(bitPattern: info.st_dev)):\(info.st_ino):\(info.st_size):\(stamp.tv_sec):\(stamp.tv_nsec)"
