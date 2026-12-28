@@ -1,0 +1,37 @@
+name: Private signed Mac verification
+on:
+  push:
+    branches: [validation/mac-mixed-b27]
+permissions: {}
+jobs:
+  verify:
+    if: github.repository == 'connectwithprakash/diskard' && github.event_name == 'push' && github.ref_name == 'validation/mac-mixed-b27'
+    permissions:
+      contents: write # GitHub restricts unpublished draft assets to push access.
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [macos-26]
+        scenario: [mixed]
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Fetch pinned inputs without logging temporary URLs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SCENARIO: ${{ matrix.scenario }}
+        run: |
+          set -eo pipefail
+          api=repos/connectwithprakash/diskard/releases
+          gh api "$api/500702387" --jq '.draft' | grep -qx true
+          if [[ "$SCENARIO" == migrate || "$SCENARIO" == upgrade ]]; then
+            gh api "$api/assets/957822939" -H 'Accept: application/octet-stream' >"$RUNNER_TEMP/b26.zip"
+          fi
+          gh api "$api/assets/958679357" -H 'Accept: application/octet-stream' >"$RUNNER_TEMP/b27.zip"
+      - name: Verify exact signed installs in disposable account
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: bash probes/macos/signed-candidate.sh "${{ matrix.scenario }}"

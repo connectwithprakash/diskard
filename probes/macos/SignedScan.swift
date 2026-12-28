@@ -102,6 +102,28 @@ let labels = elements().map { $0.0 }
 print("picker", labels.suffix(24))
 let accepted = labels.contains("Scan scope · Fixture") && labels.contains("Scan complete") && !labels.contains("Allow access")
 require(accepted || (labels.contains(where: { $0.contains("Fixture") }) && labels.contains("Allow access")), "picker scope not verified")
+if mode == "mixed" {
+  if !accepted { key(36) }
+  for expected in ["16 bytes in 3 files", "17 bytes in 4 files"] {
+    if expected.hasPrefix("17 ") {
+      let marker = URL(fileURLWithPath: folder).appendingPathComponent("marker.txt")
+      try Data([1]).write(to: marker, options: .withoutOverwriting)
+      press("Rescan")
+    }
+    var matched = false
+    for _ in 0..<40 {
+      pause(0.25)
+      let names = elements().map { $0.0 }
+      if names.contains("Scan complete") && names.contains(expected) && !names.contains("Review") {
+        matched = true
+        break
+      }
+    }
+    if !matched { print("Mixed UI", elements().prefix(35).map { $0.0 }); exit(1) }
+    print("Verified signed", expected)
+  }
+  exit(0)
+}
 if mode == "grant" {
   if !accepted { key(36) }
   confirmCount(2)

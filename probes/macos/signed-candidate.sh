@@ -50,7 +50,7 @@ demo() {
   "$work/inspect" demo
 }
 if [[ $1 == migrate ]]; then
-  install_build 25 ffc8a54ecc7621457a21f37b56b51054147f7bb82f829b7d4a5cc2d357f80e1b
+  install_build 26 6041a3186d721ce2a59325998c31dd3f5e3ff817007d40f73101ae14840f3e92
   swiftc probes/macos/SignedScan.swift -o "$work/drive"
   fixture=$(mktemp -d /private/tmp/diskard-signed.XXXXXXXX)/Fixture
   mkdir "$fixture"
@@ -64,7 +64,7 @@ if [[ $1 == migrate ]]; then
   touch "$fixture/new.txt"
 fi
 if [[ $1 == upgrade ]]; then
-  install_build 25 ffc8a54ecc7621457a21f37b56b51054147f7bb82f829b7d4a5cc2d357f80e1b
+  install_build 26 6041a3186d721ce2a59325998c31dd3f5e3ff817007d40f73101ae14840f3e92
   demo
   osascript -e 'tell application "System Events" to tell process "Diskard" to keystroke "o" using command down'
   sleep 4
@@ -76,14 +76,44 @@ if [[ $1 == upgrade ]]; then
   done
   [[ $(plutil -extract demoScope raw "$prefs") == '/Sample Mac/Downloads' ]]
   mv "$app" "$work/previous.app"
-  echo "build 25 wrote sample Downloads scope"
+  echo "build 26 wrote sample Downloads scope"
 fi
-install_build 26 6041a3186d721ce2a59325998c31dd3f5e3ff817007d40f73101ae14840f3e92
+install_build 27 1846ea2000c41d47a4924c1f7522fa2cf6ec96bd59e042baaf81603a09212fec
 if [[ $1 == migrate ]]; then
   open -n "$app"
   sleep 4
   check_pid
   "$work/drive" "$fixture" migrated
+  quit_app
+  exit 0
+fi
+if [[ $1 == mixed ]]; then
+  swiftc probes/macos/SignedScan.swift -o "$work/drive"
+  fixture=$(mktemp -d /private/tmp/diskard-signed.XXXXXXXX)/Fixture
+  mkdir "$fixture"
+  open -n "$app"
+  sleep 4
+  check_pid
+  python3 - "$work/drive" "$fixture" <<'MIXED'
+import os, pathlib, subprocess, sys
+root = pathlib.Path(sys.argv[2])
+deep = root / 'One/Two/Three/Four/Five/Six/Seven/Eight'
+deep.mkdir(parents=True)
+source = root / 'Keep.swift'
+alias = deep / 'KeepAlias.swift'
+source.write_bytes(b'retain')
+os.link(source, alias)
+docs = [deep / ('Quarterly-' * 12 + suffix) for suffix in ('Café-A.txt', 'Café-B.txt')]
+for doc in docs:
+    doc.write_bytes(b'hello')
+def snapshot():
+    return [(p.stat().st_ino, p.read_bytes()) for p in [source, alias, *docs]]
+before = snapshot()
+assert len(set(before)) == 3 and source.samefile(alias)
+subprocess.run([sys.argv[1], str(root), 'mixed'], check=True)
+assert before == snapshot() and source.samefile(alias)
+print('Mixed fixture original identities and bytes preserved')
+MIXED
   quit_app
   exit 0
 fi
