@@ -1,12 +1,12 @@
 name: Mac StoreKit tip simulation
 on:
   push:
-    branches: [validation/mac-rc1-b21, validation/mac-rc1-b20]
+    branches: [validation/mac-tip-b27]
 permissions:
   contents: read
 jobs:
   simulated-tip:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
