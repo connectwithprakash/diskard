@@ -476,3 +476,10 @@ The second launch on macOS 26 reproduced a missing Command-W menu item seen on 1
 - A cancelled hosted job with zero steps may have no log. Store the per-job status and attempt first. Fetch logs only for jobs that ran. Repeated requests for a missing aggregate log consumed the earlier monitor budget. Retry only unstarted jobs and keep completed evidence.
 - Preserve two independent responsiveness signals. A 271 ms delay resuming a sleeping task coincided with a 28 ms worst main timer interval in the same refresh. Record the phase, progress and timer age before diagnosing a UI freeze.
 - Keep signed fixture timings separate from instrumented volume results. Compare both orders and repeat within each host. Never carry an independent review score into a new build based on unchanged code alone.
+
+### Focused independent review
+
+- Keep the blind task separate from setup. A controller that visits History to prove it can navigate can spoil first impressions. Check launch and identity, let the discovery reviewer start, then test navigation.
+- Separate a catalog of repeatable checks from the release decision. Document the risk, environment, relevant evidence and exact missing observation. Repeat affected checks and their safety controls. Reopen the broader suite when a shared dependency changes.
+- Test scan accounting with known byte sizes, two names for one inode and a new marker. Verify the originals independently. One granted tree with a hard link cannot prove overlapping grant behavior.
+- After separate jobs repeatedly expired without starting, a combined macOS 15 workflow ran all checks on its second attempt. Keep step-level results. A passing local StoreKit simulation does not confirm the product configured in App Store Connect.

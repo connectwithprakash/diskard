@@ -87,6 +87,36 @@ if [[ $1 == migrate ]]; then
   quit_app
   exit 0
 fi
+if [[ $1 == mixed ]]; then
+  swiftc probes/macos/SignedScan.swift -o "$work/drive"
+  fixture=$(mktemp -d /private/tmp/diskard-signed.XXXXXXXX)/Fixture
+  mkdir "$fixture"
+  open -n "$app"
+  sleep 4
+  check_pid
+  python3 - "$work/drive" "$fixture" <<'MIXED'
+import os, pathlib, subprocess, sys
+root = pathlib.Path(sys.argv[2])
+deep = root / 'One/Two/Three/Four/Five/Six/Seven/Eight'
+deep.mkdir(parents=True)
+source = root / 'Keep.swift'
+alias = deep / 'KeepAlias.swift'
+source.write_bytes(b'retain')
+os.link(source, alias)
+docs = [deep / ('Quarterly-' * 12 + suffix) for suffix in ('Café-A.txt', 'Café-B.txt')]
+for doc in docs:
+    doc.write_bytes(b'hello')
+def snapshot():
+    return [(p.stat().st_ino, p.read_bytes()) for p in [source, alias, *docs]]
+before = snapshot()
+assert len(set(before)) == 3 and source.samefile(alias)
+subprocess.run([sys.argv[1], str(root), 'mixed'], check=True)
+assert before == snapshot() and source.samefile(alias)
+print('Mixed fixture original identities and bytes preserved')
+MIXED
+  quit_app
+  exit 0
+fi
 if [[ $1 == recovery ]]; then
   [[ $HOME == /Users/runner && -d "$HOME/Downloads" && ! -L "$HOME/Downloads" ]]
   swiftc probes/macos/SignedScan.swift -o "$work/drive"
