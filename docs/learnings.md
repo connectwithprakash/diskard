@@ -470,3 +470,9 @@ The second launch on macOS 26 reproduced a missing Command-W menu item seen on 1
 - Exercise each final content reader directly with a marked parent and a resident-looking leaf. Top-level eligibility checks can hide a missing guard in a secondary metadata path. Record whether the provider was real and avoid extrapolating a synthetic test to hydration behavior.
 - A visible saved location proves presentation only. Add a marker while the app is closed between versions. Rescan without a new picker and require the new count to demonstrate working authorization.
 - Record each recovery phase separately. A modal receipt can prevent teardown after restoration succeeds. Verify its path, dismiss it explicitly and check the restored inode, hash and bystander. When the picker has already closed, require the exact generated scope and counts before interacting.
+
+### Build 27 verification and agent-stack proposals
+
+- A cancelled hosted job with zero steps may have no log. Store the per-job status and attempt first. Fetch logs only for jobs that ran. Repeated requests for a missing aggregate log consumed the earlier monitor budget. Retry only unstarted jobs and keep completed evidence.
+- Preserve two independent responsiveness signals. A 271 ms delay resuming a sleeping task coincided with a 28 ms worst main timer interval in the same refresh. Record the phase, progress and timer age before diagnosing a UI freeze.
+- Keep signed fixture timings separate from instrumented volume results. Compare both orders and repeat within each host. Never carry an independent review score into a new build based on unchanged code alone.
