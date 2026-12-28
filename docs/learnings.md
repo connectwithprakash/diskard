@@ -448,3 +448,10 @@ The second launch on macOS 26 reproduced a missing Command-W menu item seen on 1
 - Test just below, at and above every time threshold. Chart density requires an exact timestamp alternative even after gap rendering is correct.
 - Freeze both the expected inventory and the required subset. A complete matrix can otherwise silently demote a failing gate. Count formal ratings separately from evidence, record artifact identity and preserve stale rubric versions before fixing routing.
 - Alternate launch order, then reverse the opening order on a second host. Compare both group medians and within-pair changes. A same-binary comparison can expose large host variance. Preserve outliers and avoid treating an unavailable energy counter as zero.
+
+## Build 26 stabilization | Agent-stack proposals
+
+- Reset independent ratings and story verdicts on each digest while retaining the frozen inventory, required subset and historical evidence. Record the signing source, hosted fixture differences and archive checks separately. A local readback is not independent delivery.
+- A mutable runner gained 37 files between scans. Reconcile each phase against its own totals and a fixed known subset. Do not require exact equality across a changing volume.
+- The same binary produced initial medians 28% apart. Keep an investigation threshold distinct from a verdict. Report outliers alongside paired changes and retain both run orders.
+- Parse warnings even on successful jobs. Two green scene runs had no verified speech. Separate simulated StoreKit, source migration, disposable recovery and installed behavior in reviewer instructions.

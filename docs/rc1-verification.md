@@ -1,5 +1,7 @@
 # RC1 verification ledger
 
+[Build 26 private stabilization](build26-verification.md) and [build 26 matrix](build26-matrix.csv)
+
 [Build 25 product audit](product-audit.md) and [RC1 verification matrix](rc1-matrix.csv)
 
 [Build 25 private candidate and focused retest](build25-verification.md)
