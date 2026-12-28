@@ -21,6 +21,12 @@ for app in NSWorkspace.shared.runningApplications where app.isActive || ["Safari
     for win in value(AXUIElementCreateApplication(app.processIdentifier),"AXWindows") as? [AXUIElement] ?? [] { visit(win,0) }
     if name != "Safari" { print(name, labels.prefix(22)) }
     let text = labels.joined(separator:" ")
+    if ["demo", "downloads"].contains(CommandLine.arguments.last ?? "") {
+        guard app.bundleIdentifier == "org.diskard.Mac", app.isActive,
+              text.contains("Demo Mode") else { continue }
+        if CommandLine.arguments.last == "demo" || text.contains("Scan scope · Downloads") { exit(0) }
+        continue
+    }
     if CommandLine.arguments.last == "download" {
         if name == "Safari", text.contains("allow downloads on “release-assets.githubusercontent.com”"), let allow = buttons["Allow"] {
             AXUIElementPerformAction(allow,"AXPress" as CFString)
