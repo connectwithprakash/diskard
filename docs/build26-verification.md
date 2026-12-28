@@ -33,3 +33,22 @@ The [candidate matrix](build26-matrix.csv) uses the original 109 IDs and 12 requ
 - Independent reviewer verifies the digest and launch. Follow the focused RC17 through RC21 script in Demo. Verify speech in a prepared VoiceOver profile and physical focus independently.
 - Release QA uses an authorized disposable arm64 Mac for quarantined first open, offline clean install and upgrade from 25, including macOS 14. Never change security settings. The available isolated hosts ran macOS 15 and 26.
 - Controlled QA uses disposable grants and provider fixtures to test revocation, cloud eviction without hydration, installed Trash and byte recovery. Collect signed full-scan traffic with a positive control and actual energy readings. Use only an authorized store sandbox for real products. No controlled tests on a personal profile.
+
+## Independent review and controlled follow-up
+
+**Private review completed. Hold RC1.** The final resumed lead report supersedes the interrupted disposition. The 28 notes represent one campaign on a shared macOS 27.3 arm64 Mac. The final lead links 12 distinct roles with the pinned digest. Independent scores are Q03c 5/5, Q08c 4/5 and Q12a 5/5. Zero rated failures, 33 unrated. No confirmed P0 or P1 in Demo. The receiving Mac verified the ZIP, app files, signature, team, stapling and Gatekeeper. Finder showed an active window at 3 and 10 seconds. Neither app nor archive carried quarantine.
+
+| Scenario | Disposition |
+| --- | --- |
+| RC17, RC18 | Both selection orders, actual retained paths, clearing, hiding the final matches and keyboard recovery passed in Demo. |
+| RC19 | Zero and plural units and one skipped location observed. RC23 scanned one real byte in a disposable fixture. Speech and live Reveal remain open. |
+| RC20 | Zero, mixed and complete outcomes passed. Earlier moves retained their own recovery action. Only failed items returned to Review. |
+| RC21 | Both burst breaks and dense timestamps passed. RC23 covered consecutive hours across midnight, regular days and a skipped day. |
+| RC04, RC15 | Stop kept the prior history count with recording enabled. Retry added one observation. Repeated Find passed including partial selection. |
+| M01, RC11 | External automation missed Command-6 in four immediate trials after Command-W and succeeded after a fresh window snapshot in four controls. Physical delivery unresolved. |
+
+[RC22 and RC23 on isolated Macs](https://github.com/connectwithprakash/diskard/actions/runs/52259720629) used the candidate app source with test changes only. On each of macOS 15 and 26, two processes delivered eight immediate and eight settled main-window events with and without menu tracking. All reached Documents. Four additional prebuilt events addressed to the closing window on each OS also reached Documents. This does not measure controller delivery or physical input. The local scene run lost focus before opening Settings and was excluded. RC23 passed locally and on both hosts. Neither host verified a VoiceOver utterance.
+
+Do not forward or replay keys speculatively. Use a physical keyboard on the reporting OS with the verified candidate, confirm the Overview shortcut, then close Settings once and press Command-6 immediately. Repeat after inspecting and dismissing Window and compare with a deliberate pause. Record the first destination before retrying. Stop if focus leaves Diskard.
+
+Only ZIP is cleared among the twelve release gates. The other eleven require the remaining evidence in the matrix. The original build remains unchanged.

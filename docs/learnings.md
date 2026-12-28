@@ -455,3 +455,9 @@ The second launch on macOS 26 reproduced a missing Command-W menu item seen on 1
 - A mutable runner gained 37 files between scans. Reconcile each phase against its own totals and a fixed known subset. Do not require exact equality across a changing volume.
 - The same binary produced initial medians 28% apart. Keep an investigation threshold distinct from a verdict. Report outliers alongside paired changes and retain both run orders.
 - Parse warnings even on successful jobs. Two green scene runs had no verified speech. Separate simulated StoreKit, source migration, disposable recovery and installed behavior in reviewer instructions.
+
+## Build 26 review | Agent-stack proposals
+
+- Resolve a resumed review through the final lead links, artifact digest and run UUID. Keep interrupted notes for provenance. Never count file count as reviewer count.
+- Separate physical delivery, controller targeting and in-process event dispatch. A snapshot between shortcuts changes timing and may retarget the controller. Prebuild the second event and compare immediate, delayed and closing-window destinations. A missed foreground precondition supplies no shortcut verdict.
+- Check a real single-byte scan, distinct from an axis tick. Fix the calendar and test a 25-hour interval crossing a missing date as well as regular intervals. Do not award speech for model assertions.
