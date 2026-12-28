@@ -431,6 +431,31 @@ private final class MatrixWindow: NSWindow {
     defer { prefs.removePersistentDomain(forName: suite) }
     prefs.set(["fixture"], forKey: "hidden.v1")
     let file = root.appendingPathComponent("history.json")
+    do {
+      let one = root.appendingPathComponent("SingleByte")
+      try fm.createDirectory(at: one, withIntermediateDirectories: true)
+      try Data([1]).write(to: one.appendingPathComponent("One.txt"))
+      let sample = Store(defaults: nil, home: one.path, historyFile: root.appendingPathComponent("one.json"))
+      sample.add([one])
+      sample.history.enabled = true
+      sample.scan()
+      try await wait(sample)
+      guard let point = sample.history.points.first, point.total == 1,
+        exactBytes(point.total) == "1 byte" else { throw CocoaError(.fileReadCorruptFile) }
+      var calendar = Calendar(identifier: .gregorian)
+      calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+      func groups(_ hours: [Int]) -> [Int] {
+        let points = hours.map { hour in
+          Observation(id: UUID(), date: Date(timeIntervalSince1970: Double(hour * 3600)),
+            scope: point.scope, bytes: point.bytes)
+        }
+        return ScanInterval.segments(points, calendar: calendar).map(\.count)
+      }
+      precondition(groups([22, 23, 24, 25]) == [4])
+      precondition(groups([0, 24, 48, 96, 120]) == [3, 2])
+      precondition(groups([23, 48]) == [1, 1])
+      print("RC23 one-byte scan, hourly, consecutive days and skipped calendar day passed")
+    }
     let store = Store(defaults: prefs, home: home.path, historyFile: file)
     store.add([home])
     store.scan()
