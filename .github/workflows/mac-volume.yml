@@ -1,7 +1,7 @@
 name: Isolated volume observation
 on:
   push:
-    branches: [validation/mac-rc1-b25-volume]
+    branches: [validation/mac-rc1-b26]
 permissions:
   contents: read
 jobs:
