@@ -24,8 +24,13 @@ for scope, count in (("small", 200), ("large", 100_000)):
 
 apps = dict(zip(("baseline", "candidate"), sys.argv[1:], strict=True))
 samples = {version: [] for version in apps}
-for phase, scope in enumerate(["small"] * 4 + ["large"] * 4):
-    for version, app in apps.items():
+for phase, scope in enumerate(["small"] * 4 + ["large"] * 12):
+    order = list(apps.items())
+    if scope == "large":
+        order.reverse()
+    if phase >= 12:
+        order = [("control-" + name, apps["candidate"]) for name, _ in order]
+    for version, app in order:
         log = base / f"{version}-{scope}-{phase}"
         start = time.monotonic()
         subprocess.run(["open", "-W", "-n", "--stdout", log, "--stderr", str(log)+".err",
