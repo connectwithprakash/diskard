@@ -76,14 +76,17 @@ import SwiftUI
     for _ in 0..<200 where store.worker != nil { await wait(50) }
     require(store.index != nil && store.suggestions.count == 2, "Sample Mac")
     print("RC05 Return entered Demo and completed sample scan")
-    for trial in 1...4 {
+    for trial in 1...8 {
+      let immediate = trial % 2 == 1
+      let inspectMenu = (trial - 1) % 4 >= 2
+      require(store.snapshot?.report.slices.dropFirst(5).first?.id == "Documents", "advertised 6")
       key(main, ",", 43)
       await wait(950)
       guard let settings = NSApp.keyWindow, settings !== main, settings.isVisible else {
         print("Missing Settings")
         exit(1)
       }
-      if trial > 2 {
+      if inspectMenu {
         guard let menu = NSApp.windowsMenu, let view = settings.contentView else {
           print("Window menu unavailable")
           exit(1)
@@ -101,7 +104,23 @@ import SwiftUI
       }
       let shortcuts = menuItems("w")
       print("Command-W entries", shortcuts.count)
+      // Construct both events before Close so no AX read or wait can hide a race.
+      func categoryEvent(_ target: NSWindow) -> NSEvent {
+        NSEvent.keyEvent(
+          with: .keyDown, location: .zero, modifierFlags: .command,
+          timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: target.windowNumber,
+          context: nil, characters: "6", charactersIgnoringModifiers: "6",
+          isARepeat: false, keyCode: 22)!
+      }
+      let next = categoryEvent(main)
+      let stale = categoryEvent(settings)
       key(settings, "w", 13)
+      if immediate { NSApp.sendEvent(next) }
+      if !immediate && trial > 4 {
+        NSApp.sendEvent(stale)
+        await wait(200)
+        print("RC22 stale destination", store.selected ?? "Overview")
+      }
       // Observe the close animation and focus handoff without reactivating either window.
       for tick in 0...60 {
         if tick == 0 || tick == 13 || tick == 60 || (!settings.isVisible && main.isKeyWindow) {
@@ -113,8 +132,16 @@ import SwiftUI
         if tick < 60 { await wait(50) }
       }
       require(!settings.isVisible && main.isKeyWindow, "Settings dismissal")
-      key(main, "6", 22)
+      if !immediate {
+        await wait(250)
+        if store.selected != nil {
+          store.selected = nil
+          await wait()
+        }
+        key(main, "6", 22)
+      }
       await wait()
+      print("RC22 immediate", immediate, "menu", inspectMenu, "result", store.selected ?? "Overview")
       require(store.selected == "Documents", "command after Settings")
       store.selected = nil
       await wait()
