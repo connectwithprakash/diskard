@@ -40,7 +40,22 @@ check_pid() {
 }
 quit_app() {
   check_pid
-  osascript -e 'tell application "System Events" to tell process "Diskard" to keystroke "q" using command down'
+  # Finder owns focus after reveal. Never dispatch Command-Q to another app.
+  osascript - "$pid" <<'APPLESCRIPT'
+on run argv
+  set targetPID to (item 1 of argv) as integer
+  tell application "System Events"
+    set candidate to first application process whose unix id is targetPID
+    set frontmost of candidate to true
+    repeat 30 times
+      if frontmost of candidate then exit repeat
+      delay 0.1
+    end repeat
+    if not (frontmost of candidate) then error "Diskard did not regain focus"
+    tell candidate to keystroke "q" using command down
+  end tell
+end run
+APPLESCRIPT
   for _ in {1..30}; do if ! kill -0 "$pid" 2>/dev/null; then return; fi; sleep 0.2; done
   exit 1
 }
