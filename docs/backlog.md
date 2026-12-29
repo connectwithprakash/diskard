@@ -316,3 +316,5 @@ While a refresh runs, publish 1,000 progress changes. The counter must receive a
 
 - Verify the exact stapled build 28 on disposable Macs. Check the 1.0.0 marketing version and build separately, clean launch, upgrade and persisted grants from 27, mixed file identities, refresh and recovery. Keep private archives outside Git.
 - Distinguish source tests and StoreKit simulations from live provider, purchase, accessibility and offline evidence. Hold distribution for unresolved release gates.
+
+- RC30. In a 30-day History view, position three scans seconds apart at visibly different heights. Hover and click each visible marker and compare the exact scan ID with Choose scan. Moving away must preserve the pin. Preserve horizontal selection outside the marker hit area, keyboard traversal and comparison endpoints.

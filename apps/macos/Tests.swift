@@ -570,6 +570,16 @@ private final class MatrixWindow: NSWindow {
         cursor.choose(point)
         precondition(cursor.displayed(in: bursts)?.id == point.id && cursor.preview == nil)
       }
+      let dense = bursts.prefix(3).enumerated().map { i, point in
+        ScanTargets.Mark(position: CGPoint(x: 28 + CGFloat(i) / 10, y: CGFloat(100 - i * 40)),
+                         id: point.id, date: point.date)
+      }
+      for mark in dense {
+        let click = CGPoint(x: 28, y: mark.position.y + 2)
+        precondition(ScanTargets.hit(click, in: dense)?.id == mark.id)
+      }
+      precondition(ScanTargets.hit(.zero, in: []) == nil)
+      precondition(ScanTargets.hit(CGPoint(x: 28, y: 60), in: [dense[0], dense[2]])?.id == dense[0].id)
       print("RC14 burst gap and exact pin selection passed")
       let ranked = ScanInterval.biggest(samples)
       precondition(ranked.count == 3 && ranked.first?.contributor?.id == "Developer")
@@ -822,12 +832,12 @@ private final class MatrixWindow: NSWindow {
           store.selected = "History"
           try await settle()
           try snap("Trends" + sizeName)
+          func plot(_ view: NSView) -> ScanTargets.Surface? {
+            if let found = view as? ScanTargets.Surface { return found }
+            for child in view.subviews { if let found = plot(child) { return found } }
+            return nil
+          }
           if sizeName == "StandardLight" {
-            func plot(_ view: NSView) -> ScanTargets.Surface? {
-              if let found = view as? ScanTargets.Surface { return found }
-              for child in view.subviews { if let found = plot(child) { return found } }
-              return nil
-            }
             guard let target = plot(window.contentView!) else {
               print("Missing plot")
               exit(1)
@@ -968,6 +978,48 @@ private final class MatrixWindow: NSWindow {
               }
               print("RC04 persistent pointer targets passed", count)
             }
+          }
+          do {
+            let original = store.history
+            let fixture = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer {
+              store.history = original
+              try? FileManager.default.removeItem(at: fixture)
+            }
+            var cluster = ScanHistory(file: fixture, enabled: true)
+            cluster.erase()
+            cluster.enabled = true
+            cluster.days = 30
+            let anchor = Date().addingTimeInterval(-7 * 86400)
+            for i in 0...3 {
+              let bytes = UInt64(10 + (i % 3)) * 1_000_000
+              let report = Report(
+                breakdown: [:], reasons: [:], files: 1, bytes: bytes, links: 0,
+                usersSkipped: false, skipped: 0, volumes: 1,
+                categories: ["Documents": GroupSize(files: 1, bytes: bytes)],
+                issues: [], cancelled: false, complete: true, capacity: nil, available: nil)
+              cluster.record(report, scope: store.historyScope!,
+                date: anchor.addingTimeInterval(i == 3 ? 600000 : Double(i * 3)), token: cluster.epoch)
+            }
+            store.history = cluster
+            try await settle()
+            guard let chart = plot(window.contentView!), chart.marks.count == 4 else { exit(1) }
+            let dense = chart.marks.sorted { $0.date < $1.date }.prefix(3)
+            precondition(dense.last!.position.x - dense.first!.position.x < 1)
+            precondition(dense.first!.position.y > dense.last!.position.y + 14)
+            try snap("DenseHistory" + sizeName)
+            for mark in dense {
+              let local = CGPoint(x: dense.first!.position.x, y: mark.position.y)
+              let click = NSEvent.mouseEvent(with: .leftMouseDown,
+                location: chart.convert(local, to: nil), modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!
+              precondition(window.contentView?.superview?.hitTest(click.locationInWindow) === chart)
+              chart.mouseDown(with: click)
+              try await Task.sleep(for: .milliseconds(180))
+              precondition(plot(window.contentView!)?.selectedDate == mark.date)
+            }
+            print("RC30 vertically separated pins at one pixel passed", sizeName)
           }
           store.selected = "Applications"
           try await settle()

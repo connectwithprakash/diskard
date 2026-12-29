@@ -506,3 +506,9 @@ The second launch on macOS 26 reproduced a missing Command-W menu item seen on 1
 - StoreKitTest direct purchase injection immediately created a purchased record even with Ask to Buy enabled. For deferred flows use an isolated SKU, request a pending purchase via Product.purchase, require the pending state and then exercise approval and decline independently.
 - After a receipt reveals an item in Finder, check the foreground process before sending keyboard shortcuts. Log recovery assertions and app shutdown separately. A successful file restoration can coexist with a failed test teardown.
 - On both isolated Macs, Finder selected and restored the exact receipt item. Refocusing Diskard alone still left the receipt sheet open and teardown failed. Verify the receipt is present, activate Done, confirm dismissal and only then quit. Put Back was disabled in the macOS 26 fixture. Treat it as optional.
+
+## Independent build 28 handoff and History retest
+
+- Stage the private archive and build-specific notes before switching active Obsidian prompts. Keep original prompts, verify fresh reads and require a second digest check after sync. Local verification cannot confirm availability on the other Mac.
+- A date-only lookup can pass tests that click the plot midline while missing vertically separated points in a multi-day chart. Use plot coordinates for both hover and click, including a flipped AppKit view. RC30 exercises three marks separated by seconds at one horizontal pixel. Assert the actual hit view and pinned timestamp across six rendered sizes and appearances.
+- Freeze the signed review build. Track any follow-up fix on a separate branch. Never credit a running review with behavior observed only in later source tests.
