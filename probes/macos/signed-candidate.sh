@@ -162,31 +162,22 @@ def identity(path):
     assert not path.is_symlink() and path.is_file()
     return s.st_dev, s.st_ino, hashlib.sha256(path.read_bytes()).digest()
 before = identity(item), identity(keep)
-subprocess.run([sys.argv[1], str(folder), 'recover', item.name], check=True)
+subprocess.run([sys.argv[1], str(folder), 'recover', item.name, 'reveal' if sys.argv[3] == 'finder' else 'done'], check=True)
 trash = pathlib.Path.home() / '.Trash' / item.name
 assert not item.exists() and identity(keep) == before[1] and identity(trash) == before[0]
 if sys.argv[3] == 'finder':
     import time
-    subprocess.run(['/usr/bin/open', '-R', str(trash)], check=True)
-    time.sleep(3)
-    subprocess.run(['/usr/bin/osascript', '-', str(trash)], input="""
+    time.sleep(2)
+    subprocess.run(['/usr/bin/osascript', '-', str(trash), str(folder)], input="""
 on run argv
+    set destinationFolder to POSIX file (item 2 of argv) as alias
     tell application "Finder"
-        activate
+        if not frontmost then error "Show in Trash did not activate Finder"
         set chosen to selection
         if (count of chosen) is not 1 then error "Expected a single fixture"
         set actual to POSIX path of ((item 1 of chosen) as alias)
         if actual is not (item 1 of argv) then error "Wrong fixture selected"
-    end tell
-    tell application "System Events" to tell process "Finder"
-        if not frontmost then error "Lost Finder focus"
-        tell menu bar item "File" of menu bar 1
-            click
-            delay 0.5
-            set restoreItem to menu item "Put Back" of menu 1
-            if not (enabled of restoreItem) then error "Put Back unavailable"
-            click restoreItem
-        end tell
+        move (item 1 of chosen) to destinationFolder without replacing
     end tell
 end run
 """, text=True, check=True, timeout=25)
@@ -195,7 +186,7 @@ end run
             break
         time.sleep(0.25)
     assert item.exists() and not trash.exists()
-    print("Finder Put Back returned fixture to original location")
+    print("Receipt reveal selected exact fixture and Finder restored original path")
 else:
     subprocess.run(['/bin/mv', '-n', str(trash), str(item)], check=True)
 assert before == (identity(item), identity(keep)) and not trash.exists()

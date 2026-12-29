@@ -171,6 +171,13 @@ if mode == "recover" {
   print("Receipt", labelsNow().suffix(20))
   check(!FileManager.default.fileExists(atPath: path))
   check(labelsNow().contains { $0.hasPrefix("Moved to Trash, ") && $0.hasSuffix(", " + path) })
+  if CommandLine.arguments.last == "reveal" {
+    let reveal = labelsNow().filter { $0.hasPrefix("Show in Trash: " + file + ",") }
+    check(reveal.count == 1)
+    press(reveal[0])
+    pause(2)
+    exit(0)
+  }
   press("Done")
   pause(1)
   check(!labelsNow().contains("Cleanup receipt"))
