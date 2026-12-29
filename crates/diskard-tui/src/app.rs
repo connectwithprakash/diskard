@@ -50,9 +50,13 @@ pub struct DrillDownState {
 
 /// Scan immediate children of `path` and return entries sorted by size descending.
 fn scan_directory(path: &Path) -> Option<Vec<DrillDownEntry>> {
+    if path.is_symlink() {
+        return None;
+    }
     let read_dir = std::fs::read_dir(path).ok()?;
     let mut entries: Vec<DrillDownEntry> = read_dir
         .filter_map(|e| e.ok())
+        .filter(|entry| entry.file_type().is_ok_and(|kind| !kind.is_symlink()))
         .map(|entry| {
             let path = entry.path();
             let is_dir = path.is_dir();
@@ -133,7 +137,10 @@ impl DrillDownState {
     }
 
     pub fn total_size(&self) -> u64 {
-        self.entries.iter().map(|e| e.size_bytes).sum()
+        self.entries
+            .iter()
+            .map(|e| e.size_bytes)
+            .fold(0_u64, u64::saturating_add)
     }
 
     /// Current directory being viewed.
@@ -163,7 +170,7 @@ impl DrillDownState {
             .iter()
             .filter(|e| e.checked)
             .map(|e| e.size_bytes)
-            .sum()
+            .fold(0_u64, u64::saturating_add)
     }
 
     pub fn checked_paths(&self) -> Vec<(PathBuf, u64)> {
@@ -212,7 +219,10 @@ impl App {
     }
 
     pub fn total_reclaimable(&self) -> u64 {
-        self.findings.iter().map(|f| f.finding.size_bytes).sum()
+        self.findings
+            .iter()
+            .map(|f| f.finding.size_bytes)
+            .fold(0_u64, u64::saturating_add)
     }
 
     pub fn move_up(&mut self) {
@@ -249,7 +259,7 @@ impl App {
             .iter()
             .filter(|f| f.checked)
             .map(|f| f.finding.size_bytes)
-            .sum()
+            .fold(0_u64, u64::saturating_add)
     }
 
     pub fn checked_findings(&self) -> Vec<Finding> {

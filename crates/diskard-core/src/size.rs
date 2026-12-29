@@ -22,7 +22,7 @@ pub fn dir_size(path: &Path) -> u64 {
         .filter_map(|entry| entry.ok())
         .filter(|entry| entry.file_type().is_file())
         .map(|entry| entry.metadata().map(|m| m.len()).unwrap_or(0))
-        .sum()
+        .fold(0_u64, u64::saturating_add)
 }
 
 /// Return (total_bytes, free_bytes) for the filesystem containing `path`.

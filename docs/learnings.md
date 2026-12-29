@@ -488,3 +488,9 @@ The second launch on macOS 26 reproduced a missing Command-W menu item seen on 1
 
 - Trace the proposed diff through the actual workspace updater. Cargo publish = false prevents a registry release but the Rust updater still changed the private bridge from 0.9.0 to 0.4.0. Model version ownership independently from workspace membership.
 - Pin the action and exercise its updater against both a private-only change and a shared change. Parse a hypothetical merged title and body back into a tag in memory. Test the generated branch separately with read-only credentials, including the lockfile and package contents.
+
+## Agent-stack candidate lessons from the coordinated 1.0 rehearsal
+
+- Trace every filter to real producers. Synthetic recognizers can supply dates that built-in recognizers never populate. Exercise old folders containing new hidden children.
+- Resolve the fixture root before testing link refusal on macOS. Keep explicit negative cases for both a linked target and a linked ancestor. Compare terminal attributes before and after cancellation in a pseudo-terminal.
+- Test a one-time major bump with the pinned release library, then parse the real PR body again after editorial changes. Treat package validation, publication authorization and downstream install checks as distinct evidence.

@@ -416,7 +416,7 @@ fn test_cleaner_dry_run() {
 
 #[test]
 fn test_cleaner_permanent_delete_file() {
-    let tmp = TempDir::new().unwrap();
+    let tmp = TempDir::new_in(std::env::temp_dir().canonicalize().unwrap()).unwrap();
     let file_path = tmp.path().join("to_delete.txt");
     std::fs::write(&file_path, "goodbye").unwrap();
     assert!(file_path.exists());
@@ -441,7 +441,7 @@ fn test_cleaner_permanent_delete_file() {
 
 #[test]
 fn test_cleaner_permanent_delete_directory() {
-    let tmp = TempDir::new().unwrap();
+    let tmp = TempDir::new_in(std::env::temp_dir().canonicalize().unwrap()).unwrap();
     let dir_path = tmp.path().join("subdir");
     std::fs::create_dir(&dir_path).unwrap();
     std::fs::write(dir_path.join("a.txt"), "aaa").unwrap();
@@ -467,7 +467,7 @@ fn test_cleaner_permanent_delete_directory() {
 
 #[test]
 fn test_cleaner_nonexistent_path_is_not_a_success() {
-    let tmp = TempDir::new().unwrap();
+    let tmp = TempDir::new_in(std::env::temp_dir().canonicalize().unwrap()).unwrap();
     let findings = vec![Finding {
         path: tmp.path().join("missing"),
         category: Category::Generic,
@@ -492,7 +492,7 @@ fn test_cleaner_empty_findings() {
 
 #[test]
 fn test_cleaner_multiple_findings() {
-    let tmp = TempDir::new().unwrap();
+    let tmp = TempDir::new_in(std::env::temp_dir().canonicalize().unwrap()).unwrap();
     let f1 = tmp.path().join("f1.txt");
     let f2 = tmp.path().join("f2.txt");
     let f3 = tmp.path().join("f3.txt");
@@ -771,4 +771,91 @@ fn test_finding_serializable() {
     assert!(json.contains("\"size_bytes\":1024"));
     // last_modified is #[serde(skip)]
     assert!(!json.contains("last_modified"));
+}
+
+#[test]
+fn cleanup_filters_protect_descendants_and_require_known_age() {
+    let mut config = Config::default();
+    config.ignore.paths.push("/cache/keep".into());
+    assert!(config.is_path_ignored("/cache".as_ref()));
+    assert!(!config.is_path_ignored("/cache2".as_ref()));
+    let mut future = make_finding(
+        "/future".into(),
+        Category::Generic,
+        RiskLevel::Safe,
+        1,
+        None,
+    );
+    future.last_modified = Some(SystemTime::now() + Duration::from_secs(3600));
+    let missing = make_finding(
+        "/unknown".into(),
+        Category::Generic,
+        RiskLevel::Safe,
+        u64::MAX,
+        None,
+    );
+    let recs = fake_recognizers(vec![(Category::Generic, vec![future, missing])]);
+    assert_eq!(
+        scanner::scan(&recs, &config, &ScanOptions::default()).total_reclaimable,
+        u64::MAX
+    );
+    let options = ScanOptions {
+        older_than: Some(Duration::from_secs(1)),
+        ..Default::default()
+    };
+    assert!(scanner::scan(&recs, &config, &options).findings.is_empty());
+}
+
+#[cfg(unix)]
+#[test]
+fn refuse_linked_targets_and_ancestors() {
+    let tmp = TempDir::new().unwrap();
+    let dir = tmp.path().canonicalize().unwrap();
+    let real = dir.join("real");
+    let alias = dir.join("alias");
+    std::fs::create_dir(&real).unwrap();
+    std::fs::write(real.join("keep"), "test").unwrap();
+    std::os::unix::fs::symlink(&real, &alias).unwrap();
+    for path in [alias.join("keep"), alias, real.join("../real/keep")] {
+        assert!(cleaner::delete_path(&path, DeleteMode::Permanent).is_err());
+    }
+    assert!(real.join("keep").exists());
+}
+
+#[test]
+fn age_filter_checks_real_descendants_without_aggregate_timestamp() {
+    let tmp = TempDir::new().unwrap();
+    let root = tmp.path().canonicalize().unwrap();
+    let hidden = root.join(".new");
+    std::fs::write(&hidden, "new").unwrap();
+    let old = SystemTime::now() - Duration::from_secs(7200);
+    std::fs::File::open(&root)
+        .unwrap()
+        .set_modified(old)
+        .unwrap();
+    let recs = fake_recognizers(vec![(
+        Category::Generic,
+        vec![make_finding(
+            root,
+            Category::Generic,
+            RiskLevel::Safe,
+            3,
+            None,
+        )],
+    )]);
+    let options = ScanOptions {
+        older_than: Some(Duration::from_secs(3600)),
+        ..Default::default()
+    };
+    let count = || {
+        scanner::scan(&recs, &Config::default(), &options)
+            .findings
+            .len()
+    };
+    assert_eq!(count(), 0);
+    std::fs::File::open(hidden)
+        .unwrap()
+        .set_modified(old)
+        .unwrap();
+    assert_eq!(count(), 1);
 }

@@ -14,9 +14,18 @@ fn main() -> anyhow::Result<()> {
         env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn")).init();
     }
 
+    anyhow::ensure!(
+        !matches!(cli.format, cli::OutputFormat::Json)
+            || matches!(cli.command, Some(Command::Scan { .. })),
+        "JSON output requires scan"
+    );
     // Handle `diskard -i` shortcut
     #[cfg(feature = "tui")]
     if cli.interactive {
+        anyhow::ensure!(
+            cli.command.is_none(),
+            "Use -i alone or interactive with filters"
+        );
         return run_interactive(None, None);
     }
 
@@ -56,7 +65,7 @@ fn main() -> anyhow::Result<()> {
         },
         #[cfg(feature = "tui")]
         Command::Interactive { risk, category } => {
-            run_interactive(Some(risk), category)?;
+            run_interactive(risk, category)?;
         }
         Command::Completions { shell } => {
             let mut cmd = Cli::command();
@@ -81,13 +90,18 @@ fn run_interactive(
     let options = ScanOptions {
         max_risk: risk
             .map(|r| r.to_risk_level())
-            .unwrap_or(diskard_core::finding::RiskLevel::Moderate),
+            .unwrap_or_else(|| config.max_risk()),
+        min_size: config.defaults.min_size,
         category: category.map(|c| c.to_category()),
         ..Default::default()
     };
 
     println!("Scanning...");
     let result = scanner::scan(&recognizers, &config, &options);
+    anyhow::ensure!(
+        result.errors.is_empty(),
+        "Incomplete scan. Run diskard scan to review errors before cleanup."
+    );
     diskard_tui::run(result.findings)?;
     Ok(())
 }

@@ -89,14 +89,27 @@ pub fn scan(
             return false;
         }
         if let Some(max_age) = options.older_than {
-            if let Some(modified) = f.last_modified {
-                if let Ok(age) = now.duration_since(modified) {
-                    if age < max_age {
-                        return false;
-                    }
-                }
+            let old = |time| now.duration_since(time).is_ok_and(|age| age >= max_age);
+            if let Some(time) = f.last_modified {
+                return old(time);
             }
-            // If no last_modified, include it (we can't determine age)
+            // Built-in recognizers do not supply aggregate timestamps. Check the
+            // entire candidate only when requested, including hidden descendants.
+            return f.path.is_absolute()
+                && !f.path.is_symlink()
+                && jwalk::WalkDir::new(&f.path)
+                    .skip_hidden(false)
+                    .follow_links(false)
+                    .into_iter()
+                    .all(|entry| {
+                        entry.is_ok_and(|e| {
+                            !e.file_type().is_symlink()
+                                && e.path()
+                                    .symlink_metadata()
+                                    .and_then(|m| m.modified())
+                                    .is_ok_and(old)
+                        })
+                    });
         }
         true
     });
@@ -108,7 +121,10 @@ pub fn scan(
         SortOrder::Category => findings.sort_by_cached_key(|a| a.category.to_string()),
     }
 
-    let total_reclaimable = findings.iter().map(|f| f.size_bytes).sum();
+    let total_reclaimable = findings
+        .iter()
+        .map(|f| f.size_bytes)
+        .fold(0_u64, u64::saturating_add);
 
     ScanResult {
         findings,

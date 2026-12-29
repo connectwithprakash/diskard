@@ -305,3 +305,9 @@ While a refresh runs, publish 1,000 progress changes. The counter must receive a
 - RC27. In an empty hosted account, select one generated large file by name and folder. Cancel and verify both files survive. Recheck only that item, move once, restore by identity without replacement and verify both hashes.
 - RC28. Grant only a generated folder in build 25, replace at the same path with build 26, add a marker and rescan without another picker. Require the new count.
 - RC29 (Q10a). On a disposable hosted Mac, grant a generated folder with two equal-sized Unicode documents in a deep path and a hard-linked source file. Verify exactly three identities and 16 bytes in the signed app with no cleanup selection. Add a marker and require exactly four files and 17 bytes. Verify original files and link identity independently.
+
+## Coordinated 1.0 launch
+
+- As a script author I can distinguish invalid options, incomplete scans and failed cleanup. JSON scans preserve existing keys. Unsafe age and size inputs cannot broaden cleanup.
+- As a terminal user I can cancel without losing my settings, terminal state or ignored descendants. Drill-down skips symbolic links.
+- As a Rust consumer I can review the stability boundary and migrate all three packages together. Rehearsing 1.0.0 must leave Mac build metadata, tags and registries untouched.

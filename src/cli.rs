@@ -17,7 +17,7 @@ pub struct Cli {
     #[arg(short = 'i', long = "interactive", global = true)]
     pub interactive: bool,
 
-    /// Output format
+    /// Scan output format (JSON requires scan)
     #[arg(long, global = true, default_value = "table")]
     pub format: OutputFormat,
 
@@ -31,8 +31,8 @@ pub enum Command {
     /// Scan for reclaimable disk space
     Scan {
         /// Maximum risk level to show
-        #[arg(long, short, default_value = "moderate")]
-        risk: RiskFilter,
+        #[arg(long, short)]
+        risk: Option<RiskFilter>,
 
         /// Minimum size to report (e.g., "10MB", "1GB")
         #[arg(long)]
@@ -98,8 +98,8 @@ pub enum Command {
     #[cfg(feature = "tui")]
     Interactive {
         /// Maximum risk level to show
-        #[arg(long, short, default_value = "moderate")]
-        risk: RiskFilter,
+        #[arg(long, short)]
+        risk: Option<RiskFilter>,
 
         /// Filter by category
         #[arg(long, short)]
