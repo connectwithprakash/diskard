@@ -30,7 +30,19 @@ def smoke_test():
         fixture.parent.mkdir()
         fixture.write_bytes(b"fixture")
         env = dict(os.environ, HOME=home, XDG_CONFIG_HOME=home, TERM="xterm-256color")
+        def cli(*args):
+            return subprocess.run([binary, *args], cwd=home, env=env, capture_output=True)
+        assert cli("config", "init").returncode == 0
+        config = Path(cli("config", "path").stdout.decode().strip())
+        assert Path(home).resolve() in config.resolve().parents
+        original = config.read_bytes() + b"\n# retained\n"
+        config.write_bytes(original)
+        assert cli("config", "init").returncode != 0
+        assert config.read_bytes() == original
+        for args in [("-i", "clean", "--dry-run"), ("clean", "--dry-run", "--format", "json")]:
+            assert cli(*args).returncode != 0
         master, slave = pty.openpty()
+        initial = termios.tcgetattr(slave)
         try:
             fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 36, 128, 0, 0))
             with subprocess.Popen(
@@ -44,6 +56,7 @@ def smoke_test():
                     wait_for(master, b"Move to Trash")
                     os.write(master, b"nq")
                     assert process.wait(timeout=5) == 0
+                    assert termios.tcgetattr(slave) == initial
                     assert fixture.read_bytes() == b"fixture"
                 finally:
                     if process.poll() is None:

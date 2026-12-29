@@ -34,6 +34,10 @@ pub fn run(
     };
 
     let result = scanner::scan(&recognizers, &config, &options);
+    anyhow::ensure!(
+        result.errors.is_empty(),
+        "Incomplete scan. Run diskard scan to review errors before cleanup."
+    );
 
     if result.findings.is_empty() {
         println!("{}", style("Nothing to clean.").dim());
@@ -126,8 +130,9 @@ pub fn run(
             clean_result.errors.len(),
         );
         for (path, err) in &clean_result.errors {
-            println!("    {} — {}", style(path).red(), err);
+            eprintln!("    {}: {}", style(path).red(), err);
         }
+        anyhow::bail!("Cleanup incomplete");
     }
 
     Ok(())

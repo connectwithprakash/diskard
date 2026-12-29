@@ -61,7 +61,11 @@ impl Config {
     /// Load config from the default path, falling back to defaults if not found.
     pub fn load() -> Result<Self> {
         match Self::path() {
-            Some(path) if path.exists() => Self::load_from(&path),
+            Some(path) => match path.symlink_metadata() {
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
+                Err(e) => Err(Error::io(path, e)),
+                Ok(_) => Self::load_from(&path),
+            },
             _ => Ok(Self::default()),
         }
     }
@@ -82,7 +86,10 @@ impl Config {
         }
         let content =
             toml::to_string_pretty(&Config::default()).map_err(|e| Error::Config(e.to_string()))?;
-        std::fs::write(&path, content).map_err(|e| Error::io(&path, e))?;
+        use std::io::Write;
+        std::fs::File::create_new(&path)
+            .and_then(|mut file| file.write_all(content.as_bytes()))
+            .map_err(|e| Error::io(&path, e))?;
         Ok(path)
     }
 
@@ -100,11 +107,11 @@ impl Config {
         !self.recognizers.disabled.contains(id)
     }
 
-    /// Check if a path is ignored.
+    /// Protect both ignored paths and candidates that would remove them recursively.
     pub fn is_path_ignored(&self, path: &Path) -> bool {
         self.ignore
             .paths
             .iter()
-            .any(|ignored| path.starts_with(ignored))
+            .any(|ignored| path.starts_with(ignored) || ignored.starts_with(path))
     }
 }

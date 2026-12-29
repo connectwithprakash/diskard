@@ -65,10 +65,32 @@ fn clean_with(
 
 /// Delete a single path using the specified mode.
 pub fn delete_path(path: &Path, mode: DeleteMode) -> Result<()> {
+    if !matches!(mode, DeleteMode::DryRun) {
+        if !path.is_absolute()
+            || path.file_name().is_none()
+            || path
+                .components()
+                .any(|c| c == std::path::Component::ParentDir)
+            || dirs::home_dir().as_deref() == Some(path)
+        {
+            return Err(Error::Config(
+                "Expected an absolute, non-root cleanup target".into(),
+            ));
+        }
+        for part in path.ancestors() {
+            if part
+                .symlink_metadata()
+                .map_err(|e| Error::io(part, e))?
+                .is_symlink()
+            {
+                return Err(Error::Config(
+                    "Refusing cleanup through a symbolic link".into(),
+                ));
+            }
+        }
+    }
     match mode {
         DeleteMode::Trash => {
-            // A missing path cannot count as a successful move.
-            path.symlink_metadata().map_err(|e| Error::io(path, e))?;
             trash::delete(path).map_err(|e| Error::Trash(e.to_string()))?;
         }
         DeleteMode::Permanent => {

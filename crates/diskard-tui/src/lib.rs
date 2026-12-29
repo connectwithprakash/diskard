@@ -19,7 +19,14 @@ pub fn run(findings: Vec<Finding>) -> io::Result<()> {
         return Ok(());
     }
 
+    struct Restore;
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            let _ = tui::restore();
+        }
+    }
     let mut terminal = tui::init()?;
+    let restore = Restore;
     let mut app = App::new(findings);
 
     loop {
@@ -74,7 +81,10 @@ pub fn run(findings: Vec<Finding>) -> io::Result<()> {
         }
 
         // Handle events
-        if let Some(evt) = event::poll(Duration::from_millis(100)) {
+        let Some(evt) = event::poll(Duration::from_millis(100)) else {
+            return Err(io::Error::other("Terminal input failed"));
+        };
+        {
             match evt {
                 event::Event::Key(key) if key.kind == KeyEventKind::Press => {
                     app.status_message = None;
@@ -174,7 +184,7 @@ pub fn run(findings: Vec<Finding>) -> io::Result<()> {
                                     for (path, size) in &to_delete {
                                         match cleaner::delete_path(path, DeleteMode::Trash) {
                                             Ok(()) => {
-                                                deleted += size;
+                                                deleted = deleted.saturating_add(*size);
                                                 count += 1;
                                             }
                                             Err(_) => err_count += 1,
@@ -238,6 +248,7 @@ pub fn run(findings: Vec<Finding>) -> io::Result<()> {
     }
 
     tui::restore()?;
+    std::mem::forget(restore);
     if app.findings.is_empty() {
         if let Some(message) = app.status_message {
             println!("{message}");

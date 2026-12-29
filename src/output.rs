@@ -69,9 +69,10 @@ pub fn print_table(result: &ScanResult) {
 }
 
 /// Print scan results as JSON.
-pub fn print_json(result: &ScanResult) {
+pub fn print_json(result: &ScanResult) -> serde_json::Result<()> {
+    let findings = serde_json::to_value(&result.findings)?;
     let output = serde_json::json!({
-        "findings": result.findings,
+        "findings": findings,
         "estimated_bytes": result.total_reclaimable,
         // Preserve the original fields for v0.2 consumers.
         "total_reclaimable_bytes": result.total_reclaimable,
@@ -79,5 +80,6 @@ pub fn print_json(result: &ScanResult) {
         "scan_duration_ms": result.scan_duration.as_millis(),
         "errors": result.errors,
     });
-    println!("{}", serde_json::to_string_pretty(&output).unwrap());
+    println!("{}", serde_json::to_string_pretty(&output)?);
+    Ok(())
 }
