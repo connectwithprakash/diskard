@@ -483,3 +483,8 @@ The second launch on macOS 26 reproduced a missing Command-W menu item seen on 1
 - Separate a catalog of repeatable checks from the release decision. Document the risk, environment, relevant evidence and exact missing observation. Repeat affected checks and their safety controls. Reopen the broader suite when a shared dependency changes.
 - Test scan accounting with known byte sizes, two names for one inode and a new marker. Verify the originals independently. One granted tree with a hard link cannot prove overlapping grant behavior.
 - After separate jobs repeatedly expired without starting, a combined macOS 15 workflow ran all checks on its second attempt. Keep step-level results. A passing local StoreKit simulation does not confirm the product configured in App Store Connect.
+
+### Release automation and agent-stack proposals
+
+- Trace the proposed diff through the actual workspace updater. Cargo publish = false prevents a registry release but the Rust updater still changed the private bridge from 0.9.0 to 0.4.0. Model version ownership independently from workspace membership.
+- Pin the action and exercise its updater against both a private-only change and a shared change. Parse a hypothetical merged title and body back into a tag in memory. Test the generated branch separately with read-only credentials, including the lockfile and package contents.

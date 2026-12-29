@@ -19,10 +19,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
       - run: cargo fmt --all --check
+      - name: Check Rust versions before release automation
+        run: |
+          if git diff --quiet HEAD^ HEAD -- .release-please-manifest.json; then
+            python3 tests/release_versions.py
+          else
+            python3 tests/release_versions.py --base HEAD^
+          fi
+      - name: Rehearse Rust proposal and tag parsing offline with fixture commits
+        run: |
+          npm install --prefix "$RUNNER_TEMP/preview" --no-audit --no-fund --ignore-scripts release-please@17.3.0
+          NODE_PATH="$RUNNER_TEMP/preview/node_modules" node tests/release_preview.cjs
 
   clippy:
     name: Clippy

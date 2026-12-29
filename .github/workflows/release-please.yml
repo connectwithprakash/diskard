@@ -20,15 +20,35 @@ jobs:
   release-please:
     needs: verify
     outputs:
+      proposal: ${{ steps.release.outputs.pr && fromJSON(steps.release.outputs.pr).number }}
       created: ${{ steps.release.outputs.release_created }}
       tag: ${{ steps.release.outputs.tag_name }}
     runs-on: ubuntu-latest
 
     steps:
-      - uses: googleapis/release-please-action@v4
+      - uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4, release-please 17.3.0
         id: release
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+
+  preview:
+    needs: release-please
+    if: needs.release-please.outputs.proposal != '' && needs.release-please.outputs.created != 'true'
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: refs/pull/${{ needs.release-please.outputs.proposal }}/head
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Verify generated proposal without publishing
+        run: |
+          git show "$GITHUB_SHA:tests/release_versions.py" > "$RUNNER_TEMP/check.py"
+          python3 "$RUNNER_TEMP/check.py" --base "$GITHUB_SHA"
+          cargo package --locked -p diskard-core -p diskard-tui -p diskard
 
   distribute:
     needs: release-please

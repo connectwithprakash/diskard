@@ -2,13 +2,56 @@
   "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
   "packages": {
     ".": {
-      "release-type": "rust",
+      "release-type": "simple",
+      "pull-request-header": "Rust CLI and libraries only. Merging publishes three crates and CLI downloads. Mac app versions and builds are managed separately. Review shared-engine changes even when their commit scope is mac.",
       "component": "diskard",
       "include-component-in-tag": false,
       "bump-minor-pre-major": true,
       "extra-files": [
-        "crates/diskard-core/Cargo.toml",
-        "crates/diskard-tui/Cargo.toml"
+        {
+          "type": "toml",
+          "path": "Cargo.toml",
+          "jsonpath": "$.package.version"
+        },
+        {
+          "type": "toml",
+          "path": "Cargo.toml",
+          "jsonpath": "$.dependencies.diskard-core.version"
+        },
+        {
+          "type": "toml",
+          "path": "Cargo.toml",
+          "jsonpath": "$.dependencies.diskard-tui.version"
+        },
+        {
+          "type": "toml",
+          "path": "crates/diskard-core/Cargo.toml",
+          "jsonpath": "$.package.version"
+        },
+        {
+          "type": "toml",
+          "path": "crates/diskard-tui/Cargo.toml",
+          "jsonpath": "$.package.version"
+        },
+        {
+          "type": "toml",
+          "path": "crates/diskard-tui/Cargo.toml",
+          "jsonpath": "$.dependencies.diskard-core.version"
+        },
+        {
+          "type": "toml",
+          "path": "Cargo.lock",
+          "jsonpath": "$.package[?(@.name.value==\"diskard\" || @.name.value==\"diskard-core\" || @.name.value==\"diskard-tui\")].version"
+        }
+      ],
+      "version-file": "cli-version.txt",
+      "exclude-paths": [
+        "apps",
+        "probes",
+        "prototype",
+        "design",
+        "docs",
+        ".github"
       ]
     }
   }
