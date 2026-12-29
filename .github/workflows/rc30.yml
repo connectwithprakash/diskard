@@ -1,0 +1,28 @@
+name: History pointer verification
+on:
+  push:
+    branches: [validation/mac-history-rc30]
+permissions:
+  contents: read
+jobs:
+  history:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Verify History against the exact follow-up source
+        run: |
+          set -eo pipefail
+          bash apps/macos/build.sh --offline-test | tee "$RUNNER_TEMP/native.log"
+          for size in Compact Medium Standard; do
+            for theme in Light Dark; do
+              grep -Fx "RC30 vertically separated pins at one pixel passed $size$theme" "$RUNNER_TEMP/native.log"
+            done
+          done
