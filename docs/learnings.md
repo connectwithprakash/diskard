@@ -494,3 +494,5 @@ The second launch on macOS 26 reproduced a missing Command-W menu item seen on 1
 - Trace every filter to real producers. Synthetic recognizers can supply dates that built-in recognizers never populate. Exercise old folders containing new hidden children.
 - Resolve the fixture root before testing link refusal on macOS. Keep explicit negative cases for both a linked target and a linked ancestor. Compare terminal attributes before and after cancellation in a pseudo-terminal.
 - Test a one-time major bump with the pinned release library, then parse the real PR body again after editorial changes. Treat package validation, publication authorization and downstream install checks as distinct evidence.
+
+- Inspect the Cargo package file list before a release. A clean secret scan can still leave machine paths, agent configuration and unrelated prototype assets in an archive. Use a positive list and check mandatory files.
