@@ -496,3 +496,12 @@ The second launch on macOS 26 reproduced a missing Command-W menu item seen on 1
 - Test a one-time major bump with the pinned release library, then parse the real PR body again after editorial changes. Treat package validation, publication authorization and downstream install checks as distinct evidence.
 
 - Inspect the Cargo package file list before a release. A clean secret scan can still leave machine paths, agent configuration and unrelated prototype assets in an archive. Use a positive list and check mandatory files.
+
+## Private Mac candidate rehearsals
+
+- Pin the marketing version alongside the build, digest and team. An app can pass signature checks while carrying the wrong marketing version. Use the final stapled ZIP for all remote tests. The preview ZIP may have the same name.
+- Compare hosted scenario inputs with the shell dispatch guard. The mixed fixture had a working body but the shared script rejected its name. Recheck both dispatch and observed fixture results.
+- Keep observations separate from job exit status. A completed VoiceOver probe can contain a timed-out Apple event. Require observed identity, focus, totals and recovery speech before rating traversal.
+- Distinguish restoring bytes with a filesystem move from using Finder Put Back. Check a single selected generated path before invoking the menu. Compare inode, digest and an untouched neighbor afterward.
+- StoreKitTest direct purchase injection immediately created a purchased record even with Ask to Buy enabled. For deferred flows use an isolated SKU, request a pending purchase via Product.purchase, require the pending state and then exercise approval and decline independently.
+- After a receipt reveals an item in Finder, check the foreground process before sending keyboard shortcuts. Log recovery assertions and app shutdown separately. A successful file restoration can coexist with a failed test teardown.

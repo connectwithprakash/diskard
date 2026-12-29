@@ -9,6 +9,14 @@
    "productID":"org.diskard.Mac.tip.coffee",
    "referenceName":"Test tip",
    "type":"Consumable"
+ }, {
+   "displayPrice":"0.99",
+   "familyShareable":false,
+   "internalID":"1234567891",
+   "localizations":[{"description":"One-time simulated contribution","displayName":"Deferred fixture","locale":"en_US"}],
+   "productID":"org.diskard.TipHost.deferred.fixture",
+   "referenceName":"Deferred fixture",
+   "type":"Consumable"
  }],
  "settings":{"_locale":"en_US","_storefront":"USA"},
  "subscriptionGroups":[],
