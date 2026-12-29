@@ -2,7 +2,7 @@
 # Only for clean, disposable hosted Macs. No user-selected file access or moves outside generated fixtures.
 set -euo pipefail
 [[ ${RUNNER_ENVIRONMENT:-} == github-hosted && ${RUNNER_OS:-} == macOS && $(uname -m) == arm64 ]]
-[[ $1 == upgrade || $1 == clean || $1 == scan || $1 == recovery || $1 == migrate || $1 == mixed || $1 == speech ]]
+[[ $1 == upgrade || $1 == clean || $1 == scan || $1 == recovery || $1 == migrate || $1 == mixed || $1 == speech || $1 == finder ]]
 sw_vers
 spctl --status
 work=$(mktemp -d "$RUNNER_TEMP/diskard-signed.XXXXXXXX")
@@ -138,7 +138,7 @@ MIXED
   quit_app
   exit 0
 fi
-if [[ $1 == recovery ]]; then
+if [[ $1 == recovery || $1 == finder ]]; then
   [[ $HOME == /Users/runner && -d "$HOME/Downloads" && ! -L "$HOME/Downloads" ]]
   swiftc probes/macos/SignedScan.swift -o "$work/drive"
   fixture=$(mktemp -d "$HOME/Downloads/diskard-signed.XXXXXXXX")/Fixture
@@ -146,7 +146,7 @@ if [[ $1 == recovery ]]; then
   open -n "$app"
   sleep 4
   check_pid
-  python3 - "$work/drive" "$fixture" <<'PY'
+  python3 - "$work/drive" "$fixture" "$1" <<'PY'
 import hashlib, pathlib, subprocess, sys, uuid
 folder = pathlib.Path(sys.argv[2])
 assert folder.resolve() == folder and folder.parent.parent == pathlib.Path.home() / 'Downloads'
@@ -165,7 +165,39 @@ before = identity(item), identity(keep)
 subprocess.run([sys.argv[1], str(folder), 'recover', item.name], check=True)
 trash = pathlib.Path.home() / '.Trash' / item.name
 assert not item.exists() and identity(keep) == before[1] and identity(trash) == before[0]
-subprocess.run(['/bin/mv', '-n', str(trash), str(item)], check=True)
+if sys.argv[3] == 'finder':
+    import time
+    subprocess.run(['/usr/bin/open', '-R', str(trash)], check=True)
+    time.sleep(3)
+    subprocess.run(['/usr/bin/osascript', '-', str(trash)], input="""
+on run argv
+    tell application "Finder"
+        activate
+        set chosen to selection
+        if (count of chosen) is not 1 then error "Expected a single fixture"
+        set actual to POSIX path of ((item 1 of chosen) as alias)
+        if actual is not (item 1 of argv) then error "Wrong fixture selected"
+    end tell
+    tell application "System Events" to tell process "Finder"
+        if not frontmost then error "Lost Finder focus"
+        tell menu bar item "File" of menu bar 1
+            click
+            delay 0.5
+            set restoreItem to menu item "Put Back" of menu 1
+            if not (enabled of restoreItem) then error "Put Back unavailable"
+            click restoreItem
+        end tell
+    end tell
+end run
+""", text=True, check=True, timeout=25)
+    for _ in range(30):
+        if item.exists():
+            break
+        time.sleep(0.25)
+    assert item.exists() and not trash.exists()
+    print("Finder Put Back returned fixture to original location")
+else:
+    subprocess.run(['/bin/mv', '-n', str(trash), str(item)], check=True)
 assert before == (identity(item), identity(keep)) and not trash.exists()
 print('Restored same inode and SHA256, unselected file unchanged')
 PY

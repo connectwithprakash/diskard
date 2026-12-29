@@ -1,18 +1,18 @@
 name: Private signed Mac verification
 on:
   push:
-    branches: [validation/mac-signed-b28]
+    branches: [validation/mac-finder-b28]
 permissions: {}
 jobs:
   verify:
-    if: github.repository == 'connectwithprakash/diskard' && github.event_name == 'push' && github.ref_name == 'validation/mac-signed-b28'
+    if: github.repository == 'connectwithprakash/diskard' && github.event_name == 'push' && github.ref_name == 'validation/mac-finder-b28'
     permissions:
       contents: write # GitHub restricts unpublished draft assets to push access.
     strategy:
       fail-fast: false
       matrix:
         image: [macos-15, macos-26]
-        scenario: [clean, migrate, recovery, scan, upgrade, mixed, speech]
+        scenario: [finder]
     runs-on: ${{ matrix.image }}
     timeout-minutes: 7
     steps:
