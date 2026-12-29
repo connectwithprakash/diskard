@@ -24,11 +24,7 @@ jobs:
       - name: Check release tag against all published packages
         env:
           TAG: ${{ inputs.tag }}
-        run: |
-          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          cargo metadata --locked --no-deps --format-version 1 |
-            jq -e --arg v "${TAG#v}" '[.packages[] | select(.publish != [])] |
-              length == 3 and all(.version == $v)'
+        run: python3 tests/release_versions.py --tag "$TAG"
 
   build:
     name: Build (${{ matrix.target }})
