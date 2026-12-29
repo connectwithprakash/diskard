@@ -311,3 +311,8 @@ While a refresh runs, publish 1,000 progress changes. The counter must receive a
 - As a script author I can distinguish invalid options, incomplete scans and failed cleanup. JSON scans preserve existing keys. Unsafe age and size inputs cannot broaden cleanup.
 - As a terminal user I can cancel without losing my settings, terminal state or ignored descendants. Drill-down skips symbolic links.
 - As a Rust consumer I can review the stability boundary and migrate all three packages together. Rehearsing 1.0.0 must leave Mac build metadata, tags and registries untouched.
+
+## Mac 1.0 candidate acceptance
+
+- Verify the exact stapled build 28 on disposable Macs. Check the 1.0.0 marketing version and build separately, clean launch, upgrade and persisted grants from 27, mixed file identities, refresh and recovery. Keep private archives outside Git.
+- Distinguish source tests and StoreKit simulations from live provider, purchase, accessibility and offline evidence. Hold distribution for unresolved release gates.

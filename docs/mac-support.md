@@ -1,6 +1,6 @@
 # Diskard for Mac support and privacy
 
-This guide covers the direct-download Apple Silicon build of Diskard 0.9.0. The deployment target is macOS 14. Use Try Demo to practice with fictional files. Demo cleanup changes only the simulation.
+This guide covers Diskard for Mac 1.0.0 for Apple Silicon. The deployment target is macOS 14. Use Try Demo to practice with fictional files. Demo cleanup changes only the simulation.
 
 ## Reading a scan
 
@@ -8,7 +8,7 @@ Choose the locations you want to measure. If a location is skipped, its size is 
 
 ## Reviewing cleanup
 
-Review the full paths and the copy you intend to keep before confirming a move. If you chose the wrong item, leave Trash intact and check the receipt. Use the recovery action if available, or locate the item in Finder's Trash and use Put Back when offered. Check its original location before retrying any failed item. A move to Trash may leave disk usage unchanged.
+Review the full paths and the copy you intend to keep before confirming a move. If you chose the wrong item, leave Trash intact and check the receipt. Note the original folder on the receipt. Choose Show in Trash when available, or open Trash in Finder and check the file name and size. Drag the item back to its original folder. If Finder offers Put Back, you can use it instead. Keep both copies if a name is already taken. Verify the recovered file and rescan before retrying any failed item. A move to Trash may leave disk usage unchanged.
 
 ## What stays on your Mac
 
@@ -18,7 +18,7 @@ Diskard processes storage scans locally. File names and paths appear in results.
 - Remember last summary is separate. Turn it off if you do not want the summary saved.
 - Hidden suggestions use local fingerprints. Restore all suggestions clears those exclusions. Erasing history does not change your files, last summary or exclusions.
 
-The app does not need a Diskard account. Opening the project link uses your browser. Apple handles optional StoreKit requests. Tips do not unlock features. Your cloud provider may separately manage synchronized folders.
+The app does not need a Diskard account. Opening the project link uses your browser. Apple handles optional StoreKit requests. All features are free. If the store is unavailable, you can continue without tipping. Your cloud provider may separately manage synchronized folders.
 
 ## Getting help
 
