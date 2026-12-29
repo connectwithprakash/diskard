@@ -16,3 +16,35 @@ final class TipChecks: XCTestCase {
     print("EX05 StoreKitTest consumable simulation finished")
   }
 }
+
+extension TipChecks {
+  @MainActor func testDeferredTipDecisions() async throws {
+    let url = try XCTUnwrap(Bundle.main.url(forResource: "Tips", withExtension: "storekit"))
+    let session = try SKTestSession(contentsOf: url)
+    session.clearTransactions()
+    session.disableDialogs = true
+    session.askToBuyEnabled = true
+    defer {
+      session.askToBuyEnabled = false
+      session.clearTransactions()
+    }
+    let id = "org.diskard.Mac.tip.coffee"
+    let missing = try await Product.products(for: [id + ".missing"])
+    XCTAssertTrue(missing.isEmpty)
+    for approve in [false, true] {
+      session.clearTransactions()
+      try session.buyProduct(productIdentifier: id)
+      let pending = try XCTUnwrap(session.allTransactions().first)
+      XCTAssertTrue(pending.pendingAskToBuyConfirmation)
+      XCTAssertNotEqual(pending.state, .purchased)
+      if approve {
+        try session.approveAskToBuyTransaction(identifier: pending.identifier)
+      } else {
+        try session.declineAskToBuyTransaction(identifier: pending.identifier)
+      }
+      let purchases = session.allTransactions().filter { $0.state == .purchased }
+      XCTAssertEqual(purchases.map(\.productIdentifier), approve ? [id] : [])
+    }
+    print("EX05 simulated missing product, pending, decline and approval passed")
+  }
+}
