@@ -567,16 +567,17 @@ struct HistoryView: View {
           GeometryReader { geometry in
             if let anchor = proxy.plotFrame {
               let plot = geometry[anchor]
-              ScanTargets(
-                locations: points.compactMap { point in
-                  proxy.position(forX: point.date).map { ($0, point.id, point.date) }
-                }, cursor: $selection.pin, step: step
-              )
+              let marks = points.compactMap { point -> ScanTargets.Mark? in
+                guard let x = proxy.position(forX: point.date),
+                  let y = proxy.position(forY: Double(point.total) - offset)
+                else { return nil }
+                return ScanTargets.Mark(position: CGPoint(x: x, y: y), id: point.id, date: point.date)
+              }
+              ScanTargets(marks: marks, selection: $selection, step: step)
               .frame(width: plot.width, height: plot.height)
               .onContinuousHover { phase in
-                if case .active(let location) = phase, let date: Date = proxy.value(atX: location.x)
-                {
-                  selection.preview = Self.nearest(date, in: points)?.id
+                if case .active(let location) = phase {
+                  selection.preview = ScanTargets.hit(location, in: marks)?.id
                 } else {
                   selection.preview = nil
                 }
@@ -641,8 +642,24 @@ struct HistoryView: View {
 
 // Map to measured points in plot coordinates. Never infer a value between scans.
 struct ScanTargets: NSViewRepresentable {
-  let locations: [(CGFloat, UUID, Date)]
-  @Binding var cursor: UUID?
+  struct Mark {
+    let position: CGPoint
+    let id: UUID
+    let date: Date
+  }
+
+  static func hit(_ location: CGPoint, in marks: [Mark]) -> Mark? {
+    // Prefer the visible symbol. Away from symbols retain time-axis scrubbing.
+    func distance(_ mark: Mark) -> CGFloat {
+      hypot(mark.position.x - location.x, mark.position.y - location.y)
+    }
+    guard let nearest = marks.min(by: { distance($0) < distance($1) }) else { return nil }
+    if distance(nearest) <= 7 { return nearest }
+    return marks.min { abs($0.position.x - location.x) < abs($1.position.x - location.x) }
+  }
+
+  let marks: [Mark]
+  @Binding var selection: HistorySelection
   let step: (Int) -> Void
   final class Surface: NSView {
     var selectedDate: Date?
@@ -657,17 +674,23 @@ struct ScanTargets: NSViewRepresentable {
       step(event.keyCode == 123 ? -1 : 1)
       return true
     }
-    var select: ((CGFloat) -> Void)?
+    override var isFlipped: Bool { true }
+    var marks: [Mark] = []
+    var select: ((CGPoint) -> Void)?
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func mouseDown(with event: NSEvent) {
-      select?(convert(event.locationInWindow, from: nil).x)
+      select?(convert(event.locationInWindow, from: nil))
     }
     override func mouseUp(with event: NSEvent) {}
   }
   func makeNSView(context: Context) -> Surface { Surface() }
   func updateNSView(_ view: Surface, context: Context) {
-    view.selectedDate = locations.first { $0.1 == cursor }?.2
+    view.marks = marks
+    view.selectedDate = marks.first { $0.id == selection.pin }?.date
     view.step = step
-    view.select = { x in cursor = locations.min { abs($0.0 - x) < abs($1.0 - x) }?.1 }
+    view.select = { location in
+      selection.preview = nil
+      selection.pin = Self.hit(location, in: marks)?.id
+    }
   }
 }
