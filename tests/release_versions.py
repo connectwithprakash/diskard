@@ -42,6 +42,19 @@ def check(root, tag=None, base=None):
     require({p["name"] for p in packages if p["publish"] == []} == PRIVATE,
             "Unexpected private package set")
     require(len(packages) == len(PUBLIC | PRIVATE), "Unexpected workspace member")
+    # Offline version fixtures contain only stubs. Audit Cargo's file selection
+    # in real checkouts, including detached release proposal worktrees.
+    if (root / ".git").exists():
+        files = set(subprocess.check_output(
+            ["cargo", "package", "--locked", "--list", "--allow-dirty", "-p", "diskard"],
+            cwd=root, text=True
+        ).splitlines())
+        required = {"Cargo.toml", "Cargo.lock", "src/main.rs", "LICENSE-APACHE",
+                    "LICENSE-MIT", "README.md", "CHANGELOG.md", "tests/integration.rs"}
+        allowed = required | {"Cargo.toml.orig", ".cargo_vcs_info.json"}
+        unexpected = {f for f in files - allowed if not re.fullmatch(r"src/(?:[\w-]+/)*[\w-]+\.rs", f)}
+        require(not unexpected, f"Unexpected CLI package files: {unexpected}")
+        require(required <= files, f"Missing CLI package files: {required - files}")
     mac = plistlib.loads(read("apps/macos/Info.plist"))["CFBundleShortVersionString"]
     lock = tomllib.loads(read("Cargo.lock").decode())["package"]
     for p in packages:

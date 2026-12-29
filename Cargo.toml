@@ -11,6 +11,7 @@ description = "Developer-aware disk cleanup CLI"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/connectwithprakash/diskard"
 keywords = ["disk", "cleanup", "developer", "cache", "cli"]
+include = ["/src/**/*.rs", "/tests/integration.rs", "/README.md", "/LICENSE-APACHE", "/LICENSE-MIT", "/CHANGELOG.md"]
 categories = ["command-line-utilities", "filesystem"]
 
 [[bin]]
