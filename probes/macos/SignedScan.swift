@@ -9,13 +9,18 @@ require(ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] == "github-hos
 require(AXIsProcessTrusted(), "AX access unavailable")
 let folder = CommandLine.arguments[1]
 let mode = CommandLine.arguments.dropFirst(2).first
-if mode == "recover" {
+if mode == "recover" || mode == "dismiss" {
   require(folder.range(of: #"^/Users/runner/Downloads/diskard-signed\.[a-zA-Z0-9]{8}/Fixture$"#, options: .regularExpression) != nil, "scope")
 } else {
 require(folder.hasPrefix("/private/tmp/diskard-signed.") && folder.hasSuffix("/Fixture"), "scope")
 }
 let apps = NSRunningApplication.runningApplications(withBundleIdentifier: "org.diskard.Mac")
-require(apps.count == 1 && apps[0].isActive, "foreground")
+require(apps.count == 1, "single Diskard process")
+if mode == "dismiss" {
+  apps[0].activate(options: [])
+  for _ in 0..<40 where !apps[0].isActive { Thread.sleep(forTimeInterval: 0.1) }
+}
+require(apps[0].isActive, "foreground")
 let pid = apps[0].processIdentifier
 let app = AXUIElementCreateApplication(pid)
 func value(_ e: AXUIElement, _ attr: String) -> CFTypeRef? {
@@ -45,6 +50,14 @@ func press(_ label: String) {
   }
   print("Expected control", label, "visible", elements().prefix(16).map { $0.0 })
   exit(1)
+}
+if mode == "dismiss" {
+  require(elements().contains { $0.0 == "Cleanup receipt" }, "expected the original receipt")
+  press("Done")
+  pause(1)
+  require(!elements().contains { $0.0 == "Cleanup receipt" }, "receipt still presented")
+  print("Dismissed receipt after Finder restore")
+  exit(0)
 }
 func key(_ code: CGKeyCode, _ flags: CGEventFlags = []) {
   require(apps[0].isActive, "focus left Diskard")

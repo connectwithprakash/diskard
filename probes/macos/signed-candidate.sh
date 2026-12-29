@@ -207,6 +207,7 @@ else:
 assert before == (identity(item), identity(keep)) and not trash.exists()
 print('Restored same inode and SHA256, unselected file unchanged')
 PY
+  if [[ $1 == finder ]]; then check_pid; "$work/drive" "$fixture" dismiss; fi
   quit_app
   exit 0
 fi
