@@ -28,12 +28,17 @@ extension TipChecks {
       session.askToBuyEnabled = false
       session.clearTransactions()
     }
-    let id = "org.diskard.Mac.tip.coffee"
+    let id = "org.diskard.TipHost.deferred.fixture"
+    let products = try await Product.products(for: [id])
+    let product = try XCTUnwrap(products.first { $0.id == id && $0.type == .consumable })
     let missing = try await Product.products(for: [id + ".missing"])
     XCTAssertTrue(missing.isEmpty)
     for approve in [false, true] {
       session.clearTransactions()
-      try session.buyProduct(productIdentifier: id)
+      guard case .pending = try await product.purchase(options: [.simulatesAskToBuyInSandbox(true)]) else {
+        XCTFail("Expected a deferred simulated purchase")
+        return
+      }
       let pending = try XCTUnwrap(session.allTransactions().first)
       XCTAssertTrue(pending.pendingAskToBuyConfirmation)
       XCTAssertNotEqual(pending.state, .purchased)
