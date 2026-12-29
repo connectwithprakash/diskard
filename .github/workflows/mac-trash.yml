@@ -1,7 +1,7 @@
 name: Isolated Mac Trash verification
 on:
   push:
-    branches: [validation/mac-rc1-b21, validation/mac-rc1-b20]
+    branches: [validation/mac-source-b28]
 permissions:
   contents: read
 jobs:
@@ -9,9 +9,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [macos-26, macos-15-intel]
+        image: [macos-15, macos-26]
     runs-on: ${{ matrix.image }}
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
         with:
@@ -26,3 +26,14 @@ jobs:
           bash apps/macos/build.sh --trash-test
           bash apps/macos/build.sh --sandbox-test
           bash apps/macos/build.sh --test
+      - name: Network denied fixture and visual checks
+        if: always()
+        run: bash apps/macos/build.sh --offline-test
+      - name: Settings and keyboard regression
+        if: always()
+        run: bash apps/macos/build.sh --scene-test
+      - name: Disposable StoreKit test session
+        if: always()
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: bash apps/macos/tip-test.sh
