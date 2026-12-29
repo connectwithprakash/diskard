@@ -21,6 +21,7 @@ async function preview() {
   const core = { message: 'feat(core): inventory', sha: '1'.repeat(40),
     files: ['crates/diskard-core/src/lib.rs', 'apps/macos/Views.swift'] }
   const mac = { message: 'feat(mac): window', sha: '2'.repeat(40), files: ['apps/macos/Views.swift'] }
+  if (version.major === 0) core.message += '\n\nRelease-As: 1.0.0'
   const commits = filter.excludeCommits({ '.': [mac, core] })['.']
   assert.deepEqual(commits, [core])
   const strategy = new Simple({
@@ -33,6 +34,7 @@ async function preview() {
   const pr = await strategy.buildReleasePullRequest(parseConventionalCommits(commits),
     { tag: new TagName(version), sha: '3'.repeat(40) })
   const next = pr.version.toString()
+  if (version.major === 0) assert.equal(next, '1.0.0')
   assert.notEqual(next, manifest['.'])
   const release = await strategy.buildRelease({
     title: pr.title.toString(), body: pr.body.toString(), headBranchName: pr.headRefName,

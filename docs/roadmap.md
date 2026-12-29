@@ -16,6 +16,8 @@
 
 These numbers sequence product milestones. They do not retag the [Rust release](../CHANGELOG.md), require eight public App Store submissions or promise calendar dates. Use internal builds through v0.8 and a beta for v0.9. Keep app and crate version changes independent unless a release explicitly coordinates them.
 
+The [1.0 launch](v1.0.md) coordinates the CLI, TUI, Rust libraries and Mac app. Hold publication until each surface has release evidence.
+
 ## Milestone evidence
 
 [v0.3 local validation](v0.3.md) covers A01 through A06 on one Apple silicon Mac. Continue to B01 with explicit access and read-only results.
