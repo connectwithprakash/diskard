@@ -2,7 +2,7 @@
 # Only for clean, disposable hosted Macs. No user-selected file access or moves outside generated fixtures.
 set -euo pipefail
 [[ ${RUNNER_ENVIRONMENT:-} == github-hosted && ${RUNNER_OS:-} == macOS && $(uname -m) == arm64 ]]
-[[ $1 == upgrade || $1 == clean || $1 == scan || $1 == recovery || $1 == migrate ]]
+[[ $1 == upgrade || $1 == clean || $1 == scan || $1 == recovery || $1 == migrate || $1 == mixed || $1 == speech ]]
 sw_vers
 spctl --status
 work=$(mktemp -d "$RUNNER_TEMP/diskard-signed.XXXXXXXX")
@@ -17,6 +17,7 @@ install_build() {
   [[ ! -e "$app" ]]
   ditto -xk "$zip" "$work"
   [[ $(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist") == "$build" ]]
+  [[ $(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist") == "$3" ]]
   [[ $(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist") == org.diskard.Mac ]]
   [[ $(lipo -archs "$app/Contents/MacOS/Diskard") == arm64 ]]
   codesign --verify --deep --strict -R='anchor apple generic and certificate leaf[subject.OU] = "WMK84PPNJV" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists' "$app"
@@ -50,7 +51,7 @@ demo() {
   "$work/inspect" demo
 }
 if [[ $1 == migrate ]]; then
-  install_build 26 6041a3186d721ce2a59325998c31dd3f5e3ff817007d40f73101ae14840f3e92
+  install_build 27 1846ea2000c41d47a4924c1f7522fa2cf6ec96bd59e042baaf81603a09212fec 0.9.0
   swiftc probes/macos/SignedScan.swift -o "$work/drive"
   fixture=$(mktemp -d /private/tmp/diskard-signed.XXXXXXXX)/Fixture
   mkdir "$fixture"
@@ -64,7 +65,7 @@ if [[ $1 == migrate ]]; then
   touch "$fixture/new.txt"
 fi
 if [[ $1 == upgrade ]]; then
-  install_build 26 6041a3186d721ce2a59325998c31dd3f5e3ff817007d40f73101ae14840f3e92
+  install_build 27 1846ea2000c41d47a4924c1f7522fa2cf6ec96bd59e042baaf81603a09212fec 0.9.0
   demo
   osascript -e 'tell application "System Events" to tell process "Diskard" to keystroke "o" using command down'
   sleep 4
@@ -76,15 +77,35 @@ if [[ $1 == upgrade ]]; then
   done
   [[ $(plutil -extract demoScope raw "$prefs") == '/Sample Mac/Downloads' ]]
   mv "$app" "$work/previous.app"
-  echo "build 26 wrote sample Downloads scope"
+  echo "build 27 wrote sample Downloads scope"
 fi
-install_build 27 1846ea2000c41d47a4924c1f7522fa2cf6ec96bd59e042baaf81603a09212fec
+install_build 28 1cbf941f912665796002f6126ebb9ec4e8035453721dd1d8ba2986ab4ac746e0 1.0.0
 if [[ $1 == migrate ]]; then
   open -n "$app"
   sleep 4
   check_pid
   "$work/drive" "$fixture" migrated
   quit_app
+  exit 0
+fi
+if [[ $1 == speech ]]; then
+  demo
+  open -a /System/Library/CoreServices/VoiceOver.app || true
+  sleep 6
+  if ! pgrep -x VoiceOver >/dev/null; then
+    echo "::warning::VoiceOver unavailable. Speech verification still open."
+    exit 0
+  fi
+  osascript -e 'tell application "Diskard" to activate'
+  for i in {1..6}; do
+    check_pid
+    osascript -e 'tell application "System Events" to tell process "Diskard" to key code 48'
+    sleep 2
+    if ! osascript -e 'with timeout of 6 seconds' -e 'tell application "VoiceOver" to return content of last phrase' -e 'end timeout'; then
+      echo "::warning::Speech observation unavailable. Do not rate traversal."
+      exit 0
+    fi
+  done
   exit 0
 fi
 if [[ $1 == mixed ]]; then
