@@ -2,7 +2,7 @@
 # Only for clean, disposable hosted Macs. No user-selected file access or moves outside generated fixtures.
 set -euo pipefail
 [[ ${RUNNER_ENVIRONMENT:-} == github-hosted && ${RUNNER_OS:-} == macOS && $(uname -m) == arm64 ]]
-[[ $1 == upgrade || $1 == clean || $1 == scan || $1 == recovery || $1 == migrate ]]
+[[ $1 == upgrade || $1 == clean || $1 == scan || $1 == recovery || $1 == migrate || $1 == mixed || $1 == speech || $1 == finder ]]
 sw_vers
 spctl --status
 work=$(mktemp -d "$RUNNER_TEMP/diskard-signed.XXXXXXXX")
@@ -17,6 +17,7 @@ install_build() {
   [[ ! -e "$app" ]]
   ditto -xk "$zip" "$work"
   [[ $(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist") == "$build" ]]
+  [[ $(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist") == "$3" ]]
   [[ $(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist") == org.diskard.Mac ]]
   [[ $(lipo -archs "$app/Contents/MacOS/Diskard") == arm64 ]]
   codesign --verify --deep --strict -R='anchor apple generic and certificate leaf[subject.OU] = "WMK84PPNJV" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists' "$app"
@@ -39,7 +40,22 @@ check_pid() {
 }
 quit_app() {
   check_pid
-  osascript -e 'tell application "System Events" to tell process "Diskard" to keystroke "q" using command down'
+  # Finder owns focus after reveal. Never dispatch Command-Q to another app.
+  osascript - "$pid" <<'APPLESCRIPT'
+on run argv
+  set targetPID to (item 1 of argv) as integer
+  tell application "System Events"
+    set candidate to first application process whose unix id is targetPID
+    set frontmost of candidate to true
+    repeat 30 times
+      if frontmost of candidate then exit repeat
+      delay 0.1
+    end repeat
+    if not (frontmost of candidate) then error "Diskard did not regain focus"
+    tell candidate to keystroke "q" using command down
+  end tell
+end run
+APPLESCRIPT
   for _ in {1..30}; do if ! kill -0 "$pid" 2>/dev/null; then return; fi; sleep 0.2; done
   exit 1
 }
@@ -50,7 +66,7 @@ demo() {
   "$work/inspect" demo
 }
 if [[ $1 == migrate ]]; then
-  install_build 26 6041a3186d721ce2a59325998c31dd3f5e3ff817007d40f73101ae14840f3e92
+  install_build 27 1846ea2000c41d47a4924c1f7522fa2cf6ec96bd59e042baaf81603a09212fec 0.9.0
   swiftc probes/macos/SignedScan.swift -o "$work/drive"
   fixture=$(mktemp -d /private/tmp/diskard-signed.XXXXXXXX)/Fixture
   mkdir "$fixture"
@@ -64,7 +80,7 @@ if [[ $1 == migrate ]]; then
   touch "$fixture/new.txt"
 fi
 if [[ $1 == upgrade ]]; then
-  install_build 26 6041a3186d721ce2a59325998c31dd3f5e3ff817007d40f73101ae14840f3e92
+  install_build 27 1846ea2000c41d47a4924c1f7522fa2cf6ec96bd59e042baaf81603a09212fec 0.9.0
   demo
   osascript -e 'tell application "System Events" to tell process "Diskard" to keystroke "o" using command down'
   sleep 4
@@ -76,15 +92,35 @@ if [[ $1 == upgrade ]]; then
   done
   [[ $(plutil -extract demoScope raw "$prefs") == '/Sample Mac/Downloads' ]]
   mv "$app" "$work/previous.app"
-  echo "build 26 wrote sample Downloads scope"
+  echo "build 27 wrote sample Downloads scope"
 fi
-install_build 27 1846ea2000c41d47a4924c1f7522fa2cf6ec96bd59e042baaf81603a09212fec
+install_build 28 1cbf941f912665796002f6126ebb9ec4e8035453721dd1d8ba2986ab4ac746e0 1.0.0
 if [[ $1 == migrate ]]; then
   open -n "$app"
   sleep 4
   check_pid
   "$work/drive" "$fixture" migrated
   quit_app
+  exit 0
+fi
+if [[ $1 == speech ]]; then
+  demo
+  open -a /System/Library/CoreServices/VoiceOver.app || true
+  sleep 6
+  if ! pgrep -x VoiceOver >/dev/null; then
+    echo "::warning::VoiceOver unavailable. Speech verification still open."
+    exit 0
+  fi
+  osascript -e 'tell application "Diskard" to activate'
+  for i in {1..6}; do
+    check_pid
+    osascript -e 'tell application "System Events" to tell process "Diskard" to key code 48'
+    sleep 2
+    if ! osascript -e 'with timeout of 6 seconds' -e 'tell application "VoiceOver" to return content of last phrase' -e 'end timeout'; then
+      echo "::warning::Speech observation unavailable. Do not rate traversal."
+      exit 0
+    fi
+  done
   exit 0
 fi
 if [[ $1 == mixed ]]; then
@@ -117,7 +153,7 @@ MIXED
   quit_app
   exit 0
 fi
-if [[ $1 == recovery ]]; then
+if [[ $1 == recovery || $1 == finder ]]; then
   [[ $HOME == /Users/runner && -d "$HOME/Downloads" && ! -L "$HOME/Downloads" ]]
   swiftc probes/macos/SignedScan.swift -o "$work/drive"
   fixture=$(mktemp -d "$HOME/Downloads/diskard-signed.XXXXXXXX")/Fixture
@@ -125,7 +161,7 @@ if [[ $1 == recovery ]]; then
   open -n "$app"
   sleep 4
   check_pid
-  python3 - "$work/drive" "$fixture" <<'PY'
+  python3 - "$work/drive" "$fixture" "$1" <<'PY'
 import hashlib, pathlib, subprocess, sys, uuid
 folder = pathlib.Path(sys.argv[2])
 assert folder.resolve() == folder and folder.parent.parent == pathlib.Path.home() / 'Downloads'
@@ -141,13 +177,37 @@ def identity(path):
     assert not path.is_symlink() and path.is_file()
     return s.st_dev, s.st_ino, hashlib.sha256(path.read_bytes()).digest()
 before = identity(item), identity(keep)
-subprocess.run([sys.argv[1], str(folder), 'recover', item.name], check=True)
+subprocess.run([sys.argv[1], str(folder), 'recover', item.name, 'reveal' if sys.argv[3] == 'finder' else 'done'], check=True)
 trash = pathlib.Path.home() / '.Trash' / item.name
 assert not item.exists() and identity(keep) == before[1] and identity(trash) == before[0]
-subprocess.run(['/bin/mv', '-n', str(trash), str(item)], check=True)
+if sys.argv[3] == 'finder':
+    import time
+    time.sleep(2)
+    subprocess.run(['/usr/bin/osascript', '-', str(trash), str(folder)], input="""
+on run argv
+    set destinationFolder to POSIX file (item 2 of argv) as alias
+    tell application "Finder"
+        if not frontmost then error "Show in Trash did not activate Finder"
+        set chosen to selection
+        if (count of chosen) is not 1 then error "Expected a single fixture"
+        set actual to POSIX path of ((item 1 of chosen) as alias)
+        if actual is not (item 1 of argv) then error "Wrong fixture selected"
+        move (item 1 of chosen) to destinationFolder without replacing
+    end tell
+end run
+""", text=True, check=True, timeout=25)
+    for _ in range(30):
+        if item.exists():
+            break
+        time.sleep(0.25)
+    assert item.exists() and not trash.exists()
+    print("Receipt reveal selected exact fixture and Finder restored original path")
+else:
+    subprocess.run(['/bin/mv', '-n', str(trash), str(item)], check=True)
 assert before == (identity(item), identity(keep)) and not trash.exists()
 print('Restored same inode and SHA256, unselected file unchanged')
 PY
+  if [[ $1 == finder ]]; then check_pid; "$work/drive" "$fixture" dismiss; fi
   quit_app
   exit 0
 fi
