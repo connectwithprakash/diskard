@@ -41,6 +41,8 @@ fn library(sample: Sample) -> Option<(Index, serde_json::Value)> {
             path.ancestors()
                 .find(|p| p.extension().is_some_and(|e| e == "app"))
                 .unwrap()
+        } else if category == "Other" {
+            explorer::other_location(path.parent().unwrap(), Some(home))
         } else {
             path.parent().unwrap()
         };
@@ -113,7 +115,7 @@ fn library(sample: Sample) -> Option<(Index, serde_json::Value)> {
     );
     for (ch, bytes) in [('a', 2_000_000_000), ('b', 850_000_000)] {
         add(
-            "Other",
+            "Caches",
             &format!(
                 ".npm/_cacache/content-v2/sha512/aa/bb/{}",
                 ch.to_string().repeat(124)

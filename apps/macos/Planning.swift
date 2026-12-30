@@ -262,6 +262,23 @@ extension Store {
     }
     return "Inspection only · No verified cleanup rule for this file."
   }
+  // Staging is reversible. Recheck eligibility when clicked and again before moving.
+  var nextCacheBatch: [ItemRow] {
+    Array(
+      suggestions.lazy.filter { !self.plan.hidden($0) && !self.plan.contains($0) }
+        .sorted { $0.bytes == $1.bytes ? $0.path < $1.path : $0.bytes > $1.bytes }.prefix(10))
+  }
+  func stageCacheBatch() {
+    guard canPlan, !plan.reviewing, !cleanup.running else { return }
+    let batch = nextCacheBatch
+    let original = plan.items.count
+    for row in batch {
+      if let item = candidate(row), item.cache { plan.add(item) }
+    }
+    if plan.items.count - original < batch.count {
+      message = "Some cache files changed or became unavailable. Review your plan and rescan."
+    }
+  }
   func chooseItem(_ row: ItemRow, _ value: Bool) {
     if !value {
       plan.remove(row.key)
@@ -458,6 +475,19 @@ struct SuggestionList: View {
           Button("Review hidden (\(store.suggestions.count-shown.count))") {
             store.plan.showingExcluded = true
           }
+        }
+      }
+      if !excluded && shown.count > 2 {
+        let batch = store.nextCacheBatch
+        if !batch.isEmpty {
+          Button("Add largest \(batch.count) to plan (\(size(batch.reduce(0) { $0 + $1.bytes })))")
+          {
+            store.stageCacheBatch()
+          }.help(
+            "Stage unselected npm cache entries. Review and remove individual files before moving anything."
+          )
+          Text("Only inactive npm cache entries. You can remove individual files in Review.")
+            .font(.callout).foregroundStyle(.secondary)
         }
       }
       if shown.isEmpty {

@@ -35,7 +35,7 @@ struct ScanScope: Codable, Equatable {
     }
     let volume = Data(SHA256.hash(data: Data(volumes.sorted().joined(separator: "|").utf8)))
       .base64EncodedString()
-    return Self(volume: volume, roots: Data(hash.finalize()).base64EncodedString(), classifier: 1)
+    return Self(volume: volume, roots: Data(hash.finalize()).base64EncodedString(), classifier: 2)
   }
   func mismatch(_ old: Self) -> String? {
     if volume != old.volume { return "The storage volume changed." }

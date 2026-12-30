@@ -8,6 +8,7 @@ struct Contribution: Codable {
 struct LastSummary: Codable {
   let date: Date
   let report: Report
+  var classifier: Int? = 2
 }
 struct Report: Codable {
   var artifacts: [ArtifactGroup]?
@@ -288,7 +289,8 @@ struct Location: Identifiable {
       defaults?.bool(forKey: isDemo ? "sample.refreshOnLaunch" : "refreshOnLaunch") ?? false
     if started, remember,
       let data = defaults?.data(forKey: isDemo ? "sample.summary.v1" : "summary.v1"),
-      let previous = try? JSONDecoder().decode(LastSummary.self, from: data)
+      let previous = try? JSONDecoder().decode(LastSummary.self, from: data),
+      previous.classifier == 2
     {
       snapshot = Snapshot(report: previous.report, date: previous.date, paths: scanPaths)
       restored = true

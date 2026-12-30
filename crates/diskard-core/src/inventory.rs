@@ -76,8 +76,13 @@ pub struct Inventory {
     pub volumes: Vec<Volume>,
 }
 
-fn grouping(parent: &Path) -> (Option<&'static str>, &Path) {
-    let inherited = folder_category(parent);
+fn grouping<'a>(parent: &'a Path, home: Option<&Path>) -> (Option<&'static str>, &'a Path) {
+    let inherited = match crate::artifacts::group(parent, home).map(|g| g.0) {
+        Some("ollama") => Some("AI models"),
+        Some("npm" | "hermesCache" | "uv" | "pip") => Some("Caches"),
+        Some("rustDebug" | "hermesInstall" | "simulator" | "deviceSupport") => Some("Developer"),
+        _ => folder_category(parent),
+    };
     let location = if inherited == Some("Applications") {
         parent
             .ancestors()
@@ -184,6 +189,16 @@ pub fn scan(roots: &[PathBuf], progress: impl FnMut(&Inventory) -> bool) -> Inve
 /// Observe each counted file once, on the scanner thread, without another traversal.
 pub fn scan_with_files(
     roots: &[PathBuf],
+    progress: impl FnMut(&Inventory) -> bool,
+    file: impl FnMut(&'static str, &Path, &Path, &Metadata),
+) -> Inventory {
+    scan_for_home(roots, None, progress, file)
+}
+
+/// Use an explicit home directory for anchored display rules. No file access is granted.
+pub fn scan_for_home(
+    roots: &[PathBuf],
+    home: Option<&Path>,
     mut progress: impl FnMut(&Inventory) -> bool,
     mut file: impl FnMut(&'static str, &Path, &Path, &Metadata),
 ) -> Inventory {
@@ -232,7 +247,7 @@ pub fn scan_with_files(
                 }
             }
             if metadata.is_file() {
-                let (inherited, location) = grouping(path.parent().unwrap_or(&path));
+                let (inherited, location) = grouping(path.parent().unwrap_or(&path), home);
                 result.add_file(&path, &metadata, inherited, location, &mut record);
                 continue;
             }
@@ -247,7 +262,7 @@ pub fn scan_with_files(
                     continue;
                 }
             };
-            let (inherited, location) = grouping(&path);
+            let (inherited, location) = grouping(&path, home);
             for entry in entries {
                 if !result.visit(&mut progress) {
                     return result;
@@ -281,6 +296,32 @@ pub fn scan_with_files(
 mod tests {
     use super::*;
     use std::os::unix::fs::symlink;
+
+    #[test]
+    fn anchored_storage_coverage() {
+        let tmp = fixture();
+        let home = tmp.path();
+        for file in [
+            ".ollama/models/blobs/sha256-x",
+            ".hermes/cache/uv/a",
+            ".cache/uv/archive-v0/pkg/thing.py",
+            ".npm/_cacache/content-v2/x",
+            ".hermes/installs/id/lib",
+            "Library/Developer/CoreSimulator/Devices/a",
+            "mock/.ollama/models/blobs/x",
+            ".hermes/installs-old/x",
+        ] {
+            let path = home.join(file);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, b"x").unwrap();
+        }
+        let report = scan_for_home(&[home.into()], Some(home), |_| true, |_, _, _, _| {});
+        assert_eq!(report.categories["AI models"].bytes, 1);
+        assert_eq!(report.categories["Developer"].bytes, 2);
+        assert_eq!(report.categories["Caches"].bytes, 3);
+        assert_eq!(report.categories["Other"].bytes, 2);
+        assert_eq!(report.logical_bytes, 8);
+    }
 
     fn fixture() -> tempfile::TempDir {
         let temp = std::env::temp_dir().canonicalize().unwrap();

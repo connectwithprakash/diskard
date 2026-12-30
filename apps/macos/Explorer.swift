@@ -8,6 +8,7 @@ struct ItemQuery: Encodable, Equatable, Sendable {
   var flat = false
   var offset = 0
   var group: String?
+  var location: String?
   var search = ""
   var `extension` = ""
   var minimum: UInt64 = 0
@@ -19,9 +20,12 @@ struct ItemQuery: Encodable, Equatable, Sendable {
   var page = 0
   var focus: String?
 
-  var filtering: Bool { !search.isEmpty || !`extension`.isEmpty || minimum != 0 || before != nil }
+  var filtering: Bool {
+    location != nil || !search.isEmpty || !`extension`.isEmpty || minimum != 0 || before != nil
+  }
   var sortSymbol: String { ascending ? "arrow.up" : "arrow.down" }
   mutating func resetFilters() {
+    location = nil
     search = ""
     self.extension = ""
     minimum = 0
@@ -498,6 +502,38 @@ struct ExplorerView: View {
   }
   var body: some View {
     VStack(alignment: .leading, spacing: DiskStyle.gap) {
+      if model.query.category == "Other", model.query.group == nil,
+        let locations = store.snapshot?.report.breakdown["Other"], !locations.isEmpty
+      {
+        HStack {
+          Menu {
+            Button("All locations") {
+              model.query.location = nil
+              update()
+            }
+            ForEach(locations, id: \.path) { entry in
+              Button(entry.path + " · " + size(entry.size.bytes)) {
+                model.query.location = entry.path
+                if model.query.flat { update() } else { model.showFiles(true, in: index) }
+              }
+            }
+          } label: {
+            Text(model.query.location.map { URL(fileURLWithPath: $0).lastPathComponent }
+              ?? "Largest locations").lineLimit(1).truncationMode(.middle)
+          }.frame(maxWidth: 260, alignment: .leading)
+          .accessibilityValue(model.query.location ?? "All locations")
+          .help(model.query.location ?? "Inspect up to 100 locations ranked by Other bytes before filtering.")
+          Spacer(minLength: 0)
+          if let current = model.query.location {
+            if let location = locations.first(where: { $0.path == current }) {
+              Text(size(location.size.bytes) + " at scan").foregroundStyle(.secondary)
+            }
+          } else if let top = locations.first {
+            Text("Largest · " + URL(fileURLWithPath: top.path).lastPathComponent + " · " + size(top.size.bytes))
+              .lineLimit(1).truncationMode(.middle).foregroundStyle(.secondary).help(top.path)
+          }
+        }
+      }
       filters
       if !model.notice.isEmpty { Text(model.notice) }
       if let page = model.result {

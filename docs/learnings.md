@@ -512,3 +512,11 @@ The second launch on macOS 26 reproduced a missing Command-W menu item seen on 1
 - Stage the private archive and build-specific notes before switching active Obsidian prompts. Keep original prompts, verify fresh reads and require a second digest check after sync. Local verification cannot confirm availability on the other Mac.
 - A date-only lookup can pass tests that click the plot midline while missing vertically separated points in a multi-day chart. Use plot coordinates for both hover and click, including a flipped AppKit view. RC30 exercises three marks separated by seconds at one horizontal pixel. Assert the actual hit view and pinned timestamp across six rendered sizes and appearances.
 - Freeze the signed review build. Track any follow-up fix on a separate branch. Never credit a running review with behavior observed only in later source tests.
+
+### Agent-stack proposal for storage classification and release verification
+
+On a Mac with real development workloads, an extensionless model store appeared in the tool inspector while Overview counted it as Other. Include extensionless and misleading-extension fixtures in every path classifier test. Check that ranked location counts and bytes match a query of the same scan index, including similarly named siblings. Keep coverage, file ownership and permission to remove independent. Version category history when these rules change to avoid recording a reclassification as growth.
+
+Use the exact executable path and verify its identity when multiple development copies share a bundle identifier. Capture populated rows after data loads. A screenshot of a loading indicator only verifies the toolbar. Use a disposable generated home to verify that staging, moving and restoring are separate operations. Compare restored bytes and report changes in free space separately. Keep device paths and scan exports out of the repository.
+
+A scoped simulator scan passed while a startup disk scan still counted runtime images as archives. The startup traversal encountered the Data volume spelling first. Exercise both roots in tests, preserve the enumerated path, and never add the results of overlapping scans. A direct folder scan alone does not establish startup disk coverage.

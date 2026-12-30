@@ -6,7 +6,12 @@ struct ArtifactGroup: Codable, Identifiable {
   let bytes, files: UInt64
   let latest: Int64?
   var id: String { path }
-  var developer: Bool { ["xcode", "npm", "docker", "ollama"].contains(kind) }
+  var developer: Bool {
+    [
+      "xcode", "npm", "docker", "ollama", "rustDebug", "hermesInstall", "hermesCache", "uv", "pip",
+      "simulator", "deviceSupport",
+    ].contains(kind)
+  }
   var name: String { URL(fileURLWithPath: path).lastPathComponent }
   var projectLabel: String {
     let folder =
@@ -20,7 +25,10 @@ struct ArtifactGroup: Codable, Identifiable {
   }
   var symbol: String {
     switch kind {
-    case "xcode": return "hammer"
+    case "hermesInstall": return "shippingbox"
+    case "hermesCache", "uv", "pip": return "archivebox"
+    case "simulator", "deviceSupport": return "iphone"
+    case "xcode", "rustDebug": return "hammer"
     case "npm": return "shippingbox"
     case "docker": return "externaldrive"
     case "ollama": return "cube"
@@ -32,6 +40,19 @@ struct ArtifactGroup: Codable, Identifiable {
   }
   var title: String {
     switch kind {
+    case "rustDebug":
+      return "Rust debug builds · "
+        + URL(fileURLWithPath: path).deletingLastPathComponent().deletingLastPathComponent()
+        .lastPathComponent
+    case "hermesInstall": return "Hermes · " + name
+    case "hermesCache": return "Hermes cache · " + name
+    case "uv", "pip": return kind + " package cache"
+    case "simulator":
+      if name.hasSuffix("_iOSSimulatorRuntime") { return "iOS simulator runtimes" }
+      if name.hasSuffix("_watchOSSimulatorRuntime") { return "watchOS simulator runtimes" }
+      return path.hasSuffix("/Library/Developer/CoreSimulator") && !path.contains("/Users/")
+        ? "Shared simulator data" : "Simulator devices and data"
+    case "deviceSupport": return "Xcode · iOS device support"
     case "xcode": return "Xcode · " + projectLabel
     case "npm": return "npm package cache"
     case "buildLogs":
@@ -49,6 +70,19 @@ struct ArtifactGroup: Codable, Identifiable {
   }
   var guidance: String {
     switch kind {
+    case "rustDebug":
+      return
+        "Locked · Check the project and any running builds before using Cargo to manage build outputs."
+    case "hermesInstall":
+      return "Locked · Hermes installations may contain active environments. Review them in Hermes."
+    case "hermesCache", "uv", "pip":
+      return
+        "Locked · Use the package manager to review shared cache entries. Offline installs may depend on them."
+    case "simulator":
+      return
+        "Locked · Review runtimes in Xcode Settings and simulated devices in Devices and Simulators. Device data may include app state."
+    case "deviceSupport":
+      return "Locked · Xcode uses these files to debug connected devices."
     case "xcode":
       return
         "DerivedData folder. Only verified object files with build records unchanged for 30 days qualify. Rebuilding takes time."
