@@ -322,6 +322,7 @@ struct StorageTools: View {
       }
       switch response {
       case .success(let items):
+        if duplicates { store.plan.rememberMatches(items) }
         results = items
         status = items.isEmpty ? "No eligible matches in scanned locations." : ""
       case .failure: status = "Couldn’t finish checking files. Try again."

@@ -5,7 +5,8 @@ struct DemoLibrary {
   static let mac = "/Sample Mac"
   static let downloads = mac + "/Downloads"
   static let empty = mac + "/Empty"
-  static let scopes = [mac, downloads, empty]
+  static let cloud = mac + "/Documents/Cloud samples"
+  static let scopes = [mac, downloads, empty, cloud]
   private let defaults: UserDefaults?
   var removed: Set<String> { didSet { defaults?.set(Array(removed), forKey: "sample.trash") } }
   var growth: UInt32 { didSet { defaults?.set(Int(growth), forKey: "sample.growth") } }
@@ -49,6 +50,7 @@ struct DemoMenu: View {
       Section("Scan a sample") {
         Button("Sample Mac") { store.scanMac() }
         Button("Downloads only") { store.useSample(DemoLibrary.downloads) }
+        Button("Cloud samples") { store.useSample(DemoLibrary.cloud) }
         Button("Empty folder") { store.useSample(DemoLibrary.empty) }
         Button("Partial access") { store.useSample(DemoLibrary.mac, partial: true) }
       }

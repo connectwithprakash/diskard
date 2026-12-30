@@ -129,7 +129,9 @@ struct Location: Identifiable {
     scan(manual: false)
   }
   @Published var plan: Planning
-  private(set) var index: ScanIndex?
+  private(set) var index: ScanIndex? {
+    didSet { if index !== oldValue { plan.forgetMatches() } }
+  }
   private var investigations: [ArtifactPage: ArtifactSelection] = [:]
   func investigation(_ page: ArtifactPage) -> ArtifactSelection {
     if let existing = investigations[page] { return existing }

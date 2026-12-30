@@ -1430,10 +1430,33 @@ private final class MatrixWindow: NSWindow {
     precondition(
       selectedMatch.keeperState(in: store.plan).label?.contains("without a protected copy") == true)
     store.chooseItem(protected, true)
+    precondition(store.plan.conflictingIDs.isEmpty)
+    store.plan.rememberMatches(demoMatches)
+    let pair: Set<String> = [protected.key, selectedMatch.file.key]
+    precondition(store.plan.conflictingIDs == pair)
+    store.reviewPlan()
+    store.plan.validate()
+    precondition(!store.plan.checked)
+    store.confirmMove()
+    precondition(!store.cleanup.running && store.demo.removed.isEmpty)
+    store.plan.reviewing = false
     precondition(!selectedMatch.keeperState(in: store.plan).blocked)
     store.chooseItem(selectedMatch.file, false)
     precondition(selectedMatch.keeperState(in: store.plan).blocked)
     store.plan.clear()
+    for first in [protected, selectedMatch.file] {
+      let second = first.key == protected.key ? selectedMatch.file : protected
+      store.chooseItem(first, true)
+      store.chooseItem(second, true)
+      store.reviewPlan()
+      store.plan.validate()
+      precondition(store.plan.conflictingIDs == pair && !store.plan.checked)
+      store.plan.remove(first.key)
+      store.plan.validate()
+      precondition(store.plan.conflictingIDs.isEmpty && store.plan.checked)
+      store.plan.clear()
+    }
+    print("RC17 scan-scoped conflict blocks both orders and permits either removal")
     precondition(Discovery.visibilityHint(total: 1, visible: 0)?.contains("Show hidden") == true)
     precondition(Discovery.visibilityHint(total: 0, visible: 0) == nil)
     precondition(Discovery.visibilityHint(total: 2, visible: 1) == nil)
@@ -1489,7 +1512,7 @@ private final class MatrixWindow: NSWindow {
     }
     let collision = Change(id: "Documents", before: 3_860_000_000, after: 3_861_000_000)
     precondition(collision.endpoints.contains("bytes"))
-    precondition(Outcome.failed.description(demo: true).contains("Review remaining"))
+    precondition(Outcome.failed.description(demo: true) == "Simulated failure. Choose Review remaining to retry.")
     precondition(!Outcome.failed.description(demo: true).contains("access"))
     precondition(Outcome.failed.description(demo: false).contains("access"))
     precondition(Set(rows.map(\.sampleExcerpt)).count == 2)
@@ -1518,6 +1541,10 @@ private final class MatrixWindow: NSWindow {
     try await wait(store)
     precondition(
       store.history.points.count == 2 && store.snapshot!.report.bytes == base.bytes + 1_000_000)
+    store.chooseItem(protected, true)
+    store.chooseItem(selectedMatch.file, true)
+    precondition(store.plan.items.count == 2 && store.plan.conflictingIDs.isEmpty)
+    store.plan.clear()
     let before = store.snapshot!.report.bytes
     let entries = store.suggestions
     for row in entries { store.plan.hide(row, true) }
@@ -1619,6 +1646,21 @@ private final class MatrixWindow: NSWindow {
     precondition(
       !reopened.canPlan && reopened.history.points.count == 2
         && reopened.snapshot!.report.skipped == 1)
+    reopened.useSample(DemoLibrary.cloud)
+    try await wait(reopened)
+    var cloudQuery = ItemQuery(category: "Documents")
+    cloudQuery.flat = true
+    let controls = reopened.index!.page(cloudQuery)!.rows
+    precondition(Set(controls.map(\.name)) == ["Local.txt", "Downloaded.txt", "Online only.txt"])
+    for row in controls {
+      let model = Investigation("Documents", isDemo: true)
+      model.inspect(row)
+      model.open(row, quickLook: true)
+      precondition((model.demoPanel != nil) == (row.name != "Online only.txt"))
+      precondition((reopened.candidate(row) != nil) == (row.name == "Local.txt"))
+      precondition(model.preview == nil)
+    }
+    print("RC24 local, downloaded and online-only simulation passed")
     reopened.useSample(DemoLibrary.empty)
     try await wait(reopened)
     precondition(reopened.snapshot!.report.files == 0)

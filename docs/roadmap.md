@@ -67,3 +67,5 @@ Beta 11 extends the freeze for build 17 review remediation and History refinemen
 Before v1.0, extend B09, F04 and D01 with location breakdowns and bounded cache selection. Managed installations and shared models remain inspection only. Compare category history across the classification change with care.
 
 Build 29 adds owner-specific guidance to Developer tools. Keep writes within the existing reviewed cleanup rules. Owners manage their own shared resources. Verify with disposable targets and keep this candidate private.
+
+Build 30 preserves build 29 and targets known duplicate conflicts, retry clarity and cloud test coverage before release. The plan protects known comparisons without automatically reading unrelated files. A Demo pass cannot close live provider or accessibility gates.

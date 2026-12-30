@@ -329,3 +329,10 @@ While a refresh runs, publish 1,000 progress changes. The counter must receive a
 
 * F04. Expand a recognized tool group and open a guide with the measured location, owner, scope check, consequences, and a way back to rescan. Never execute shell commands or treat a folder size as recoverable space. Offer launch only for the named Mac app. Missing apps, Demo Mode and unverified installations must fail closed.
 * D01. Cache and build guides preserve the existing review plan. Rescanning requires an empty plan. No blanket removal, dynamic shell interpolation, automatic Trash moves or simulated success.
+
+### Build 30 · reconcile the independent build 28 review
+
+* RC17. Once Compare finds a matching pair in the current scan, staging both through any route shows both paths in Review and blocks confirmation. Either row can be removed. Clearing a plan retains scan evidence. A new index discards it. Explicit Keep still protects the retained path.
+* RC20. A failed simulation routes directly to Review remaining once enabled. Preserve per-attempt totals and recovery guidance.
+* RC23. Retest the same three vertically separated levels across widths and appearances. Show exact bytes for rounded comparison ties.
+* RC24. Provide separate fictional local, downloaded and online-only samples. No simulated cloud selection or online-only preview. Keep real provider verification separate.

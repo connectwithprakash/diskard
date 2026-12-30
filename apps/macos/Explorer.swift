@@ -63,6 +63,12 @@ struct ItemRow: Codable, Identifiable, Sendable {
   let files, bytes: UInt64
   let modified: Int64?
   let identity: String?
+  var sampleCloudState: String? {
+    guard identity?.hasPrefix("0:") == true,
+      url.deletingLastPathComponent().path == DemoLibrary.cloud else { return nil }
+    return url.deletingPathExtension().lastPathComponent
+  }
+  var sampleAccess: ItemAccess { sampleCloudState == "Online only" ? .unavailable : .local }
   var sampleExcerpt: String {
     if path == DemoLibrary.downloads + "/Notes.txt" && bytes == 7 { return "Packing" }
     let line =
@@ -277,11 +283,11 @@ private actor Reader {
   func inspect(_ row: ItemRow) {
     focused = row.path
     inspected = row
-    access = isDemo ? .local : row.access()
+    access = isDemo ? row.sampleAccess : row.access()
   }
   func open(_ row: ItemRow, quickLook: Bool) {
     guard inspected?.identity == row.identity, inspected?.path == row.path else { return }
-    access = isDemo ? .local : row.access()
+    access = isDemo ? row.sampleAccess : row.access()
     guard access == .local else { return }
     if isDemo {
       demoPanel = quickLook ? "Sample preview" : "Sample location"
@@ -465,7 +471,10 @@ struct ExplorerView: View {
       ScrollView {
         VStack(alignment: .leading, spacing: 4) {
           Text(row.path).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-          if let item {
+          if store.isDemo, let state = row.sampleCloudState, state != "Local" {
+            Label(state == "Downloaded" ? "Downloaded sample · Preview only. Cloud cleanup is protected." : "Online only · Metadata only. No download or cleanup.", systemImage: "icloud")
+              .font(.callout)
+          } else if let item {
             Text(item.risk).font(.callout).foregroundStyle(.secondary).fixedSize(
               horizontal: false, vertical: true)
           } else if model.access == .local {

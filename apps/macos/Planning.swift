@@ -64,6 +64,31 @@ struct Planning {
   var showingExcluded = false
   var expanded = false
   var checked = false
+  // Session-only evidence, keyed by path plus scan identity. A match observed
+  // outside Review does not silently turn an ordinary selection into a Keep.
+  private var comparisons: [String: String] = [:]
+  mutating func rememberMatches(_ matches: [Discovery]) {
+    for match in matches {
+      if let keep = match.keep { comparisons[match.file.key] = keep.key }
+    }
+    checked = false
+  }
+  mutating func forgetMatches() {
+    comparisons.removeAll()
+    checked = false
+  }
+  var conflictingIDs: Set<String> {
+    guard !comparisons.isEmpty else { return [] }
+    let selected = Set(items.map(\.id))
+    var conflicts = Set<String>()
+    for id in selected {
+      if let other = comparisons[id], selected.contains(other) {
+        conflicts.insert(id)
+        conflicts.insert(other)
+      }
+    }
+    return conflicts
+  }
   let isDemo: Bool
   init(home: String?, defaults: UserDefaults?, isDemo: Bool = false) {
     self.isDemo = isDemo
@@ -118,6 +143,7 @@ struct Planning {
   static func allowed(_ row: ItemRow, home: String?, cache: Bool, isDemo: Bool = false) -> Bool {
     if isDemo {
       guard !row.folder, row.identity?.hasPrefix("0:") == true else { return false }
+      if let state = row.sampleCloudState, state != "Local" { return false }
       if cache { return row.path.hasPrefix(DemoLibrary.mac + "/.npm/") }
       return personalPath(row, home: DemoLibrary.mac)
     }
@@ -197,7 +223,7 @@ struct Planning {
         invalid.insert(item.id)
       }
     }
-    checked = invalid.isEmpty && !items.isEmpty
+    checked = invalid.isEmpty && !items.isEmpty && conflictingIDs.isEmpty
   }
 }
 
@@ -385,6 +411,7 @@ struct PlanReview: View {
   @FocusState private var cancel: Bool
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
+      let conflicts = store.plan.conflictingIDs
       Text("Review cleanup plan").font(.title.bold())
       Text("\(store.plan.items.count) selected · \(store.plan.estimate)").font(
         .title3.weight(.medium)
@@ -396,6 +423,11 @@ struct PlanReview: View {
       )
       .foregroundStyle(
         .secondary)
+      if !conflicts.isEmpty {
+        Label("Matching copies are both selected. Remove one from the plan to keep it.",
+          systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+          .fixedSize(horizontal: false, vertical: true)
+      }
       ScrollView {
         LazyVStack(alignment: .leading, spacing: DiskStyle.inset) {
           ForEach(store.plan.items) { item in
@@ -407,7 +439,11 @@ struct PlanReview: View {
                 Button("Remove from plan") { store.plan.remove(item.id) }.accessibilityLabel(
                   "Remove from plan, " + item.row.actionName)
               }
-              Text(item.risk).foregroundStyle(.secondary)
+              if conflicts.contains(item.id) {
+                Label("Matching copy selected", systemImage: "doc.on.doc").foregroundStyle(.orange)
+              } else {
+                Text(item.risk).foregroundStyle(.secondary)
+              }
               Text(item.row.path).font(.body).textSelection(.enabled).fixedSize(
                 horizontal: false, vertical: true)
               if let keep = item.keep {
@@ -444,7 +480,7 @@ struct PlanReview: View {
           }
         } else {
           Button("Check plan") { store.plan.validate() }.disabled(
-            !store.plan.invalid.isEmpty || !store.canPlan)
+            !conflicts.isEmpty || !store.plan.invalid.isEmpty || !store.canPlan)
         }
       }
     }.padding(DiskStyle.page).frame(width: 610, height: 430).defaultFocus($cancel, true).task {
