@@ -65,3 +65,5 @@ The only optional release item is H07. If purchase handling is unresolved, omit 
 Beta 11 extends the freeze for build 17 review remediation and History refinement. A timeline first delays the net answer. A category list first obscures measurement dates. Choose a comparison summary, selectable observations and ranked category changes. Keep the existing retention and scope rules. Reassess RC1 after independent retest.
 
 Before v1.0, extend B09, F04 and D01 with location breakdowns and bounded cache selection. Managed installations and shared models remain inspection only. Compare category history across the classification change with care.
+
+Build 29 adds owner-specific guidance to Developer tools. Keep writes within the existing reviewed cleanup rules. Owners manage their own shared resources. Verify with disposable targets and keep this candidate private.

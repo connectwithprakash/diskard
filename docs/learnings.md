@@ -520,3 +520,9 @@ On a Mac with real development workloads, an extensionless model store appeared 
 Use the exact executable path and verify its identity when multiple development copies share a bundle identifier. Capture populated rows after data loads. A screenshot of a loading indicator only verifies the toolbar. Use a disposable generated home to verify that staging, moving and restoring are separate operations. Compare restored bytes and report changes in free space separately. Keep device paths and scan exports out of the repository.
 
 A scoped simulator scan passed while a startup disk scan still counted runtime images as archives. The startup traversal encountered the Data volume spelling first. Exercise both roots in tests, preserve the enumerated path, and never add the results of overlapping scans. A direct folder scan alone does not establish startup disk coverage.
+
+### Build 29 · handoff to developer tools
+
+A first render hid the owner action below the fold. Separate location checks from consequences and keep navigation visible. Test both stages using actual controls and an existing cleanup selection. Never form shell commands by interpolating scan data. Give users a fixed inspection command and separate owner instructions. Keep demo sessions disconnected from external applications and the clipboard.
+
+Agent-stack proposal: validate cleanup guidance against a disposable project with a retained sibling, then compare the before and after states. The Cargo dev profile fixture preserved the release binary and source. The pip fixture retained the unselected wheel. A cache command returning success on an empty directory is weak evidence. Seed a local package and verify its fate, and record a no-op prune separately from a removal.
