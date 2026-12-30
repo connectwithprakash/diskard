@@ -122,6 +122,78 @@ private final class MatrixWindow: NSWindow {
       precondition(bytes == Data(repeating: 42, count: i))
     }
   }
+  @MainActor static func storageCoverage(_ root: URL) async throws {
+    let home = root.appendingPathComponent("Coverage")
+    let cache = ".npm/_cacache/content-v2/sha512/aa/bb/"
+    func write(_ path: String, _ bytes: Int) throws {
+      let file = home.appendingPathComponent(path)
+      try FileManager.default.createDirectory(
+        at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+      try Data(repeating: 42, count: bytes).write(to: file)
+      var times = Array(repeating: timeval(tv_sec: 1_000_000_000, tv_usec: 0), count: 2)
+      precondition(utimes(file.path, &times) == 0)
+    }
+    for i in 1...14 { try write(cache + String(format: "%0124x", i), i) }
+    try write("Work/a/blob", 123)
+    try write("Work/b/blob", 456)
+    try write("Work-old/a/blob", 111)
+    try write(".ollama/models/blobs/sha256-abc", 321)
+    try write("Developer/project/target/debug/deps/object", 111)
+    try write(".hermes/installs/version/file", 11)
+    let store = Store(defaults: nil, home: home.path)
+    store.add([home])
+    store.scan()
+    try await wait(store)
+    let report = store.snapshot!.report
+    precondition(
+      report.categories["AI models"]?.bytes == 321 && report.categories["Developer"]?.bytes == 122)
+    for category in ["AI models", "Developer"] {
+      var q = ItemQuery(category: category)
+      q.flat = true
+      let files = store.index!.page(q)!.rows
+      precondition(!files.isEmpty && files.allSatisfy { store.candidate($0) == nil })
+    }
+    let locations = report.breakdown["Other"]!
+    precondition(locations.map { $0.size.bytes } == [579, 111])
+    var query = ItemQuery(category: "Other")
+    query.flat = true
+    query.location = locations[0].path
+    let page = store.index!.page(query)!
+    precondition(page.bytes == 579 && page.files == 2)
+    query.resetFilters()
+    precondition(store.index!.page(query)!.bytes == 690)
+    store.selected = "Other"
+    let model = store.session(for: "Other")
+    model.query = query
+    func loadLocation(_ expected: UInt64) async throws {
+      model.load(store.index!)
+      for _ in 0..<100 where model.busy { try await Task.sleep(nanoseconds: 10_000_000) }
+      precondition(!model.busy && model.result?.bytes == expected)
+    }
+    try await loadLocation(690)
+    try capture(store, "OtherCompactDark", width: 760, height: 520)
+    model.query.location = locations[0].path
+    try await loadLocation(579)
+    try capture(store, "OtherStandard")
+    let first = store.suggestions[0]
+    store.plan.hide(first, true)
+    store.stageCacheBatch()
+    precondition(
+      store.plan.items.map { $0.row.bytes } == Array((4...13).reversed())
+        && !store.plan.contains(first))
+    store.reviewPlan()
+    precondition(store.plan.reviewing && !store.plan.checked)
+    store.plan.remove(store.plan.items[0].id)
+    precondition(store.plan.items.count == 9 && !store.plan.checked)
+    store.plan.clear()
+    precondition(Worker().scan([home.path], home: home.path)!.files == report.files)
+    try Data([1]).write(to: store.suggestions[1].url)
+    store.stageCacheBatch()
+    precondition(store.plan.items.count == 9 && !store.plan.contains(store.suggestions[1]))
+    precondition(store.message.contains("unavailable"))
+    print("Storage coverage, Other location isolation and reversible cache batch passed")
+  }
+
   @MainActor static func planning(_ root: URL) async throws {
     let fm = FileManager.default
     let suite = "org.diskard.plan." + UUID().uuidString
@@ -173,7 +245,7 @@ private final class MatrixWindow: NSWindow {
     store.plan.hide(offer, true)
     store.scan()
     try await wait(store)
-    let blob = find(cache, "Other")
+    let blob = find(cache, "Caches")
     precondition(store.plan.hidden(blob) && store.candidate(blob) != nil)
     precondition(Planning(home: home.path, defaults: prefs).hidden(blob))
     store.plan.hide(blob, false)
@@ -622,7 +694,7 @@ private final class MatrixWindow: NSWindow {
     }
     for wrong in [
       ScanScope(volume: "other", roots: scope.roots, classifier: 1),
-      ScanScope(volume: scope.volume, roots: scope.roots, classifier: 2),
+      ScanScope(volume: scope.volume, roots: scope.roots, classifier: 1),
     ] {
       precondition(
         scope.mismatch(wrong) != nil && store.history.window(scope: wrong, now: Date()).isEmpty)
@@ -1409,6 +1481,14 @@ private final class MatrixWindow: NSWindow {
     for row in entries { store.plan.hide(row, true) }
     precondition(store.offersSuggestions && store.suggestionStatus == "All suggestions are hidden.")
     precondition(store.suggestionLink == "Review hidden (2)")
+    store.stageCacheBatch()
+    precondition(store.plan.items.isEmpty)
+    store.plan.restoreSuggestions()
+    store.plan.hide(entries[0], true)
+    store.stageCacheBatch()
+    store.stageCacheBatch()
+    precondition(store.plan.items.map(\.id) == [entries[1].key] && !store.plan.checked)
+    store.plan.clear()
     store.plan.restoreSuggestions()
     precondition(store.plan.items.isEmpty && store.plan.bytes == 0)
     let small = entries.first { $0.bytes == 850_000_000 }!
@@ -1625,6 +1705,7 @@ private final class MatrixWindow: NSWindow {
     precondition(refreshes == 1)
     withExtendedLifetime((observer, counter)) {}
     try await demoMode(root)
+    try await storageCoverage(root)
     try await planning(root)
     try await artifacts(root)
     try await history(root)

@@ -29,7 +29,7 @@ pub unsafe extern "C" fn diskard_scan(
             serde_json::from_slice(unsafe { CStr::from_ptr(paths) }.to_bytes()).ok()?;
         let mut candidates=Suggestions::new(home.as_deref(),uid,now);
         let mut index=Index::default();
-        let r=inventory::scan_with_files(&roots, |s|progress(context,s.visited), |key,root,path,m|{candidates.record(path,m);index.record(key,root,path,m)});
+        let r=inventory::scan_for_home(&roots,home.as_deref(), |s|progress(context,s.visited), |key,root,path,m|{candidates.record(path,m);index.record(key,root,path,m)});
         let artifacts=index.artifacts(home.as_deref());
         index.finish();
         let suggestions:Vec<_>=candidates.entries().map(|(bytes,path,identity,modified)|json!({
@@ -50,6 +50,16 @@ pub unsafe extern "C" fn diskard_scan(
             {
                 return None;
             }
+            let mut locations = std::collections::HashMap::<PathBuf, inventory::CategorySize>::new();
+            let groups = if *name == "Other" {
+                for (dir, size) in groups {
+                    let root = explorer::other_location(dir, home.as_deref());
+                    let entry = locations.entry(root.into()).or_default();
+                    entry.bytes += size.bytes;
+                    entry.files += size.files;
+                }
+                &locations
+            } else { groups };
             let mut ranked: Vec<_> = groups.iter().collect();
             let compare = |a: &(&PathBuf, &inventory::CategorySize),
                            b: &(&PathBuf, &inventory::CategorySize)| {

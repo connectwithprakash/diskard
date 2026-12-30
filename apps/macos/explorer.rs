@@ -51,6 +51,7 @@ pub struct Query {
     flat: bool,
     offset: usize,
     group: Option<PathBuf>,
+    location: Option<PathBuf>,
     search: String,
     extension: String,
     minimum: u64,
@@ -76,6 +77,25 @@ impl Total {
         self.files += other.files;
         self.modified = self.modified.max(other.modified);
     }
+}
+
+/// Group home children and system subtrees without merging similarly named folders.
+pub fn other_location<'a>(dir: &'a Path, home: Option<&Path>) -> &'a Path {
+    let depth = home.filter(|h| dir.starts_with(h)).map_or_else(
+        || {
+            if dir.starts_with("/System/Volumes/Data") {
+                7
+            } else if dir.starts_with("/System") || dir.starts_with("/Library") {
+                4
+            } else {
+                dir.components().count()
+            }
+        },
+        |h| h.components().count() + 1,
+    );
+    dir.ancestors()
+        .nth(dir.components().count().saturating_sub(depth))
+        .unwrap_or(dir)
 }
 
 impl Tree {
@@ -319,11 +339,14 @@ impl Tree {
         // Only scoped queries need membership. Recheck once per directory
         // so nested groups (e.g. build logs) cannot leak into their parent.
         let included = |d: &Directory| {
-            q.group.as_deref().is_none_or(|root| {
-                d.path.starts_with(root)
-                    && diskard_core::artifacts::group(&d.path, self.home.as_deref())
-                        .is_some_and(|(_, path)| path == root)
-            })
+            q.location
+                .as_deref()
+                .is_none_or(|loc| other_location(&d.path, self.home.as_deref()) == loc)
+                && q.group.as_deref().is_none_or(|root| {
+                    d.path.starts_with(root)
+                        && diskard_core::artifacts::group(&d.path, self.home.as_deref())
+                            .is_some_and(|(_, path)| path == root)
+                })
         };
         let mut totals = vec![Total::default(); self.dirs.len()];
         let flat = q.flat && q.category != "Applications";

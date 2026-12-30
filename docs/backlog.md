@@ -318,3 +318,9 @@ While a refresh runs, publish 1,000 progress changes. The counter must receive a
 - Distinguish source tests and StoreKit simulations from live provider, purchase, accessibility and offline evidence. Hold distribution for unresolved release gates.
 
 - RC30. In a 30-day History view, position three scans seconds apart at visibly different heights. Hover and click each visible marker and compare the exact scan ID with Choose scan. Moving away must preserve the pin. Preserve horizontal selection outside the marker hit area, keyboard traversal and comparison endpoints.
+
+### v1.0 storage coverage follow-up
+
+* B09. From Other, choose a ranked location, inspect its matching files and clear the location filter. Sum contributors before truncation. Keep similarly named folders distinct.
+* F04. Use known model, agent, package cache and simulator paths to explain usage in Overview and Developer tools. Preserve unknown paths and protect managed content.
+* D01. Stage the largest visible eligible npm suggestions for review in small batches. Hidden, stale or already selected rows must not be added. Allow individual removal and cancellation before confirmation.

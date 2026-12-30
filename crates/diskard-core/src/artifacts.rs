@@ -9,6 +9,32 @@ pub fn group<'a>(dir: &'a Path, home: Option<&Path>) -> Option<(&'static str, &'
         }
         p.ancestors().nth(iter.count())
     }
+    // APFS may enumerate the Data volume first. Preserve the observed path for
+    // scoped inspection, without translating it into a different access grant.
+    for base in [
+        "/System/Volumes/Data/System/Library/AssetsV2/com_apple_MobileAsset_iOSSimulatorRuntime",
+        "/System/Volumes/Data/System/Library/AssetsV2/com_apple_MobileAsset_watchOSSimulatorRuntime",
+        "/System/Volumes/Data/Library/Developer/CoreSimulator",
+        "/System/Library/AssetsV2/com_apple_MobileAsset_iOSSimulatorRuntime",
+        "/System/Library/AssetsV2/com_apple_MobileAsset_watchOSSimulatorRuntime",
+        "/Library/Developer/CoreSimulator",
+    ] {
+        if dir.starts_with(base) {
+            return Some((
+                "simulator",
+                prefix(dir, Path::new(base).components().count())?,
+            ));
+        }
+    }
+    for (base, kind) in [
+        ("/System/Volumes/Data/System/Library", "system"),
+        ("/System/Volumes/Data/Library/Logs", "managedLogs"),
+        ("/System/Volumes/Data/Library/Caches", "managedCache"),
+    ] {
+        if dir.starts_with(base) {
+            return Some((kind, prefix(dir, Path::new(base).components().count())?));
+        }
+    }
     if dir.starts_with("/System/Library") {
         return Some(("system", prefix(dir, 3)?));
     }
@@ -21,6 +47,15 @@ pub fn group<'a>(dir: &'a Path, home: Option<&Path>) -> Option<(&'static str, &'
     let home = home?;
     let relative = dir.strip_prefix(home).ok()?;
     let n = home.components().count();
+    if let Ok(projects) = relative.strip_prefix("Developer") {
+        let mut parts = projects.iter();
+        if parts.next().is_some()
+            && parts.next() == Some("target".as_ref())
+            && parts.next() == Some("debug".as_ref())
+        {
+            return Some(("rustDebug", prefix(dir, n + 4)?));
+        }
+    }
     for (base, kind, child) in [
         ("Library/Developer/Xcode/DerivedData", "xcode", true),
         (
@@ -30,6 +65,18 @@ pub fn group<'a>(dir: &'a Path, home: Option<&Path>) -> Option<(&'static str, &'
         ),
         ("Library/Containers/com.docker.docker/Data", "docker", false),
         ("Library/Group Containers/group.com.docker", "docker", false),
+        ("Library/Developer/CoreSimulator", "simulator", false),
+        (
+            "Library/Developer/Xcode/iOS DeviceSupport",
+            "deviceSupport",
+            false,
+        ),
+        (".hermes/cache", "hermesCache", true),
+        (".hermes/installs", "hermesInstall", false),
+        (".hermes/hermes-agent", "hermesInstall", false),
+        (".hermes/tools", "hermesInstall", false),
+        (".cache/uv", "uv", false),
+        (".cache/pip", "pip", false),
         (".ollama/models", "ollama", false),
         (".npm/_cacache", "npm", false),
         ("Library/Caches", "cache", true),
@@ -47,7 +94,14 @@ pub fn group<'a>(dir: &'a Path, home: Option<&Path>) -> Option<(&'static str, &'
             }
             let direct = child && rest.as_os_str().is_empty();
             let length = n + Path::new(base).components().count() + usize::from(child && !direct);
-            return Some((if direct { "unknown" } else { kind }, prefix(dir, length)?));
+            return Some((
+                if direct && kind != "hermesCache" {
+                    "unknown"
+                } else {
+                    kind
+                },
+                prefix(dir, length)?,
+            ));
         }
     }
     None
@@ -56,6 +110,26 @@ pub fn group<'a>(dir: &'a Path, home: Option<&Path>) -> Option<(&'static str, &'
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn simulator_firmlinks_keep_the_observed_root() {
+        for prefix in ["", "/System/Volumes/Data"] {
+            for path in [
+                "/Library/Developer/CoreSimulator",
+                "/System/Library/AssetsV2/com_apple_MobileAsset_iOSSimulatorRuntime",
+                "/System/Library/AssetsV2/com_apple_MobileAsset_watchOSSimulatorRuntime",
+            ] {
+                let dir = std::path::PathBuf::from(format!("{prefix}{path}"));
+                assert_eq!(
+                    group(&dir.join("Images"), None),
+                    Some(("simulator", dir.as_path()))
+                );
+                assert_ne!(
+                    group(Path::new(&format!("{prefix}{path}Backup")), None).map(|x| x.0),
+                    Some("simulator")
+                );
+            }
+        }
+    }
     #[test]
     fn anchored_and_distinct() {
         let home = Some(Path::new("/Users/me"));
