@@ -77,6 +77,8 @@ pub fn group<'a>(dir: &'a Path, home: Option<&Path>) -> Option<(&'static str, &'
         (".hermes/tools", "hermesInstall", false),
         (".cache/uv", "uv", false),
         (".cache/pip", "pip", false),
+        ("Library/Caches/pip", "pip", false),
+        ("Library/Caches/uv", "uv", false),
         (".ollama/models", "ollama", false),
         (".npm/_cacache", "npm", false),
         ("Library/Caches", "cache", true),
@@ -149,6 +151,9 @@ mod tests {
             g("/Users/me/Library/Developer/Xcode/DerivedData/Twin-a/Build"),
             g("/Users/me/Library/Developer/Xcode/DerivedData/Twin-b/Build")
         );
+        assert_eq!(g("/Users/me/Library/Caches/pip/wheels").unwrap().0, "pip");
+        assert_eq!(g("/Users/me/Library/Caches/uv/archive-v0").unwrap().0, "uv");
+        assert_eq!(g("/Users/me/Library/Caches/pip-old").unwrap().0, "cache");
         assert_eq!(g("/Users/me/mock/Library/Logs/X"), None);
         assert_eq!(g("/Users/other/.ollama/models"), None);
         assert_eq!(g("/Users/me/.ollama/models/blobs").unwrap().0, "ollama");

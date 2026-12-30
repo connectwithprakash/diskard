@@ -122,6 +122,47 @@ private final class MatrixWindow: NSWindow {
       precondition(bytes == Data(repeating: 42, count: i))
     }
   }
+  @MainActor static func developerGuides(_ store: Store) throws {
+    let hostile = "/tmp/$(touch invalid)/\"test; echo x"
+    let routes = ["xcode", "buildLogs", "deviceSupport", "simulator", "docker", "ollama",
+      "hermesInstall", "hermesCache", "pip", "uv", "rustDebug", "npm"]
+    func fixture(_ kind: String, _ path: String) -> ArtifactGroup {
+      ArtifactGroup(kind: kind, path: path, categories: ["Developer": 100], bytes: 100, files: 1, latest: nil)
+    }
+    let allowed = ["ollama list", "python3 -m pip cache dir", "uv cache dir", "hermes status",
+      "cargo clean --profile dev --dry-run --verbose", "npm config get cache"]
+    for kind in routes {
+      let group = fixture(kind, hostile)
+      let guide = group.cleanupGuide!
+      precondition(guide.owner != nil || allowed.contains(guide.inspection ?? ""))
+      precondition(!guide.check.isEmpty && !guide.consequence.isEmpty && !guide.action.isEmpty)
+    }
+    for kind in ["unknown", "system", "backup", "managedCache"] {
+      precondition(fixture(kind, hostile).cleanupGuide == nil)
+    }
+    let shared = fixture("simulator", "/System/Volumes/Data/Library/Developer/CoreSimulator")
+    precondition(shared.cleanupGuide!.action.contains("shared"))
+    let runtime = fixture("simulator", "/System/Library/AssetsV2/com_apple_MobileAsset_iOSSimulatorRuntime")
+    precondition(runtime.cleanupGuide!.action.contains("runtime"))
+    let group = store.snapshot!.report.artifacts!.first { $0.kind == "rustDebug" }!
+    for dark in [false, true] {
+      let view = NSHostingView(rootView: DeveloperGuideSheet(
+        store: store, group: group, guide: group.cleanupGuide!, reviewing: dark
+      ).background(Color(nsColor: .windowBackgroundColor)).environment(\.colorScheme, dark ? .dark : .light))
+      view.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+      view.frame = NSRect(origin: .zero, size: view.fittingSize)
+      view.layoutSubtreeIfNeeded()
+      precondition(view.bounds.width <= 480 && view.bounds.height <= 410)
+      let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+      view.cacheDisplay(in: view.bounds, to: bitmap)
+      let name = dark ? "GuideDark" : "GuideLight"
+      try bitmap.representation(using: .png, properties: [:])!.write(
+        to: URL(fileURLWithPath: "target/mac/" + name + ".png"))
+    }
+    precondition(store.plan.items.isEmpty)
+    print("F04 owner guidance, inspection allowlist and bounded sheet passed")
+  }
+
   @MainActor static func storageCoverage(_ root: URL) async throws {
     let home = root.appendingPathComponent("Coverage")
     let cache = ".npm/_cacache/content-v2/sha512/aa/bb/"
@@ -153,6 +194,7 @@ private final class MatrixWindow: NSWindow {
       let files = store.index!.page(q)!.rows
       precondition(!files.isEmpty && files.allSatisfy { store.candidate($0) == nil })
     }
+    try developerGuides(store)
     let locations = report.breakdown["Other"]!
     precondition(locations.map { $0.size.bytes } == [579, 111])
     var query = ItemQuery(category: "Other")

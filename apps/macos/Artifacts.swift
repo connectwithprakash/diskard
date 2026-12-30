@@ -223,6 +223,7 @@ final class ArtifactSelection: ObservableObject {
 }
 struct ArtifactBrowser: View {
   @ObservedObject var store: Store
+  @State private var guided: ArtifactGroup?
   let page: ArtifactPage
   let index: ScanIndex
   @ObservedObject private var selection: ArtifactSelection
@@ -300,6 +301,10 @@ struct ArtifactBrowser: View {
                     horizontal: false, vertical: true)
                   Text(group.guidance).foregroundStyle(.secondary).fixedSize(
                     horizontal: false, vertical: true)
+                  if group.cleanupGuide != nil {
+                    Button("Cleanup guide", systemImage: "list.bullet.clipboard") { guided = group }
+                      .accessibilityLabel("Cleanup guide for " + group.title + ", " + group.path)
+                  }
                   ForEach(group.categories.keys.sorted(), id: \.self) { key in
                     Button {
                       selection.bucket = key
@@ -345,6 +350,10 @@ struct ArtifactBrowser: View {
           }.padding(3)
         }
         PlanTray(store: store, visible: [])
+      }.sheet(item: $guided) { group in
+        if let guide = group.cleanupGuide {
+          DeveloperGuideSheet(store: store, group: group, guide: guide)
+        }
       }
     }
   }

@@ -324,3 +324,8 @@ While a refresh runs, publish 1,000 progress changes. The counter must receive a
 * B09. From Other, choose a ranked location, inspect its matching files and clear the location filter. Sum contributors before truncation. Keep similarly named folders distinct.
 * F04. Use known model, agent, package cache and simulator paths to explain usage in Overview and Developer tools. Preserve unknown paths and protect managed content.
 * D01. Stage the largest visible eligible npm suggestions for review in small batches. Hidden, stale or already selected rows must not be added. Allow individual removal and cancellation before confirmation.
+
+### Build 29 · guided developer cleanup
+
+* F04. Expand a recognized tool group and open a guide with the measured location, owner, scope check, consequences, and a way back to rescan. Never execute shell commands or treat a folder size as recoverable space. Offer launch only for the named Mac app. Missing apps, Demo Mode and unverified installations must fail closed.
+* D01. Cache and build guides preserve the existing review plan. Rescanning requires an empty plan. No blanket removal, dynamic shell interpolation, automatic Trash moves or simulated success.
