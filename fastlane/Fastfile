@@ -2,6 +2,19 @@ opt_out_usage
 default_platform(:mac)
 
 platform :mac do
+  before_all do
+    setup_ci if ENV["GITHUB_ACTIONS"] == "true"
+  end
+
+  desc "Import a pre-existing Developer ID identity from Match"
+  lane :direct do
+    UI.user_error!("MATCH_PASSWORD is required") if ENV["MATCH_PASSWORD"].to_s.empty?
+    match(type: "developer_id", platform: "macos", team_id: "WMK84PPNJV",
+          app_identifier: ["org.diskard.Mac"], storage_mode: "git",
+          git_url: ENV.fetch("MATCH_GIT_URL"), git_branch: "master",
+          readonly: true, skip_provisioning_profiles: true)
+  end
+
   private_lane :signing do |options|
     write = options[:bootstrap] == true
     UI.user_error!("MATCH_PASSWORD is required") if ENV["MATCH_PASSWORD"].to_s.empty?

@@ -77,3 +77,56 @@ secure local secret manager. Never commit or paste these inputs in chat.
 The profile checks target this team's current App ID prefix. A different
 prefix, missing profile, expired certificate or ambiguous signing identity
 requires manual inspection before retrying.
+
+## GitHub Actions delivery
+
+The [Apple delivery workflow](../.github/workflows/apple-delivery.yml) runs
+manually from main once integrated. Select exactly one operation. Enter
+its name, one space and the full reviewed main SHA as confirmation. Inspect
+the dispatch and revision before approving the environment. Approval is
+separate from the Rust Release Please flow. Never merge the release PR
+to test delivery.
+
+| Operation | Environment | Effect |
+| --- | --- | --- |
+| check | None | Test request validation, profile selection and mock delivery without credentials |
+| match-setup | diskard-match-setup | Create missing Mac App Store signing assets and write encrypted Match storage |
+| store-validate | diskard-store | Sign the Store copy and send the installer to Apple for validation |
+| store-upload | diskard-store | Build, validate and upload the same package to App Store Connect. No review submission or production release |
+| sign-next | diskard-developer-id | For builds above 31 only, import Developer ID, sign, notarize and stage a separate private draft |
+| github-publish | diskard-github-release | Publish the exact frozen build 31 ZIP and checksum after verifying a new draft. Preserve the Rust latest release |
+
+The Store and public promotion paths deliberately pin build 31. For a
+later candidate update the source, asset, digest, version, package paths
+and tests together after independent review. The future signing job cannot
+promote a draft. Keep the existing QA draft unpublished.
+
+### Protected inputs
+
+Use main-only deployment rules and required reviewer approval on all four
+environments. The owner can approve their own run. Use the environment
+settings page for secret entry. Never pass secrets as dispatch inputs.
+The direct promotion environment requires no Apple secrets.
+
+In each of the other three environments configure these entries.
+
+| Kind | Name | Value |
+| --- | --- | --- |
+| Secret | MATCH_GIT_URL | HTTPS URL of the existing private Match repository without credentials |
+| Secret | MATCH_PASSWORD | Existing Match encryption password |
+| Secret | MATCH_GIT_BASIC_AUTHORIZATION | Base64 of username and scoped Git token separated by a colon. Grant repository contents read, with write only for setup |
+| Secret | APP_STORE_CONNECT_API_KEY | Base64 of the team API key file, matching the identifiers below |
+| Variable | ASC_KEY_ID, ASC_ISSUER_ID | App Store Connect team key identifiers |
+
+Check the registered identifier before setup. The future signing job also
+requires a valid Developer ID Application certificate and its private key
+in Match. Use controlled Match import for that identity separately. Never
+reset shared encryption or revoke a certificate to repair a missing secret.
+CI keychains live on disposable runners. Do not attach signing materials
+or private packages to a public workflow as artifacts.
+
+Before public promotion verify that the source commit is still reachable,
+that the GitHub tag is unused and that the Rust release should stay latest.
+If the run fails after creating a draft or publishing, inspect the new
+release, public downloads and tag before any retry. Do not repurpose the
+multi-build QA draft.

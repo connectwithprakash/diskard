@@ -622,3 +622,13 @@ decryption. Use explicit Mac platform, bundle and installer certificate
 settings. Avoid Match output_path for profile discovery because it also
 exports private keys. Consume the installed profile path instead. A verified
 Developer ID ZIP and passing synthetic profiles leave live Store signing open.
+
+## Agent-stack | Hosted Apple release checks
+
+Environment configuration and Apple credential readiness are separate.
+Verify reviewer IDs and branch policies after creation. A sibling repository
+can supply the Match storage URL and Apple identifiers without giving access
+to its secrets. Keep the manual workflow off release triggers and run its
+negative controls on review branches. Pin both the QA asset and the intended
+source. Compare a draft's asset identities and hashes after download because
+download counters can change during verification.
