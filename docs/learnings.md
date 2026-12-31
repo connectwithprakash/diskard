@@ -640,3 +640,10 @@ looked for a generic password while Match used an Internet password
 keyed by the repository URL. Neither entry was present. Successful
 release automation skipped TestFlight, so it provided no evidence of
 Apple authentication. Keep metadata checks separate from signing results.
+
+## Agent-stack | Isolate signing storage
+
+Check the storage default branch against every Match lane. A new repository
+used main while the previous configuration assumed master. Keep the URL
+guard in the lane and a separate deploy key per environment. Verify the
+write flag on the storage repository independently of secret presence.

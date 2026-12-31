@@ -48,9 +48,9 @@ before requesting approval for submission. Keep automatic release off.
 
 Use a trusted Apple Silicon checkout with Xcode, Python 3, Ruby 4 and Bundler 4.
 Run `bundle install` from the repository root. Keep the Match repository private.
-Set MATCH_GIT_URL in the ignored fastlane/.env.default to the existing team
-repository URL. The tracked lanes use the master branch. Authenticate Git
-through the release Mac's credential helper. Supply MATCH_PASSWORD through a
+Set MATCH_GIT_URL in the ignored fastlane/.env.default to the SSH URL of the private
+apple-signing repository. The lanes use main. Use a repository-specific
+SSH identity for local signing. Supply MATCH_PASSWORD through a
 secure local secret manager. Never commit or paste these inputs in chat.
 
 1. Verify that org.diskard.Mac is registered under the intended team and
@@ -112,9 +112,9 @@ In each of the other three environments configure these entries.
 
 | Kind | Name | Value |
 | --- | --- | --- |
-| Secret | MATCH_GIT_URL | HTTPS URL of the existing private Match repository without credentials |
+| Secret | MATCH_GIT_URL | SSH URL of the private apple-signing repository |
 | Secret | MATCH_PASSWORD | Existing Match encryption password |
-| Secret | MATCH_GIT_BASIC_AUTHORIZATION | Base64 of username and scoped Git token separated by a colon. Grant repository contents read, with write only for setup |
+| Secret | MATCH_GIT_PRIVATE_KEY | Unique SSH deploy key per environment. Only setup has write access |
 | Secret | APP_STORE_CONNECT_API_KEY | Base64 of the team API key file, matching the identifiers below |
 | Variable | ASC_KEY_ID, ASC_ISSUER_ID | App Store Connect team key identifiers |
 
@@ -139,11 +139,15 @@ environments, owner reviewer, main branch rule and workflow registration.
 A nonzero exit means an input is missing or the audit could not complete.
 A zero exit confirms configuration metadata only.
 
-The sibling release workflow decodes MATCH_GIT_BASIC_AUTH for its own
-Git helper. Diskard uses Fastlane's MATCH_GIT_BASIC_AUTHORIZATION directly.
-Provide a separately scoped Base64 credential for the private Match
-repository, with write permission only in the setup environment. Do not
-reuse a developer's general GitHub login. The Apple key must match the
-configured issuer and key ID. If it changes, update both identifiers in
-all affected environments. Never rotate the shared encryption password
-because a local copy is missing.
+Each signing environment has a separate deploy key scoped to apple-signing.
+Only diskard-match-setup may write. For rotation, replace one key at a time
+and verify its access before removing its predecessor. Check the pinned SSH
+host key against GitHub metadata on rotation. Keep Actions disabled on the
+storage repository.
+
+Use the new Match encryption password across these three environments.
+Use the same Apple team key and matching issuer and key IDs for the API.
+The first setup writes new encrypted signing assets. Before running it,
+review the Apple team's existing certificate inventory and limits. An empty
+Match repository cannot recover an existing private key. Do not invalidate
+other apps' certificates to make room.

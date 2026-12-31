@@ -3,7 +3,11 @@ default_platform(:mac)
 
 platform :mac do
   before_all do
-    setup_ci if ENV["GITHUB_ACTIONS"] == "true"
+    UI.user_error!("Unexpected signing repository") unless ENV["MATCH_GIT_URL"] == "git@github.com:connectwithprakash/apple-signing.git"
+    if ENV["GITHUB_ACTIONS"] == "true"
+      UI.user_error!("Missing deploy key") if ENV["MATCH_GIT_PRIVATE_KEY"].to_s.empty?
+      setup_ci
+    end
   end
 
   desc "Import a pre-existing Developer ID identity from Match"
@@ -11,7 +15,7 @@ platform :mac do
     UI.user_error!("MATCH_PASSWORD is required") if ENV["MATCH_PASSWORD"].to_s.empty?
     match(type: "developer_id", platform: "macos", team_id: "WMK84PPNJV",
           app_identifier: ["org.diskard.Mac"], storage_mode: "git",
-          git_url: ENV.fetch("MATCH_GIT_URL"), git_branch: "master",
+          git_url: ENV.fetch("MATCH_GIT_URL"), git_branch: "main",
           readonly: true, skip_provisioning_profiles: true)
   end
 
@@ -22,7 +26,7 @@ platform :mac do
       type: "appstore", platform: "macos", team_id: "WMK84PPNJV",
       app_identifier: ["org.diskard.Mac"], storage_mode: "git",
       git_url: ENV.fetch("MATCH_GIT_URL"),
-      git_branch: "master", readonly: !write, generate_apple_certs: true,
+      git_branch: "main", readonly: !write, generate_apple_certs: true,
       additional_cert_types: ["mac_installer_distribution"]
     }
     if write

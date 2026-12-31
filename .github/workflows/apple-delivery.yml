@@ -71,11 +71,16 @@ jobs:
           bundler: '4.0.20'
       - if: inputs.operation != 'github-publish'
         run: bundle install --jobs 4
+      - name: Pin GitHub SSH host for Match
+        if: inputs.operation != 'github-publish'
+        run: |
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$RUNNER_TEMP/match_hosts"
+          echo "GIT_SSH_COMMAND=ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$RUNNER_TEMP/match_hosts -o HostKeyAlgorithms=ssh-ed25519" >> "$GITHUB_ENV"
       - name: Create missing Apple signing assets
         if: inputs.operation == 'match-setup'
         env:
           MATCH_GIT_URL: ${{ secrets.MATCH_GIT_URL }}
-          MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
+          MATCH_GIT_PRIVATE_KEY: ${{ secrets.MATCH_GIT_PRIVATE_KEY }}
           MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
           APP_STORE_CONNECT_API_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
           ASC_KEY_ID: ${{ vars.ASC_KEY_ID }}
@@ -85,7 +90,7 @@ jobs:
         if: startsWith(inputs.operation, 'store-') || inputs.operation == 'sign-next'
         env:
           MATCH_GIT_URL: ${{ secrets.MATCH_GIT_URL }}
-          MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
+          MATCH_GIT_PRIVATE_KEY: ${{ secrets.MATCH_GIT_PRIVATE_KEY }}
           MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
         run: |
           set -eu

@@ -6,7 +6,7 @@ import sys
 REPO = "connectwithprakash/diskard"
 OWNER = 27925069
 SIGNING = ("diskard-match-setup", "diskard-store", "diskard-developer-id")
-SECRETS = {"MATCH_GIT_URL", "MATCH_PASSWORD", "MATCH_GIT_BASIC_AUTHORIZATION",
+SECRETS = {"MATCH_GIT_URL", "MATCH_PASSWORD", "MATCH_GIT_PRIVATE_KEY",
            "APP_STORE_CONNECT_API_KEY"}
 VARIABLES = {"ASC_KEY_ID", "ASC_ISSUER_ID"}
 
