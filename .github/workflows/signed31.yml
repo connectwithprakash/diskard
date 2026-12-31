@@ -13,7 +13,7 @@ jobs:
       max-parallel: 6
       matrix:
         image: [macos-15, macos-26]
-        scenario: [upgrade, migrate]
+        scenario: [scan, migrate]
     runs-on: ${{ matrix.image }}
     timeout-minutes: 7
     steps:

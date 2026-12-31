@@ -2,7 +2,23 @@
 # Only for clean, disposable hosted Macs. No user-selected file access or moves outside generated fixtures.
 set -euo pipefail
 [[ ${RUNNER_ENVIRONMENT:-} == github-hosted && ${RUNNER_OS:-} == macOS && $(uname -m) == arm64 ]]
-[[ $1 == upgrade || $1 == clean || $1 == scan || $1 == recovery || $1 == migrate || $1 == mixed || $1 == speech || $1 == finder || $1 == stop ]]
+[[ $1 == scan || $1 == migrate ]]
+# Restrict only the test process. Keep the host and runner connection intact.
+profile='(version 1)(allow default)(deny network-outbound (remote ip "*:*"))'
+python3 - "$profile" <<'CONTROL'
+import socket, subprocess, sys
+with socket.socket() as s:
+    s.bind(("127.0.0.1",0))
+    s.listen()
+    cmd=[sys.executable,"-c",f"import socket; socket.create_connection({s.getsockname()!r},2)"]
+    subprocess.run(cmd,check=True)
+    result=subprocess.run(["sandbox-exec","-p",sys.argv[1],*cmd],capture_output=True,text=True)
+    assert result.returncode and "Operation not permitted" in result.stderr, result.stderr
+    print("Control TCP connection succeeded unrestricted and denied under profile")
+CONTROL
+launch_restricted() {
+  sandbox-exec -p "$profile" "$app/Contents/MacOS/Diskard" &
+}
 sw_vers
 spctl --status
 work=$(mktemp -d "$RUNNER_TEMP/diskard-signed.XXXXXXXX")
@@ -65,7 +81,7 @@ quit_app() {
   exit 1
 }
 demo() {
-  open -n "$app" --args --demo
+  launch_restricted --args --demo
   sleep 5
   check_pid
   "$work/inspect" demo
@@ -76,7 +92,7 @@ if [[ $1 == migrate ]]; then
   fixture=$(mktemp -d /private/tmp/diskard-signed.XXXXXXXX)/Fixture
   mkdir "$fixture"
   touch "$fixture/a.txt" "$fixture/b.txt"
-  open -n "$app"
+  launch_restricted
   sleep 4
   check_pid
   "$work/drive" "$fixture" grant
@@ -101,7 +117,7 @@ if [[ $1 == upgrade ]]; then
 fi
 install_build 31 5ed07e46c1e6ea96d09c207e30990b7b642759413e2ca8725510ae20ac93480e 1.0.0
 if [[ $1 == migrate ]]; then
-  open -n "$app"
+  launch_restricted
   sleep 4
   check_pid
   "$work/drive" "$fixture" migrated
@@ -141,7 +157,7 @@ if [[ $1 == mixed ]]; then
   swiftc probes/macos/SignedScan.swift -o "$work/drive"
   fixture=$(mktemp -d /private/tmp/diskard-signed.XXXXXXXX)/Fixture
   mkdir "$fixture"
-  open -n "$app"
+  launch_restricted
   sleep 4
   check_pid
   python3 - "$work/drive" "$fixture" <<'MIXED'
@@ -172,7 +188,7 @@ if [[ $1 == recovery || $1 == finder ]]; then
   swiftc probes/macos/SignedScan.swift -o "$work/drive"
   fixture=$(mktemp -d "$HOME/Downloads/diskard-signed.XXXXXXXX")/Fixture
   mkdir "$fixture"
-  open -n "$app"
+  launch_restricted
   sleep 4
   check_pid
   python3 - "$work/drive" "$fixture" "$1" <<'PY'
@@ -237,7 +253,7 @@ for i in range(100):
  for n in range(1000):
   (d/f"{n}.txt").write_bytes(b"x")
 PY
-  open -n "$app"
+  launch_restricted
   sleep 4
   check_pid
   python3 - "$pid" "$work/drive" "$fixture" <<'PY'
@@ -259,7 +275,7 @@ print('Fixture socket samples',len(counts),'peak',max(counts,default=-1))
 assert p.returncode==0 and len(counts)>4 and max(counts)==0
 PY
   quit_app
-  open -n "$app"
+  launch_restricted
   sleep 4
   check_pid
   "$work/drive" "$fixture" reopen
