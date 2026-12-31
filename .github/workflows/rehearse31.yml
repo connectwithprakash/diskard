@@ -1,0 +1,67 @@
+name: CLI package rehearsal
+on:
+  push:
+    branches: [validation/launch31-no-publish]
+permissions:
+  contents: read
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            os: macos-latest
+          - target: x86_64-apple-darwin
+            os: macos-latest
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-latest
+          - target: x86_64-unknown-linux-musl
+            os: ubuntu-latest
+            use_cross: true
+          - target: aarch64-unknown-linux-gnu
+            os: ubuntu-latest
+            use_cross: true
+
+    timeout-minutes: 25
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install cross
+        if: matrix.use_cross
+        run: cargo install cross --git https://github.com/cross-rs/cross
+
+      - name: Build
+        run: |
+          if [ "${{ matrix.use_cross }}" = "true" ]; then
+            cross build --locked --release --target ${{ matrix.target }}
+          else
+            cargo build --locked --release --target ${{ matrix.target }}
+          fi
+
+      - name: Package
+        run: |
+          cd target/${{ matrix.target }}/release
+          tar czf ../../../diskard-${{ matrix.target }}.tar.gz diskard
+          cd ../../..
+          shasum -a 256 diskard-${{ matrix.target }}.tar.gz > diskard-${{ matrix.target }}.tar.gz.sha256
+
+          shasum -a 256 -c diskard-${{ matrix.target }}.tar.gz.sha256
+          mkdir unpacked
+          tar xzf diskard-${{ matrix.target }}.tar.gz -C unpacked
+          cmp unpacked/diskard target/${{ matrix.target }}/release/diskard
+          file unpacked/diskard
+          if [[ "${{ matrix.target }}" != aarch64-unknown-linux-gnu && "${{ matrix.target }}" != x86_64-apple-darwin ]]; then
+            unpacked/diskard --version | grep -Fx 'diskard 1.0.0'
+          fi
