@@ -1234,6 +1234,12 @@ private final class MatrixWindow: NSWindow {
       precondition(actual == range && offset > 0 && abs(offset - model.offset) < 2)
     }
     try snap("WindowReturn")
+    // Category shortcuts follow the current scan's size order.
+    let digitCodes: [UInt16] = [18, 19, 20, 21, 23, 22, 26, 28, 25]
+    guard let slot = store.snapshot?.report.slices.firstIndex(where: { $0.id == "Documents" }),
+      digitCodes.indices.contains(slot) else { fatalError("Documents shortcut missing") }
+    let digit = String(slot + 1), digitCode = digitCodes[slot]
+    print("Sample Documents shortcut", digit)
     for trial in 1...13 {
       let editor = window.firstResponder as! NSTextView
       editor.setSelectedRange(NSRange(location: 2, length: 3))
@@ -1246,10 +1252,10 @@ private final class MatrixWindow: NSWindow {
         let shortcut = NSEvent.keyEvent(
           with: .keyDown, location: .zero, modifierFlags: .command,
           timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
-          context: nil, characters: "6", charactersIgnoringModifiers: "6", isARepeat: false,
-          keyCode: 22)!
+          context: nil, characters: digit, charactersIgnoringModifiers: digit, isARepeat: false,
+          keyCode: digitCode)!
         guard window.performKeyEquivalent(with: shortcut) else {
-          print("Command-6 unavailable during transition", trial)
+          print("Documents shortcut unavailable during transition", trial)
           exit(1)
         }
       }

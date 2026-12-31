@@ -536,3 +536,13 @@ native tests cover both orders. Require independent keyboard and pointer
 replays before closing interaction gaps. Count supplemental failures separately
 even when the rubric has zero failures. Never promote simulated cloud checks
 to real provider evidence.
+
+## 2026-12-31 | Agent-stack test fixture drift
+
+The build 30 scene check stopped at the sixth-category assertion and the
+window test reported a missed edit. Both hardcoded Command-6 even though
+shortcuts follow scan order. Derive the digit from the current fixture,
+record it, and independently assert the destination and text. Ask manual
+reviewers to read the advertised shortcut before replay. Preserve the
+original failure and distinguish inactive-window injection from a real
+foreground keyboard trial.

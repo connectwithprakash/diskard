@@ -76,10 +76,15 @@ import SwiftUI
     for _ in 0..<200 where store.worker != nil { await wait(50) }
     require(store.index != nil && store.suggestions.count == 2, "Sample Mac")
     print("RC05 Return entered Demo and completed sample scan")
+    // Category shortcuts follow the current scan's size order.
+    let digitCodes: [UInt16] = [18, 19, 20, 21, 23, 22, 26, 28, 25]
+    guard let slot = store.snapshot?.report.slices.firstIndex(where: { $0.id == "Documents" }),
+      digitCodes.indices.contains(slot) else { fatalError("Documents shortcut missing") }
+    let digit = String(slot + 1), digitCode = digitCodes[slot]
+    print("Sample Documents shortcut", digit)
     for trial in 1...8 {
       let immediate = trial % 2 == 1
       let inspectMenu = (trial - 1) % 4 >= 2
-      require(store.snapshot?.report.slices.dropFirst(5).first?.id == "Documents", "advertised 6")
       key(main, ",", 43)
       await wait(950)
       guard let settings = NSApp.keyWindow, settings !== main, settings.isVisible else {
@@ -109,8 +114,8 @@ import SwiftUI
         NSEvent.keyEvent(
           with: .keyDown, location: .zero, modifierFlags: .command,
           timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: target.windowNumber,
-          context: nil, characters: "6", charactersIgnoringModifiers: "6",
-          isARepeat: false, keyCode: 22)!
+          context: nil, characters: digit, charactersIgnoringModifiers: digit,
+          isARepeat: false, keyCode: digitCode)!
       }
       let next = categoryEvent(main)
       let stale = categoryEvent(settings)
@@ -138,7 +143,7 @@ import SwiftUI
           store.selected = nil
           await wait()
         }
-        key(main, "6", 22)
+        key(main, digit, digitCode)
       }
       await wait()
       print("RC22 immediate", immediate, "menu", inspectMenu, "result", store.selected ?? "Overview")
@@ -148,15 +153,16 @@ import SwiftUI
       print("Settings round trip passed", trial)
     }
     let categories = store.snapshot!.report.slices
-    key(main, "6", 22)
+    key(main, digit, digitCode)
     await wait()
     require(store.selected == "Documents", "RC10 Documents setup")
     key(main, "2", 19)
     await wait()
     require(store.selected == categories[1].id, "RC10 direct Command-2")
-    key(main, "7", 26)
-    require(store.selected == categories[6].id, "RC10 first rapid destination")
-    key(main, "6", 22)
+    let intermediate = slot == 6 ? 5 : 6
+    key(main, String(intermediate + 1), digitCodes[intermediate])
+    require(store.selected == categories[intermediate].id, "RC10 first rapid destination")
+    key(main, digit, digitCode)
     require(store.selected == "Documents", "RC10 second rapid destination")
     await wait()
     require(store.selected == "Documents", "RC10 settled destination")
