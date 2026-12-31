@@ -43,3 +43,37 @@ the registered identifiers. Compare source revision, build, resources and
 entitlements with the reviewed app. Record signing differences and a new
 package digest. Verify the exported package and run the [channel checks](launch-1.0.md)
 before requesting approval for submission. Keep automatic release off.
+
+## Fastlane Store signing
+
+Use a trusted Apple Silicon checkout with Xcode, Python 3, Ruby 4 and Bundler 4.
+Run `bundle install` from the repository root. Keep the Match repository private.
+Set MATCH_GIT_URL in the ignored fastlane/.env.default to the existing team
+repository URL. The tracked lanes use the master branch. Authenticate Git
+through the release Mac's credential helper. Supply MATCH_PASSWORD through a
+secure local secret manager. Never commit or paste these inputs in chat.
+
+1. Verify that org.diskard.Mac is registered under the intended team and
+   check existing certificates for expiry. Confirm the App Store Connect
+   record, sandbox capabilities and consumable. Test with
+   `python3 fastlane/test_store.py` and inspect `bundle exec fastlane lanes`.
+2. Only for approved first-time setup, set APP_STORE_CONNECT_API_KEY_PATH
+   to a Fastlane API JSON file outside the checkout. Use an authorized team
+   key. Run `DISKARD_BOOTSTRAP=org.diskard.Mac bundle exec fastlane mac bootstrap`.
+   This can create certificates and the explicit Mac profile and write to the
+   shared encrypted repository. Inspect the change. Never reset encryption,
+   revoke a sibling app's certificates or run nuke to recover missing access.
+3. For ordinary packaging, remove the bootstrap flag and API key from the
+   environment. Set DISKARD_ZIP to the absolute frozen ZIP path. Run
+   `bundle exec fastlane mac package`. Match reads existing assets and installs
+   them locally. The lane verifies the pinned archive and signs a separate
+   temporary copy. The local result goes under target/store with a checksum.
+   No lane uploads, submits for review or publishes.
+4. Require a successful signed run before claiming Store readiness. Inspect
+   the exported profile, entitlements, installer signature and checksum.
+   Validate with Apple only after separate authorization. Keep the direct
+   ZIP and Store package as separate artifacts and repeat channel testing.
+
+The profile checks target this team's current App ID prefix. A different
+prefix, missing profile, expired certificate or ambiguous signing identity
+requires manual inspection before retrying.

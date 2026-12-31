@@ -613,3 +613,12 @@ A restricted execution environment also reported an invalid signature on the
 pinned ZIP. The native release host verified the same digest, signature,
 staple and Gatekeeper assessment. Recheck on the intended host before
 rebuilding or changing any trust settings.
+
+## Agent-stack | Shared Match onboarding
+
+A sibling project's GitHub secrets did not supply local signing access.
+Inspect credential names and repository structure separately from successful
+decryption. Use explicit Mac platform, bundle and installer certificate
+settings. Avoid Match output_path for profile discovery because it also
+exports private keys. Consume the installed profile path instead. A verified
+Developer ID ZIP and passing synthetic profiles leave live Store signing open.
