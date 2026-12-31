@@ -28,7 +28,7 @@ for app in NSWorkspace.shared.runningApplications where app.isActive || ["Safari
         continue
     }
     if CommandLine.arguments.last == "download" {
-        if name == "Safari", text.contains("allow downloads on “127.0.0.1”"), let allow = buttons["Allow"] {
+        if name == "Safari", text.contains("allow downloads on “release-assets.githubusercontent.com”"), let allow = buttons["Allow"] {
             AXUIElementPerformAction(allow,"AXPress" as CFString)
         }
     } else {

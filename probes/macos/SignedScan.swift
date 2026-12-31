@@ -109,16 +109,37 @@ if mode == "stop" {
   key(43, .maskCommand)
   waitFor("history setting") { $0.contains("Keep scan history") }
   pause(0.5)
-  let setting = elements().filter { $0.0 == "Keep scan history" }
-  for (_, node) in setting {
-    print("Recording control", value(node,"AXRole") ?? "unknown" as CFString,
-      value(node,"AXValue") ?? "missing" as CFString)
+  // In a grouped form the text label may accept AXPress without changing the switch.
+  let settings = (value(app, "AXWindows") as? [AXUIElement] ?? []).filter {
+    value($0, "AXTitle") as? String == "Diskard Settings"
   }
-  press("Keep scan history")
+  require(settings.count == 1, "expected only one Settings window")
+  func midY(_ node: AXUIElement) -> CGFloat? {
+    guard let pos = value(node, "AXPosition"), let size = value(node, "AXSize") else { return nil }
+    var pt = CGPoint.zero, box = CGSize.zero
+    guard AXValueGetValue(pos as! AXValue, .cgPoint, &pt),
+          AXValueGetValue(size as! AXValue, .cgSize, &box) else { return nil }
+    return pt.y + box.height/2
+  }
+  guard let label = elements().first(where: { $0.0 == "Keep scan history" }),
+        let labelY = midY(label.1) else { print("Recording label missing"); exit(1) }
+  var controls = [AXUIElement]()
+  func findControl(_ node: AXUIElement, depth: Int) {
+    guard depth < 24 else { return }
+    if let role = value(node, "AXRole") as? String, ["AXCheckBox", "AXSwitch"].contains(role),
+       let y = midY(node), abs(y - labelY) < 10 { controls.append(node) }
+    for child in value(node, "AXChildren") as? [AXUIElement] ?? [] {
+      findControl(child, depth: depth+1)
+    }
+  }
+  findControl(settings[0], depth: 0)
+  require(controls.count == 1, "unique recording toggle aligned with label")
+  let toggle = controls[0]
+  require((value(toggle, "AXValue") as? NSNumber)?.intValue == 0, "expected recording off")
+  require(AXUIElementPerformAction(toggle, kAXPressAction as CFString) == .success, "enable recording")
   pause(0.6)
-  for (_, node) in setting {
-    print("Recording after press", value(node,"AXValue") ?? "missing" as CFString)
-  }
+  require((value(toggle, "AXValue") as? NSNumber)?.intValue == 1, "expected recording on")
+  print("Recording enabled")
   key(13, .maskCommand)
   pause(0.7)
   press("Rescan")
