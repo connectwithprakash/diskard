@@ -54,3 +54,29 @@ The first initial scan was slower on each host. The two candidate refreshes
 had 204 and 230 ms task gaps while the main timer had fired 13 and 7 ms
 earlier. Keep watching task scheduling and memory. This does not establish
 a UI freeze or a lasting speed improvement. Repeat with the final binary.
+
+## Signed 1.0.0 build 31 | Private distribution
+
+App source 15ad9a20108019a11b2653054af11d685290ba11. Apple accepted
+submission bf9cfb84-9ed1-4e6e-9146-ce54295794c0. The final stapled arm64
+ZIP SHA-256 is `5ed07e46c1e6ea96d09c207e30990b7b642759413e2ca8725510ae20ac93480e`.
+Strict Developer ID validation, sandbox entitlements, hardened runtime,
+timestamp, stapler, Gatekeeper and syspolicy_check passed. The same-named
+ad hoc preview failed the signing requirement as intended. The deployment
+target is macOS 14.0. A target declaration cannot establish compatibility.
+
+[Signed tests](https://github.com/connectwithprakash/diskard/actions/runs/52948006479/attempts/1)
+used disposable macOS 15 and 26 Apple Silicon hosts. Both passed Finder
+launch with synthetic quarantine, upgrade from build 30 with preserved Demo
+scope, hard-link and deep Unicode file identity, cancellation, selective
+Trash and restored inode and digest with an untouched bystander. Both
+VoiceOver probes timed out despite successful job status. No speech rating.
+
+The initial macOS 26 scan check mistook progress for a failed grant. The
+Finder check verified restoration before the driver failed to regain focus.
+The macOS 15 grant migration had no runner. Track each replay separately.
+
+[Finder replay on both versions](https://github.com/connectwithprakash/diskard/actions/runs/52953124526)
+verified the exact selected item, restoration to its original path, inode,
+digest, untouched bystander and dismissal of the original receipt. No app
+rebuild was needed for the driver changes.

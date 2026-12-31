@@ -561,3 +561,22 @@ workflow with a timed-out speech probe still leaves VoiceOver open.
 Reverse baseline and candidate order on separate machines. Both first scans
 were slower in the [build 31 comparison](build31-verification.md). Compare
 task wake-up delay with main-queue timestamps before treating it as a freeze.
+
+## 2026-12-31 | Agent-stack signed candidate verification
+
+Build 31's [signed scan](https://github.com/connectwithprakash/diskard/actions/runs/52948006479/job/163930342133)
+reported picker failure while the correct scope was visibly scanning at
+80,896 entries. Model panel acceptance, active progress and completion as
+separate observations. An active label alone is insufficient. Require the
+expected scope, no outstanding grant and the Stop action. Keep exact final
+counts and fresh marker files on every rescan. Replay the unchanged archive
+after a harness correction. Preserve the original failure alongside it.
+
+Pin the digest after stapling, compare each distribution copy and exercise
+the same-named ad hoc preview as a negative control. Passing Gatekeeper
+on a staged ZIP cannot establish a browser download or App Store approval.
+
+When Finder owns focus after restoring an item, assert file identity before
+attempting to dismiss the receipt. Reacquire the exact verified process by
+PID, then verify the original receipt and foreground status before input.
+Keep restoration and dismissal as separate test assertions.
