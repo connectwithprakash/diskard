@@ -557,3 +557,7 @@ Intel passed the grant, recovery and restart checks before the Metal loader
 asserted. Separate graphics tests from recovery and exercise the shipping
 architecture on the same OS. Leave Intel rendering unverified. A green scene
 workflow with a timed-out speech probe still leaves VoiceOver open.
+
+Reverse baseline and candidate order on separate machines. Both first scans
+were slower in the [build 31 comparison](build31-verification.md). Compare
+task wake-up delay with main-queue timestamps before treating it as a freeze.

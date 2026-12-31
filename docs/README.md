@@ -4,7 +4,7 @@
 
 | Decision | Where to look |
 | --- | --- |
-| Can RC1 ship? | [Product audit](product-audit.md), [build 26 evidence](build26-verification.md) and [current matrix](build26-matrix.csv) |
+| Can RC1 ship? | [Product audit](product-audit.md), [build 31 verification](build31-verification.md) and [coordinated launch](v1.0.md) |
 | Which Beta 10 direction should we adopt? | [Design review](beta10-design-review.md) and [interactive comparison](../prototype/beta10.html) |
 | Does this belong in the product? | Vision and boundaries below |
 | Which release owns it? | [Roadmap through v1.0](roadmap.md) |
