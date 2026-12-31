@@ -1,0 +1,57 @@
+opt_out_usage
+default_platform(:mac)
+
+platform :mac do
+  before_all do
+    UI.user_error!("Unexpected signing repository") unless ENV["MATCH_GIT_URL"] == "git@github.com:connectwithprakash/apple-signing.git"
+    if ENV["GITHUB_ACTIONS"] == "true"
+      UI.user_error!("Missing deploy key") if ENV["MATCH_GIT_PRIVATE_KEY"].to_s.empty?
+      setup_ci
+    end
+  end
+
+  desc "Import a pre-existing Developer ID identity from Match"
+  lane :direct do
+    UI.user_error!("MATCH_PASSWORD is required") if ENV["MATCH_PASSWORD"].to_s.empty?
+    match(type: "developer_id", platform: "macos", team_id: "WMK84PPNJV",
+          app_identifier: ["org.diskard.Mac"], storage_mode: "git",
+          git_url: ENV.fetch("MATCH_GIT_URL"), git_branch: "main",
+          readonly: true, skip_provisioning_profiles: true)
+  end
+
+  private_lane :signing do |options|
+    write = options[:bootstrap] == true
+    UI.user_error!("MATCH_PASSWORD is required") if ENV["MATCH_PASSWORD"].to_s.empty?
+    settings = {
+      type: "appstore", platform: "macos", team_id: "WMK84PPNJV",
+      app_identifier: ["org.diskard.Mac"], storage_mode: "git",
+      git_url: ENV.fetch("MATCH_GIT_URL"),
+      git_branch: "main", readonly: !write, generate_apple_certs: true,
+      additional_cert_types: ["mac_installer_distribution"]
+    }
+    if write
+      UI.user_error!("Bootstrap needs explicit confirmation") unless ENV["DISKARD_BOOTSTRAP"] == "org.diskard.Mac"
+      path = ENV.fetch("APP_STORE_CONNECT_API_KEY_PATH")
+      UI.user_error!("Provide a private API key JSON outside the checkout") unless
+        File.file?(path) && !File.realpath(path).start_with?(File.expand_path("..", Dir.pwd) + "/")
+      settings[:api_key_path] = File.realpath(path)
+    end
+    match(**settings)
+  end
+
+  desc "One-time creation of missing signing assets. Changes Apple and encrypted Match storage."
+  lane :bootstrap do
+    signing(bootstrap: true)
+  end
+
+  desc "Sync read-only and prepare a local signed Mac App Store installer"
+  lane :package do
+    archive = File.realpath(ENV.fetch("DISKARD_ZIP"))
+    root = File.expand_path("..", Dir.pwd)
+    sh("bash", File.join(root, "apps/macos/distribute.sh"), "verify", archive,
+       "5ed07e46c1e6ea96d09c207e30990b7b642759413e2ca8725510ae20ac93480e")
+    signing(bootstrap: false)
+    profile = ENV.fetch("sigh_org.diskard.Mac_appstore_macos_profile-path")
+    sh("python3", File.join(root, "fastlane/package_store.py"), archive, profile)
+  end
+end

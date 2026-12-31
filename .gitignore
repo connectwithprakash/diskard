@@ -23,3 +23,16 @@
 
 # Debug
 *.pdb
+
+# Local signing inputs and generated Fastlane files
+.bundle/
+fastlane/keys/
+fastlane/report.xml
+fastlane/README.md
+fastlane/.env*
+*.p8
+*.p12
+*.provisionprofile
+*.pkg
+
+fastlane/__pycache__/

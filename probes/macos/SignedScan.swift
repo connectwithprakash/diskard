@@ -113,7 +113,19 @@ key(36)
 pause(2)
 let labels = elements().map { $0.0 }
 print("picker", labels.suffix(24))
-let accepted = labels.contains("Scan scope · Fixture") && labels.contains("Scan complete") && !labels.contains("Allow access")
+// A large scan may still be running after the panel closes. Recognize
+// acceptance separately from completion. The trial below still checks every count.
+func scanAccepted(_ names: [String], allowProgress: Bool) -> Bool {
+  guard names.contains("Scan scope · Fixture"), !names.contains("Allow access") else { return false }
+  return names.contains("Scan complete")
+    || (allowProgress && names.contains("Scanning…") && names.contains("Stop scan"))
+}
+let runningFixture = ["Scan scope · Fixture", "Scanning…", "Stop scan"]
+precondition(scanAccepted(runningFixture, allowProgress: true))
+precondition(!scanAccepted(runningFixture, allowProgress: false))
+precondition(!scanAccepted(["Scan scope · Other", "Scanning…", "Stop scan"], allowProgress: true))
+precondition(!scanAccepted(runningFixture + ["Allow access"], allowProgress: true))
+let accepted = scanAccepted(labels, allowProgress: mode == nil)
 require(accepted || (labels.contains(where: { $0.contains("Fixture") }) && labels.contains("Allow access")), "picker scope not verified")
 if mode == "mixed" {
   if !accepted { key(36) }

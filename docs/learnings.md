@@ -546,3 +546,104 @@ record it, and independently assert the destination and text. Ask manual
 reviewers to read the advertised shortcut before replay. Preserve the
 original failure and distinguish inactive-window injection from a real
 foreground keyboard trial.
+
+## 2026-12-31 | Agent-stack evidence by capability
+
+Build 30's final lead linked twelve roles under one run despite twenty notes.
+Resolve the lead links, verify each digest and retain the interrupted originals.
+Check the individual job steps even when GitHub reports the workflow queued.
+In [build 31 recovery](https://github.com/connectwithprakash/diskard/actions/runs/52941711231)
+Intel passed the grant, recovery and restart checks before the Metal loader
+asserted. Separate graphics tests from recovery and exercise the shipping
+architecture on the same OS. Leave Intel rendering unverified. A green scene
+workflow with a timed-out speech probe still leaves VoiceOver open.
+
+Reverse baseline and candidate order on separate machines. Both first scans
+were slower in the [build 31 comparison](build31-verification.md). Compare
+task wake-up delay with main-queue timestamps before treating it as a freeze.
+
+## 2026-12-31 | Agent-stack signed candidate verification
+
+Build 31's [signed scan](https://github.com/connectwithprakash/diskard/actions/runs/52948006479/job/163930342133)
+reported picker failure while the correct scope was visibly scanning at
+80,896 entries. Model panel acceptance, active progress and completion as
+separate observations. An active label alone is insufficient. Require the
+expected scope, no outstanding grant and the Stop action. Keep exact final
+counts and fresh marker files on every rescan. Replay the unchanged archive
+after a harness correction. Preserve the original failure alongside it.
+
+Pin the digest after stapling, compare each distribution copy and exercise
+the same-named ad hoc preview as a negative control. Passing Gatekeeper
+on a staged ZIP cannot establish a browser download or App Store approval.
+
+When Finder owns focus after restoring an item, assert file identity before
+attempting to dismiss the receipt. Reacquire the exact verified process by
+PID, then verify the original receipt and foreground status before input.
+Keep restoration and dismissal as separate test assertions.
+
+## 2026-12-31 | Agent-stack signed Stop replay
+
+A grouped SwiftUI form exposed “Keep scan history” as static text.
+AXPress reported success on the label but the count stayed at zero.
+Resolve the unique switch aligned with the label in the verified Settings
+window. Assert the value before and after input and verify the count
+through the app. [Both signed replays](https://github.com/connectwithprakash/diskard/actions/runs/52975351749)
+observed one reading before Stop, one after and two after retry. Probe
+failures and missed active windows do not justify changing production timing.
+
+## 2026-12-31 | Agent-stack coordinated launch rehearsal
+
+- Compare the release PR with the tip of all dependent reviews. Here the
+  versions agreed while the inventory and artifact code differed. Run the
+  package rehearsal on the combined tree and repeat after integration.
+- A beta publisher that rebuilds cannot promote a frozen candidate. Verify
+  the pinned ZIP independently, reject a modified copy and check what the
+  tap uses to select the latest release before adding another stable tag.
+- A socket control passed with an extra sandbox profile, but the signed
+  baseline app trapped before the migration test. Normal launch passed.
+  Treat that setup as inconclusive. Use a disconnected guest for offline
+  evidence, keeping Gatekeeper and App Sandbox enabled.
+
+## Agent-stack | Separate packaging evidence by channel
+
+An unchanged Developer ID app survived a productbuild round trip with every
+regular file intact even though no Store signing identities were available.
+Track packaging, signing, installation and channel acceptance separately.
+A restricted execution environment also reported an invalid signature on the
+pinned ZIP. The native release host verified the same digest, signature,
+staple and Gatekeeper assessment. Recheck on the intended host before
+rebuilding or changing any trust settings.
+
+## Agent-stack | Shared Match onboarding
+
+A sibling project's GitHub secrets did not supply local signing access.
+Inspect credential names and repository structure separately from successful
+decryption. Use explicit Mac platform, bundle and installer certificate
+settings. Avoid Match output_path for profile discovery because it also
+exports private keys. Consume the installed profile path instead. A verified
+Developer ID ZIP and passing synthetic profiles leave live Store signing open.
+
+## Agent-stack | Hosted Apple release checks
+
+Environment configuration and Apple credential readiness are separate.
+Verify reviewer IDs and branch policies after creation. A sibling repository
+can supply the Match storage URL and Apple identifiers without giving access
+to its secrets. Keep the manual workflow off release triggers and run its
+negative controls on review branches. Pin both the QA asset and the intended
+source. Compare a draft's asset identities and hashes after download because
+download counters can change during verification.
+
+## Agent-stack | Verify the credential source and the actual signing job
+
+Check the project's signing wrapper as well as Fastlane. The wrapper
+looked for a generic password while Match used an Internet password
+keyed by the repository URL. Neither entry was present. Successful
+release automation skipped TestFlight, so it provided no evidence of
+Apple authentication. Keep metadata checks separate from signing results.
+
+## Agent-stack | Isolate signing storage
+
+Check the storage default branch against every Match lane. A new repository
+used main while the previous configuration assumed master. Keep the URL
+guard in the lane and a separate deploy key per environment. Verify the
+write flag on the storage repository independently of secret presence.

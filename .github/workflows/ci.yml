@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [validation/mac-rc1-b21, validation/mac-rc1-b20, validation/mac-rc1-b20-ci]
+    branches: [validation/mac-rc1-current, validation/mac-rc1-b21, validation/mac-rc1-b20, validation/mac-rc1-b20-ci]
   workflow_call:
   pull_request:
     branches: [main]
@@ -25,6 +25,10 @@ jobs:
         with:
           components: rustfmt
       - run: cargo fmt --all --check
+      - name: Check Store profile boundaries with synthetic identities
+        run: python3 fastlane/test_store.py
+      - name: Rehearse Apple channel boundaries without credentials
+        run: python3 fastlane/test_delivery.py
       - name: Check Rust versions before release automation
         run: |
           if git diff --quiet HEAD^ HEAD -- .release-please-manifest.json; then

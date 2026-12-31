@@ -1437,7 +1437,12 @@ private final class MatrixWindow: NSWindow {
       selectedMatch.keeperState(in: store.plan).label?.contains("without a protected copy") == true)
     store.chooseItem(protected, true)
     precondition(store.plan.conflictingIDs.isEmpty)
+    precondition(!store.plan.comparisonRan)
     store.plan.rememberMatches(demoMatches)
+    precondition(store.plan.comparisonRan)
+    var newScan = store.plan
+    newScan.forgetMatches()
+    precondition(!newScan.comparisonRan && newScan.conflictingIDs.isEmpty)
     let pair: Set<String> = [protected.key, selectedMatch.file.key]
     precondition(store.plan.conflictingIDs == pair)
     store.reviewPlan()

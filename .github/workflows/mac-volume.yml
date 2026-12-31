@@ -1,7 +1,7 @@
 name: Isolated Mac volume validation
 on:
   push:
-    branches: [validation/mac-rc1-b21, validation/mac-rc1-b20]
+    branches: [validation/mac-rc1-current, validation/mac-rc1-b21, validation/mac-rc1-b20]
 permissions:
   contents: read
 jobs:
@@ -22,7 +22,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v6
         with:
-          ref: ${{ github.ref_name == 'validation/mac-rc1-b21' && 'ac03d19419a2b79336c3643cdf35605a6bbc9ab6' || 'c0d477fea06e5f144642cbebd6e613f519d0c6c8' }}
+          ref: ${{ github.ref_name == 'validation/mac-rc1-current' && '404a58ec7079b727449aeee1f97b4245390eaa70' || github.ref_name == 'validation/mac-rc1-b21' && 'ac03d19419a2b79336c3643cdf35605a6bbc9ab6' || 'c0d477fea06e5f144642cbebd6e613f519d0c6c8' }}
           path: baseline
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
