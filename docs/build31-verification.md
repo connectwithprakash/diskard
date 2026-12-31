@@ -1,7 +1,42 @@
 # Build 31 | Focused v1.0 verification
 
-Hold release. The independent review covers the signed build 30. Build 31
-is a source revision with different behavior. Never transfer scores between them.
+Hold release. Signed build 31 completed independent Demo review. No confirmed
+release-blocking product issue emerged. Keep this archive frozen while
+collecting the remaining platform evidence. Prior build scores stay separate.
+
+## Independent build 31
+
+The resumed lead linked twelve roles with the pinned ZIP digest. Eighteen
+notes represent one campaign. Q01c, Q03a, Q03c, Q08c and Q12a passed.
+Zero complete rubric failures and 31 unrated. Do not count targeted replays
+as full rubric passes.
+
+- Focused Review opened on five Return and five Space trials. Injected
+  input does not establish physical key behavior. Direct and unrelated
+  duplicate pairs, comparison invalidation, hidden counts, cancellation
+  and simulated retry behaved as intended.
+- History matched 56 of 56 pointer targets. Defer compact History placement,
+  icon spacing and selection wording. No evidence warrants an app change.
+- Reviewers missed the active refresh six times. The [signed Stop replay](https://github.com/connectwithprakash/diskard/actions/runs/52975351749)
+  verified the actual recording switch, a completed baseline and positive
+  progress on macOS 15 and 26. Stop retained the timestamp, marked the prior
+  result stale and left one saved scan. Retry created a later reading and
+  increased the count to two. The independent rubric remains unchanged.
+- Both signed scan replays checked 100,000 files and three marker additions
+  in the [corrected fixture](https://github.com/connectwithprakash/diskard/actions/runs/52949923362).
+  [Saved access migration](https://github.com/connectwithprakash/diskard/actions/runs/52948006479/job/163954323887)
+  also passed on macOS 15 after a runner became available.
+- The repository, issue tracker and public support guide responded to
+  anonymous requests. Main still describes 0.9.0. Verify the staged 1.0
+  support and privacy wording on the public site at launch.
+- [Direct upgrades from 0.9.0 build 27](https://github.com/connectwithprakash/diskard/actions/runs/52975466651)
+  preserved Demo Downloads scope and the separate generated folder grant
+  on macOS 15 and 26. The live fixture grew from two to three files.
+- [Safari delivery](https://github.com/connectwithprakash/diskard/actions/runs/52975230853)
+  on macOS 15 and 26 preserved Safari quarantine on the ZIP and extracted app.
+  Finder opened the signed app to its welcome screen. The runner served the
+  pinned archive over loopback. Public channel delivery and offline launch
+  remain separate checks.
 
 ## Independent build 30
 

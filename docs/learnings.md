@@ -580,3 +580,13 @@ When Finder owns focus after restoring an item, assert file identity before
 attempting to dismiss the receipt. Reacquire the exact verified process by
 PID, then verify the original receipt and foreground status before input.
 Keep restoration and dismissal as separate test assertions.
+
+## 2026-12-31 | Agent-stack signed Stop replay
+
+A grouped SwiftUI form exposed “Keep scan history” as static text.
+AXPress reported success on the label but the count stayed at zero.
+Resolve the unique switch aligned with the label in the verified Settings
+window. Assert the value before and after input and verify the count
+through the app. [Both signed replays](https://github.com/connectwithprakash/diskard/actions/runs/52975351749)
+observed one reading before Stop, one after and two after retry. Probe
+failures and missed active windows do not justify changing production timing.
