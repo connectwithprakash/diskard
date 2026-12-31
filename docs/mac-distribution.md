@@ -130,3 +130,20 @@ that the GitHub tag is unused and that the Rust release should stay latest.
 If the run fails after creating a draft or publishing, inspect the new
 release, public downloads and tag before any retry. Do not repurpose the
 multi-build QA draft.
+
+### Verify the hosted setup without triggering delivery
+
+From a trusted checkout with GitHub CLI access to Diskard environment
+metadata, run `python3 fastlane/check_environments.py`. This checks the four
+environments, owner reviewer, main branch rule and workflow registration.
+A nonzero exit means an input is missing or the audit could not complete.
+A zero exit confirms configuration metadata only.
+
+The sibling release workflow decodes MATCH_GIT_BASIC_AUTH for its own
+Git helper. Diskard uses Fastlane's MATCH_GIT_BASIC_AUTHORIZATION directly.
+Provide a separately scoped Base64 credential for the private Match
+repository, with write permission only in the setup environment. Do not
+reuse a developer's general GitHub login. The Apple key must match the
+configured issuer and key ID. If it changes, update both identifiers in
+all affected environments. Never rotate the shared encryption password
+because a local copy is missing.

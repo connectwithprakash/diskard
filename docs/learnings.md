@@ -632,3 +632,11 @@ to its secrets. Keep the manual workflow off release triggers and run its
 negative controls on review branches. Pin both the QA asset and the intended
 source. Compare a draft's asset identities and hashes after download because
 download counters can change during verification.
+
+## Agent-stack | Verify the credential source and the actual signing job
+
+Check the project's signing wrapper as well as Fastlane. The wrapper
+looked for a generic password while Match used an Internet password
+keyed by the repository URL. Neither entry was present. Successful
+release automation skipped TestFlight, so it provided no evidence of
+Apple authentication. Keep metadata checks separate from signing results.

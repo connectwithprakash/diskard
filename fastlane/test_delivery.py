@@ -7,9 +7,38 @@ import unittest
 from unittest.mock import patch
 
 import delivery as d
+import check_environments as audit
 
 
 class Delivery(unittest.TestCase):
+    def test_environment_metadata(self):
+        policy = dict(deployment_branch_policy=dict(custom_branch_policies=True),
+                      protection_rules=[dict(type="required_reviewers", reviewers=[
+                          dict(type="User", reviewer=dict(id=audit.OWNER))])])
+        branch = dict(type="branch", name="main")
+        names = set(audit.SECRETS)
+
+        def get(path, select=None):
+            if select:
+                self.assertIn(".name", select)
+                return names if "secrets" in path else audit.VARIABLES
+            if path.endswith("/deployment-branch-policies"):
+                return dict(total_count=1, branch_policies=[branch])
+            return policy
+
+        for environment in audit.SIGNING:
+            self.assertEqual(audit.audit(environment, get), [])
+        self.assertTrue(audit.audit("diskard-github-release", get))
+        names.remove("MATCH_PASSWORD")
+        self.assertEqual(audit.audit("diskard-store", get), ["missing secrets MATCH_PASSWORD"])
+        names.clear()
+        self.assertEqual(audit.audit("diskard-github-release", get), [])
+        branch["type"] = "tag"
+        self.assertTrue(audit.audit("diskard-github-release", get))
+        branch["type"] = "branch"
+        policy["protection_rules"] = []
+        self.assertTrue(audit.audit("diskard-github-release", get))
+
     def test_dispatch(self):
         sha = "f" * 40
         env = dict(GITHUB_SHA=sha, GITHUB_REPOSITORY=d.REPO, GITHUB_EVENT_NAME="workflow_dispatch",
