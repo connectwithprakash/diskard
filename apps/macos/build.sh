@@ -34,7 +34,7 @@ if [[ "${1:-}" == --scene-test ]]; then
   result=0
   open -W -n --stdout "$log" --stderr "$log.err" "$scene" || result=$?
   cat "$log"
-  if [[ "$result" != 0 ]] || ! grep -qx 'Review cancellation and keyboard reopen passed' "$log"; then
+  if [[ "$result" != 0 ]] || ! grep -qx 'RC12 recorded Stop and retry passed' "$log"; then
     echo "Scene fixture did not finish (open status $result)" >&2
     # Report renderer failures without dumping private paths from system logs.
     if grep -q 'MTLLoader.*Target device architecture is nil' "$log.err"; then

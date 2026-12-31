@@ -67,13 +67,16 @@ struct Planning {
   // Session-only evidence, keyed by path plus scan identity. A match observed
   // outside Review does not silently turn an ordinary selection into a Keep.
   private var comparisons: [String: String] = [:]
+  private(set) var comparisonRan = false
   mutating func rememberMatches(_ matches: [Discovery]) {
+    comparisonRan = true
     for match in matches {
       if let keep = match.keep { comparisons[match.file.key] = keep.key }
     }
     checked = false
   }
   mutating func forgetMatches() {
+    comparisonRan = false
     comparisons.removeAll()
     checked = false
   }
@@ -346,7 +349,8 @@ struct ReviewPlanButton: NSViewRepresentable {
     weak var store: Store?
     override var acceptsFirstResponder: Bool { isEnabled }
     override func keyDown(with event: NSEvent) {
-      guard event.keyCode == 49,
+      guard window?.firstResponder === self, isEnabled, window?.attachedSheet == nil,
+        event.keyCode == 49 || event.keyCode == 36,
         event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty
       else {
         super.keyDown(with: event)
@@ -389,7 +393,7 @@ struct PlanTray: View {
           Text("\(store.plan.items.count) selected · \(store.plan.estimate)")
             .fontWeight(.semibold)
           Text(
-            "\(hidden) outside this view"
+            (hidden == 0 ? "All selected items are visible" : "\(hidden) outside this view")
               + (store.plan.invalid.isEmpty ? "" : " · \(store.plan.invalid.count) unavailable")
               + " · Review required"
           ).font(
@@ -430,6 +434,12 @@ struct PlanReview: View {
       }
       ScrollView {
         LazyVStack(alignment: .leading, spacing: DiskStyle.inset) {
+          if conflicts.isEmpty && store.plan.items.count > 1 {
+            Text(store.plan.comparisonRan
+              ? "Only matches found in this scan are flagged. Some files may be unexamined."
+              : "No duplicate comparison for this scan. Check that you’re keeping the copies you need.")
+              .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+          }
           ForEach(store.plan.items) { item in
             VStack(alignment: .leading, spacing: 6) {
               HStack {

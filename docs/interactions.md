@@ -72,3 +72,5 @@ Number shortcuts use the order shown in Overview. Command-1 through Command-9 ma
 History separates bursts when a gap is at least one hour and either neighboring interval is under an hour. Preserve the daily trend for regularly spaced daily observations. Always describe gaps with a pinned observation. Choose scan pins an exact saved timestamp without changing From or To. Command-F focuses the current category search and selects its existing query.
 
 The reviewed plan owns any retained-copy promise. A discovery match alone cannot make that promise. Identify the proposed keeper, explain conflicts, and keep removal reachable. Filtered results explain how to show hidden rows. Exact values use the same units and singular forms in visual and spoken output.
+
+In the selection tray and inspector, Return and Space activate Review only while the button owns focus. Never assign a window-wide default shortcut to Review. Cancelling returns to its origin without advancing the plan.

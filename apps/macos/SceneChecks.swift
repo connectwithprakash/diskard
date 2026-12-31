@@ -212,7 +212,7 @@ import SwiftUI
     NSApp.postEvent(click(.leftMouseUp), atStart: true)
     main.sendEvent(click(.leftMouseDown))
     await wait()
-    for attempt in 1...2 {
+    for attempt in 1...3 {
       guard let sheet = main.attachedSheet, store.plan.reviewing else {
         print("Missing Review on attempt", attempt)
         exit(1)
@@ -229,10 +229,11 @@ import SwiftUI
       require(
         main.attachedSheet == nil && main.isKeyWindow && store.plan.items.map(\.id) == ids
           && !store.cleanup.running && store.demo.removed.isEmpty, "cancel retains selection")
-      if attempt == 1 {
+      if attempt < 3 {
         print("Review return target", String(describing: main.firstResponder.map { type(of: $0) }))
         require(main.firstResponder === origin, "Review first responder")
-        key(main, " ", 49, [])
+        if attempt == 1 { key(main, "\r", 36, []) }
+        else { key(main, " ", 49, []) }
         await wait()
       }
     }
@@ -243,7 +244,28 @@ import SwiftUI
     require(
       store.scanPaths == [DemoLibrary.downloads] && store.index != nil, "Command-O sample scope")
     print("Command-O sample Downloads passed")
-    print("Review cancellation and keyboard reopen passed")
+    print("Review cancellation, focused Return and Space passed")
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    store.history = ScanHistory(file: file, enabled: true)
+    store.scan()
+    for _ in 0..<200 where store.worker != nil { await wait(50) }
+    guard let baseline = store.snapshot, baseline.report.complete, !store.stale,
+      !store.history.points.isEmpty else { print("No complete recorded baseline"); exit(1) }
+    let before = store.history.points.map(\.id)
+    store.scan()
+    for _ in 0..<100 where store.visited == 0 { await wait(10) }
+    require(store.worker != nil && store.visited > 0, "active rescan before Stop")
+    store.stop()
+    for _ in 0..<200 where store.worker != nil { await wait(50) }
+    require(store.worker == nil && store.stale && store.snapshot?.date == baseline.date
+      && store.history.points.map(\.id) == before, "RC12 Stop preserves recorded snapshot")
+    store.scan()
+    for _ in 0..<200 where store.worker != nil { await wait(50) }
+    require(store.worker == nil && !store.stale && store.snapshot?.date != baseline.date
+      && store.history.points.count == before.count + 1, "RC12 retry records once")
+    require(ScanHistory(file: file, enabled: true).points.count == before.count + 1, "RC12 disk")
+    try? FileManager.default.removeItem(at: file)
+    print("RC12 recorded Stop and retry passed")
     exit(0)
   }
 }

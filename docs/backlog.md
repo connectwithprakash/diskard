@@ -336,3 +336,9 @@ While a refresh runs, publish 1,000 progress changes. The counter must receive a
 * RC20. A failed simulation routes directly to Review remaining once enabled. Preserve per-attempt totals and recovery guidance.
 * RC23. Retest the same three vertically separated levels across widths and appearances. Show exact bytes for rounded comparison ties.
 * RC24. Provide separate fictional local, downloaded and online-only samples. No simulated cloud selection or online-only preview. Keep real provider verification separate.
+
+### Build 31 | Focused Review and recorded cancellation
+
+- RC15. After cancelling Review in Documents, unmodified Return or Space on the focused Review button reopens one sheet. Neither confirms cleanup. Ignore repeats and preserve editing in search.
+- RC12. Stop an active sample refresh with recording enabled after a complete scan. Keep the original snapshot and history, mark it stale and publish exactly one reading on successful retry.
+- RC17. Distinguish current comparison evidence from no comparison. Never imply that all files were compared. Keep the actual count when selections are hidden.
