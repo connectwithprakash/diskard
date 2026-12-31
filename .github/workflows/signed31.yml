@@ -13,7 +13,7 @@ jobs:
       max-parallel: 6
       matrix:
         image: [macos-15, macos-26]
-        scenario: [stop]
+        scenario: [safari]
     runs-on: ${{ matrix.image }}
     timeout-minutes: 7
     steps:
@@ -35,4 +35,4 @@ jobs:
       - name: Verify exact signed installs in disposable account
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
-        run: bash probes/macos/signed-candidate.sh "${{ matrix.scenario }}"
+        run: bash probes/macos/first-open.sh
