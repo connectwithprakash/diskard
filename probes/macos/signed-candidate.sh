@@ -71,7 +71,7 @@ demo() {
   "$work/inspect" demo
 }
 if [[ $1 == migrate ]]; then
-  install_build 30 3abe38094a4c43aca6c6f709929cfc651362d8786548a6729697b30b50e7ee04 1.0.0
+  install_build 27 1846ea2000c41d47a4924c1f7522fa2cf6ec96bd59e042baaf81603a09212fec 0.9.0
   swiftc probes/macos/SignedScan.swift -o "$work/drive"
   fixture=$(mktemp -d /private/tmp/diskard-signed.XXXXXXXX)/Fixture
   mkdir "$fixture"
@@ -85,7 +85,7 @@ if [[ $1 == migrate ]]; then
   touch "$fixture/new.txt"
 fi
 if [[ $1 == upgrade ]]; then
-  install_build 30 3abe38094a4c43aca6c6f709929cfc651362d8786548a6729697b30b50e7ee04 1.0.0
+  install_build 27 1846ea2000c41d47a4924c1f7522fa2cf6ec96bd59e042baaf81603a09212fec 0.9.0
   demo
   osascript -e 'tell application "System Events" to tell process "Diskard" to keystroke "o" using command down'
   sleep 4
@@ -97,7 +97,7 @@ if [[ $1 == upgrade ]]; then
   done
   [[ $(plutil -extract demoScope raw "$prefs") == '/Sample Mac/Downloads' ]]
   mv "$app" "$work/previous.app"
-  echo "build 30 wrote sample Downloads scope"
+  echo "build 27 wrote sample Downloads scope"
 fi
 install_build 31 5ed07e46c1e6ea96d09c207e30990b7b642759413e2ca8725510ae20ac93480e 1.0.0
 if [[ $1 == migrate ]]; then

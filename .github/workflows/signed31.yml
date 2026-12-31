@@ -13,7 +13,7 @@ jobs:
       max-parallel: 6
       matrix:
         image: [macos-15, macos-26]
-        scenario: [stop]
+        scenario: [upgrade, migrate]
     runs-on: ${{ matrix.image }}
     timeout-minutes: 7
     steps:
@@ -29,7 +29,7 @@ jobs:
           api=repos/connectwithprakash/diskard/releases
           gh api "$api/500702387" --jq '.draft' | grep -qx true
           if [[ "$SCENARIO" == migrate || "$SCENARIO" == upgrade ]]; then
-            gh api "$api/assets/977394325" -H 'Accept: application/octet-stream' >"$RUNNER_TEMP/b30.zip"
+            gh api "$api/assets/958679357" -H 'Accept: application/octet-stream' >"$RUNNER_TEMP/b27.zip"
           fi
           gh api "$api/assets/977394324" -H 'Accept: application/octet-stream' >"$RUNNER_TEMP/b31.zip"
       - name: Verify exact signed installs in disposable account
