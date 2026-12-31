@@ -77,6 +77,57 @@ func metrics() -> (UInt64, Double, Int64) {
   if status != 0 { return (0, -1, -1) }
   return (info.ri_energy_nj, Double(info.ri_user_time + info.ri_system_time), Int64(info.ri_resident_size))
 }
+if mode == "stop" {
+  func waitFor(_ state: String, _ predicate: ([String]) -> Bool) {
+    for _ in 0..<120 {
+      let labels = elements().map { $0.0 }
+      if predicate(labels) { return }
+      pause(0.06)
+    }
+    print("State not observed", state, elements().prefix(18).map { $0.0 })
+    exit(1)
+  }
+  func readings() throws -> [[String: Any]] {
+    let path = FileManager.default.homeDirectoryForCurrentUser
+      .appendingPathComponent("Library/Containers/org.diskard.Mac/Data/Library/Application Support/Diskard/demo-history-v1.json")
+    return try JSONSerialization.jsonObject(with: Data(contentsOf: path)) as! [[String: Any]]
+  }
+  require(elements().contains { $0.0.contains("Demo Mode") }, "Demo required")
+  key(43, .maskCommand)
+  press("Keep scan history")
+  pause(0.5)
+  key(13, .maskCommand)
+  pause(0.7)
+  press("Scan sample Mac")
+  waitFor("complete baseline") { $0.contains("Scan complete") && $0.contains("Scan scope · Sample Mac") }
+  let initial = try readings()
+  require(initial.count == 1, "expected one recorded baseline")
+  let baseline = initial[0] as NSDictionary
+  let timestamp = Date(timeIntervalSinceReferenceDate: initial[0]["date"] as! Double)
+    .formatted(date: .abbreviated, time: .standard)
+  require(elements().contains { $0.0 == timestamp }, "baseline timestamp not visible")
+  key(15, .maskCommand)
+  waitFor("active refresh") { labels in
+    labels.contains("Stop scan") && labels.contains("Refreshing · Previous results shown")
+      && labels.contains { $0.hasSuffix(" examined") && !$0.hasPrefix("0 ") }
+  }
+  press("Stop scan")
+  waitFor("stale retained snapshot") { labels in
+    labels.contains("Stale results") && labels.contains(timestamp) && labels.contains { $0.hasPrefix("Scan stopped.") }
+      && !labels.contains("Stop scan")
+  }
+  let stopped = try readings()
+  require(stopped.count == 1 && baseline.isEqual(stopped[0]), "stopped history changed")
+  print("RC12 active Stop kept one unchanged saved observation and showed stale results")
+  press("Rescan")
+  waitFor("completed retry") { $0.contains("Scan complete") && !$0.contains("Stop scan") }
+  let retry = try readings()
+  require(retry.count == 2 && baseline.isEqual(retry[0])
+    && (retry[1]["date"] as! Double) > (initial[0]["date"] as! Double)
+    && (retry[1]["id"] as! String) != (initial[0]["id"] as! String), "retry did not add exactly one new reading")
+  print("RC12 successful retry appended one fresh reading")
+  exit(0)
+}
 press("Use My Mac")
 pause(1)
 func confirmCount(_ count: Int) {

@@ -2,7 +2,7 @@
 # Only for clean, disposable hosted Macs. No user-selected file access or moves outside generated fixtures.
 set -euo pipefail
 [[ ${RUNNER_ENVIRONMENT:-} == github-hosted && ${RUNNER_OS:-} == macOS && $(uname -m) == arm64 ]]
-[[ $1 == upgrade || $1 == clean || $1 == scan || $1 == recovery || $1 == migrate || $1 == mixed || $1 == speech || $1 == finder ]]
+[[ $1 == upgrade || $1 == clean || $1 == scan || $1 == recovery || $1 == migrate || $1 == mixed || $1 == speech || $1 == finder || $1 == stop ]]
 sw_vers
 spctl --status
 work=$(mktemp -d "$RUNNER_TEMP/diskard-signed.XXXXXXXX")
@@ -105,6 +105,15 @@ if [[ $1 == migrate ]]; then
   sleep 4
   check_pid
   "$work/drive" "$fixture" migrated
+  quit_app
+  exit 0
+fi
+if [[ $1 == stop ]]; then
+  swiftc probes/macos/SignedScan.swift -o "$work/drive"
+  fixture=$(mktemp -d /private/tmp/diskard-signed.XXXXXXXX)/Fixture
+  mkdir "$fixture"
+  demo
+  "$work/drive" "$fixture" stop
   quit_app
   exit 0
 fi
