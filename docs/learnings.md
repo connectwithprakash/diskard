@@ -603,3 +603,13 @@ failures and missed active windows do not justify changing production timing.
   baseline app trapped before the migration test. Normal launch passed.
   Treat that setup as inconclusive. Use a disconnected guest for offline
   evidence, keeping Gatekeeper and App Sandbox enabled.
+
+## Agent-stack | Separate packaging evidence by channel
+
+An unchanged Developer ID app survived a productbuild round trip with every
+regular file intact even though no Store signing identities were available.
+Track packaging, signing, installation and channel acceptance separately.
+A restricted execution environment also reported an invalid signature on the
+pinned ZIP. The native release host verified the same digest, signature,
+staple and Gatekeeper assessment. Recheck on the intended host before
+rebuilding or changing any trust settings.
