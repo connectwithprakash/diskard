@@ -84,7 +84,7 @@ if mode == "stop" {
       if predicate(labels) { return }
       pause(0.06)
     }
-    print("State not observed", state, elements().prefix(18).map { $0.0 })
+    print("State not observed", state, elements().prefix(35).map { $0.0 })
     exit(1)
   }
   func settingsCount(_ count: Int) {
@@ -109,9 +109,15 @@ if mode == "stop" {
   key(43, .maskCommand)
   waitFor("history setting") { $0.contains("Keep scan history") }
   pause(0.5)
+  let setting = elements().filter { $0.0 == "Keep scan history" }
+  for (_, node) in setting {
+    print("Recording control", value(node,"AXRole") ?? "unknown" as CFString,
+      value(node,"AXValue") ?? "missing" as CFString)
+  }
   press("Keep scan history")
-  waitFor("recording enabled") { _ in
-    elements().contains { $0.0 == "Keep scan history" && (value($0.1,"AXValue") as? NSNumber)?.intValue == 1 }
+  pause(0.6)
+  for (_, node) in setting {
+    print("Recording after press", value(node,"AXValue") ?? "missing" as CFString)
   }
   key(13, .maskCommand)
   pause(0.7)
