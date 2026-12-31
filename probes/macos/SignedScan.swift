@@ -300,7 +300,7 @@ if mode == "recover" {
 }
 let before = metrics()
 var peak: Int64 = -1
-for trial in 0...3 {
+for trial in 0...9 {
   let start = ProcessInfo.processInfo.systemUptime
   if trial == 0 {
     if !accepted { key(36) }
