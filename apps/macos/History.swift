@@ -300,6 +300,10 @@ struct HistoryView: View {
               ).accessibilityLabel("Net change " + change.label)
           }
         }.monospacedDigit()
+        if start.total != end.total && size(start.total) == size(end.total) {
+          Text(exactBytes(start.total) + " → " + exactBytes(end.total))
+            .font(.callout).monospacedDigit().fixedSize(horizontal: false, vertical: true)
+        }
         if let top = changes.first, top.delta > 0 {
           Text(top.id + " grew the most (" + top.label + ").").foregroundStyle(.secondary)
         }

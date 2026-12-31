@@ -14,7 +14,10 @@ struct Sample {
 fn library(sample: Sample) -> Option<(Index, serde_json::Value)> {
     let home = Path::new("/Sample Mac");
     let root = match sample.scope.as_str() {
-        "/Sample Mac" | "/Sample Mac/Downloads" | "/Sample Mac/Empty" => Path::new(&sample.scope),
+        "/Sample Mac"
+        | "/Sample Mac/Downloads"
+        | "/Sample Mac/Empty"
+        | "/Sample Mac/Documents/Cloud samples" => Path::new(&sample.scope),
         _ => return None,
     };
     let mut index = Index::default();
@@ -129,6 +132,16 @@ fn library(sample: Sample) -> Option<(Index, serde_json::Value)> {
             &format!("Documents/Research/Field notes from the northern coast - edition {n:03}.pdf"),
             if n <= 3 { 300_000 } else { n * 150_000 },
         );
+    }
+    // Keep the standard Sample Mac totals and historical fixture IDs stable.
+    if sample.scope == "/Sample Mac/Documents/Cloud samples" {
+        for name in ["Local", "Downloaded", "Online only"] {
+            add(
+                "Documents",
+                &format!("Documents/Cloud samples/{name}.txt"),
+                1024,
+            );
+        }
     }
     let artifacts = index.artifacts(Some(home));
     index.finish();

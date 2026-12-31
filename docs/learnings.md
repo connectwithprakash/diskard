@@ -526,3 +526,23 @@ A scoped simulator scan passed while a startup disk scan still counted runtime i
 A first render hid the owner action below the fold. Separate location checks from consequences and keep navigation visible. Test both stages using actual controls and an existing cleanup selection. Never form shell commands by interpolating scan data. Give users a fixed inspection command and separate owner instructions. Keep demo sessions disconnected from external applications and the clipboard.
 
 Agent-stack proposal: validate cleanup guidance against a disposable project with a retained sibling, then compare the before and after states. The Cargo dev profile fixture preserved the release binary and source. The pip fixture retained the unselected wheel. A cache command returning success on an empty directory is weak evidence. Seed a local package and verify its fate, and record a no-op prune separately from a removal.
+
+## 2026-12-31 | Agent-stack release readiness
+
+[Build 30 reconciliation](build30-review.md) found a safety warning tied to
+one selection route. Exercise discovery before and after selection and submit
+from a different screen. Invalidate comparison evidence with its scan. The
+native tests cover both orders. Require independent keyboard and pointer
+replays before closing interaction gaps. Count supplemental failures separately
+even when the rubric has zero failures. Never promote simulated cloud checks
+to real provider evidence.
+
+## 2026-12-31 | Agent-stack test fixture drift
+
+The build 30 scene check stopped at the sixth-category assertion and the
+window test reported a missed edit. Both hardcoded Command-6 even though
+shortcuts follow scan order. Derive the digit from the current fixture,
+record it, and independently assert the destination and text. Ask manual
+reviewers to read the advertised shortcut before replay. Preserve the
+original failure and distinguish inactive-window injection from a real
+foreground keyboard trial.

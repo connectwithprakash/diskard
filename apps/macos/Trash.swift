@@ -7,7 +7,7 @@ enum Outcome: Equatable {
 
   func description(demo: Bool) -> String {
     if demo && self == .failed {
-      return "Simulated failure. After refresh, choose Review remaining to retry."
+      return "Simulated failure. Choose Review remaining to retry."
     }
     if demo, case .moved = self { return "Moved to Demo Trash" }
     return label
@@ -158,7 +158,7 @@ extension Store {
     defer { if !submitted { for url in grants { url.stopAccessingSecurityScopedResource() } } }
 
     guard plan.reviewing, plan.checked, canPlan, !cleanup.running,
-      !plan.items.isEmpty, plan.invalid.isEmpty, snapshot?.paths == scanPaths
+      !plan.items.isEmpty, plan.invalid.isEmpty, plan.conflictingIDs.isEmpty, snapshot?.paths == scanPaths
     else { return }
     let paths = scanPaths
     let home = plan.root
