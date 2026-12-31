@@ -546,3 +546,14 @@ record it, and independently assert the destination and text. Ask manual
 reviewers to read the advertised shortcut before replay. Preserve the
 original failure and distinguish inactive-window injection from a real
 foreground keyboard trial.
+
+## 2026-12-31 | Agent-stack evidence by capability
+
+Build 30's final lead linked twelve roles under one run despite twenty notes.
+Resolve the lead links, verify each digest and retain the interrupted originals.
+Check the individual job steps even when GitHub reports the workflow queued.
+In [build 31 recovery](https://github.com/connectwithprakash/diskard/actions/runs/52941711231)
+Intel passed the grant, recovery and restart checks before the Metal loader
+asserted. Separate graphics tests from recovery and exercise the shipping
+architecture on the same OS. Leave Intel rendering unverified. A green scene
+workflow with a timed-out speech probe still leaves VoiceOver open.
