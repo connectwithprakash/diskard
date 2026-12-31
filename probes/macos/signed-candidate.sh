@@ -38,10 +38,10 @@ check_pid() {
     cmp "$exe" "$app/Contents/MacOS/Diskard"
   fi
 }
-quit_app() {
+focus_app() {
   check_pid
   # Finder owns focus after reveal. Never dispatch Command-Q to another app.
-  osascript - "$pid" <<'APPLESCRIPT'
+  osascript - "$pid" "$1" <<'APPLESCRIPT'
 on run argv
   set targetPID to (item 1 of argv) as integer
   tell application "System Events"
@@ -52,10 +52,15 @@ on run argv
       delay 0.1
     end repeat
     if not (frontmost of candidate) then error "Diskard did not regain focus"
-    tell candidate to keystroke "q" using command down
+    if item 2 of argv is "quit" then
+      tell candidate to keystroke "q" using command down
+    end if
   end tell
 end run
 APPLESCRIPT
+}
+quit_app() {
+  focus_app quit
   for _ in {1..30}; do if ! kill -0 "$pid" 2>/dev/null; then return; fi; sleep 0.2; done
   exit 1
 }
@@ -207,7 +212,7 @@ else:
 assert before == (identity(item), identity(keep)) and not trash.exists()
 print('Restored same inode and SHA256, unselected file unchanged')
 PY
-  if [[ $1 == finder ]]; then check_pid; "$work/drive" "$fixture" dismiss; fi
+  if [[ $1 == finder ]]; then focus_app receipt; "$work/drive" "$fixture" dismiss; fi
   quit_app
   exit 0
 fi
