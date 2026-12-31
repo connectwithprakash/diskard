@@ -115,3 +115,18 @@ The macOS 15 grant migration had no runner. Track each replay separately.
 verified the exact selected item, restoration to its original path, inode,
 digest, untouched bystander and dismissal of the original receipt. No app
 rebuild was needed for the driver changes.
+
+## Launch rehearsal
+
+The [signed repeat](https://github.com/connectwithprakash/diskard/actions/runs/52989295909)
+verified grant migration on macOS 15 and 26. On macOS 26 the 100,000-file
+scan took 2.87 seconds including accessibility observation. Nine refreshes
+added one file each with a median of 1.09 seconds and range 0.48 to 1.58.
+Sampled peak RSS was 133,529,600 bytes. Energy was unavailable. None of 73
+samples saw a process socket. This cannot certify disconnected installation,
+provider traffic or network silence between samples.
+
+The [additional sandbox experiment](https://github.com/connectwithprakash/diskard/actions/runs/52989075701)
+stopped before migration because build 27 trapped under a second profile.
+The remaining jobs were cancelled. Repeat on a disconnected guest with
+normal Finder launch. Keep the offline check open.

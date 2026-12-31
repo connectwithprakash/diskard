@@ -590,3 +590,16 @@ window. Assert the value before and after input and verify the count
 through the app. [Both signed replays](https://github.com/connectwithprakash/diskard/actions/runs/52975351749)
 observed one reading before Stop, one after and two after retry. Probe
 failures and missed active windows do not justify changing production timing.
+
+## 2026-12-31 | Agent-stack coordinated launch rehearsal
+
+- Compare the release PR with the tip of all dependent reviews. Here the
+  versions agreed while the inventory and artifact code differed. Run the
+  package rehearsal on the combined tree and repeat after integration.
+- A beta publisher that rebuilds cannot promote a frozen candidate. Verify
+  the pinned ZIP independently, reject a modified copy and check what the
+  tap uses to select the latest release before adding another stable tag.
+- A socket control passed with an extra sandbox profile, but the signed
+  baseline app trapped before the migration test. Normal launch passed.
+  Treat that setup as inconclusive. Use a disconnected guest for offline
+  evidence, keeping Gatekeeper and App Sandbox enabled.

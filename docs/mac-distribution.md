@@ -1,4 +1,8 @@
-# Mac Beta 4 release
+# Mac distribution
+
+For 1.0 use the [frozen candidate checklist](launch-1.0.md). The beta procedure below rebuilds the app.
+
+## Historical Beta 4 procedure
 
 The signing key stays on the release Mac. Use a Developer ID Application identity for team WMK84PPNJV with its private key in Keychain. Use Xcode Settings > Accounts > Manage Certificates to create it if required. Save credentials interactively with `xcrun notarytool store-credentials diskard-notary`. Use an app-specific password and team ID or an authorized App Store Connect key. Never put credentials in Git, logs or review prompts.
 
