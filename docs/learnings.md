@@ -530,3 +530,7 @@ For external testing, a saved email row with No Builds Available confirms member
 A valid TestFlight build and an empty review submission in READY_FOR_REVIEW did not mean Apple had received the app. Adding the version revealed two regional compliance forms through the API's nested associatedErrors. Inspect those errors without logging contact details. Use the App Compliance page to check the exact questions and verify each saved response.
 
 Confirm the app price across both manual and automatic price schedules. Verify availability separately, including preorders. Before submitting, read back the linked build, release type and every review item. After submission check the production version and submission states separately from beta review. Never call a release endpoint during review preparation.
+
+## Agent-stack | First Store consumable
+
+Check the US price point and localized product separately from the free app price. The review screenshot upload completed before Apple rejected the small Settings capture for size and aspect ratio. Render the actual Settings view on a 2560 × 1600 Mac canvas and check assetDeliveryState after processing. Treat the product version and app version as distinct review items and verify both before submitting.
