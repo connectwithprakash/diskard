@@ -12,7 +12,9 @@ fail() { echo "$*" >&2; exit 1; }
 
 check_app() {
   local app=$1 details
-  cmp "$src/Info.plist" "$app/Contents/Info.plist"
+  local expected="$src/Info.plist"
+  if [[ ${2:-} == 5ed07e46c1e6ea96d09c207e30990b7b642759413e2ca8725510ae20ac93480e ]]; then expected="$src/../../fastlane/build31.plist"; fi
+  cmp "$expected" "$app/Contents/Info.plist"
   [[ $(lipo -archs "$app/Contents/MacOS/Diskard") == arm64 ]] || fail "Expected Apple Silicon"
   codesign --verify --strict --verbose=2 -R="anchor apple generic and certificate leaf[subject.OU] = \"$team\" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists" "$app"
   details=$(codesign -dv --verbose=4 "$app" 2>&1)
@@ -28,7 +30,7 @@ verify() {
   dest=$(mktemp -d)
   ditto -xk "$zip" "$dest"
   local app="$dest/Diskard.app"
-  check_app "$app"
+  check_app "$app" "$2"
   xcrun stapler validate "$app"
   spctl --assess --type execute --verbose=4 "$app"
   if [[ ${3:-} == launch ]]; then

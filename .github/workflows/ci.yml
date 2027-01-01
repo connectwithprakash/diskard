@@ -25,6 +25,8 @@ jobs:
         with:
           components: rustfmt
       - run: cargo fmt --all --check
+      - run: python3 fastlane/test_store.py
+      - run: python3 fastlane/test_delivery.py
       - name: Check Rust versions before release automation
         run: |
           if git diff --quiet HEAD^ HEAD -- .release-please-manifest.json; then

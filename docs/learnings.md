@@ -496,3 +496,7 @@ The second launch on macOS 26 reproduced a missing Command-W menu item seen on 1
 - Test a one-time major bump with the pinned release library, then parse the real PR body again after editorial changes. Treat package validation, publication authorization and downstream install checks as distinct evidence.
 
 - Inspect the Cargo package file list before a release. A clean secret scan can still leave machine paths, agent configuration and unrelated prototype assets in an archive. Use a positive list and check mandatory files.
+
+## Agent-stack | Signing before the release merge
+
+Pin the reviewed archive metadata separately when main still builds an earlier version. Verify the digest before comparing the pinned plist. Keep the Rust release proposal open while integrating signing automation.
