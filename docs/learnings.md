@@ -508,3 +508,9 @@ Track Match setup and Store validation separately. A successful bootstrap proves
 For a frozen build, check the private draft asset ID and SHA-256 before signing a separate copy. Compare the expanded installer payload with that signed copy. Keep the owner approval scoped to the reviewed operation and commit. Record the validation result separately from upload, processing and App Review.
 
 Build 31 passed [clean-runner validation](https://github.com/connectwithprakash/diskard/actions/runs/53138940623) at commit 78baa28. Apple reported no validation errors. The runner generated the installer temporarily. A future upload must repeat the package checks on the installer it actually sends.
+
+## Agent-stack | TestFlight evidence and Store screenshots
+
+Separate the upload receipt, Apple processing result, internal testing eligibility and an actual installation. Build 31 had a successful upload and a VALID build while TestFlight still required export compliance. Check the beta detail and owner declarations before scheduling testers. Never repeat an upload just because the builds list is briefly empty.
+
+A cached SwiftUI view left the native sidebar blank. Capture only the fixture process window, include title bar height in the target dimensions, and reject unexpected window bounds. Use temporary writable storage for synthetic history. Inspect each final image for missing layers, real paths and error banners before saving it to the draft.

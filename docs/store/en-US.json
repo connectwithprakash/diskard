@@ -1,0 +1,10 @@
+{
+  "name": "Diskard",
+  "subtitle": "Find large files & duplicates",
+  "promotionalText": "See what takes up space on your Mac. Explore a sample scan in Demo Mode, then choose what to review on your own disk.",
+  "description": "What filled up your Mac? Diskard breaks down the storage you can access and helps you decide what to keep.\n\nStart with a scan of your startup disk or choose specific folders. Open a category to explore its folders and files. Search by name or path, sort by size, or narrow the list by file type and age. Diskard marks skipped locations so you know where the picture is incomplete.\n\nReview large files and compare duplicate copies. Check the paths, choose which copy to keep, and review your selections before moving eligible items to Trash. A receipt shows what moved and what needs attention. Moving files to Trash may leave free space unchanged until you empty it.\n\nTurn on local scan history to compare scans of the same locations. See which categories grew and when space usage changed.\n\nTry Demo uses fictional files so you can practice without granting access to your folders. Scans run on your Mac. No Diskard account is required. All features are free.\n\nRequires a Mac with Apple silicon running macOS 14 or later.",
+  "keywords": "storage,disk space,cleanup,folders,analyzer,downloads,organize,history,cache",
+  "supportUrl": "https://github.com/connectwithprakash/diskard/blob/main/docs/mac-support.md",
+  "privacyPolicyUrl": "https://github.com/connectwithprakash/diskard/blob/main/docs/mac-support.md#what-stays-on-your-mac",
+  "whatToTest": "Start with Try Demo. Open a category, filter the results and return to Overview. Review duplicates and confirm which copy stays. Try a simulated move and inspect the receipt. For a live check use only a disposable folder with your own test copies. Cancel first, then move one test copy to Trash, restore it in Finder and rescan. Never empty Trash for this test. Report the build, macOS version, steps and expected result. Remove personal paths and names from feedback."
+}
