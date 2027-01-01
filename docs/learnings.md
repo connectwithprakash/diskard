@@ -514,3 +514,7 @@ Build 31 passed [clean-runner validation](https://github.com/connectwithprakash/
 Separate the upload receipt, Apple processing result, internal testing eligibility and an actual installation. Build 31 had a successful upload and a VALID build while TestFlight still required export compliance. Check the beta detail and owner declarations before scheduling testers. Never repeat an upload just because the builds list is briefly empty.
 
 A cached SwiftUI view left the native sidebar blank. Capture only the fixture process window, include title bar height in the target dimensions, and reject unexpected window bounds. Use temporary writable storage for synthetic history. Inspect each final image for missing layers, real paths and error banners before saving it to the draft.
+
+## Agent-stack | Verify the effect of a compliance change
+
+For Diskard 1.0.0 (31), Apple changed the internal beta state from MISSING_EXPORT_COMPLIANCE to READY_FOR_BETA_TESTING after a build-specific declaration. Verify the app, platform, version and build before updating, then read back both the declaration and beta state. Keep owner authorization scoped to that build. Reassess dependencies before carrying an answer into future builds. Treat invitation, acceptance, installation and successful launch as separate checks.
