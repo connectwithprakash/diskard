@@ -500,3 +500,11 @@ The second launch on macOS 26 reproduced a missing Command-W menu item seen on 1
 ## Agent-stack | Signing before the release merge
 
 Pin the reviewed archive metadata separately when main still builds an earlier version. Verify the digest before comparing the pinned plist. Keep the Rust release proposal open while integrating signing automation.
+
+## Agent-stack | Verify Store signing on a clean runner
+
+Track Match setup and Store validation separately. A successful bootstrap proves that the setup job could create encrypted assets. It does not prove a fresh runner can import both private keys, match the provisioning profile, sign the app and installer, or validate the resulting package with Apple.
+
+For a frozen build, check the private draft asset ID and SHA-256 before signing a separate copy. Compare the expanded installer payload with that signed copy. Keep the owner approval scoped to the reviewed operation and commit. Record the validation result separately from upload, processing and App Review.
+
+Build 31 passed [clean-runner validation](https://github.com/connectwithprakash/diskard/actions/runs/53138940623) at commit 78baa28. Apple reported no validation errors. The runner generated the installer temporarily. A future upload must repeat the package checks on the installer it actually sends.
