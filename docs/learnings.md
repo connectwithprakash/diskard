@@ -518,3 +518,9 @@ A cached SwiftUI view left the native sidebar blank. Capture only the fixture pr
 ## Agent-stack | Verify the effect of a compliance change
 
 For Diskard 1.0.0 (31), Apple changed the internal beta state from MISSING_EXPORT_COMPLIANCE to READY_FOR_BETA_TESTING after a build-specific declaration. Verify the app, platform, version and build before updating, then read back both the declaration and beta state. Keep owner authorization scoped to that build. Reassess dependencies before carrying an answer into future builds. Treat invitation, acceptance, installation and successful launch as separate checks.
+
+## Agent-stack | Recover an accepted TestFlight invitation
+
+An internal tester assignment returned HTTP 409 from the API but worked through the internal tester picker. The invitation sheet later reported an existing association. Check the TestFlight library before resending. Opening the app entry there allowed installation. Verify the installed bundle version, receipt and signing chain independently of the library display.
+
+For external testing, a saved email row with No Builds Available confirms membership only. Check beta review status and availability before reporting that a tester can install. Keep public links disabled for email-only groups.

@@ -29,3 +29,17 @@ Apple completed [the private upload](https://github.com/connectwithprakash/diska
 | Store version | PREPARE_FOR_SUBMISSION, MANUAL |
 
 For each install, record the TestFlight version and build, OS version, CPU, first launch result and whether the run used Demo Mode or disposable files. Keep tester identities, invitation links and redemption codes out of the report. An installation of the Developer ID archive cannot serve as TestFlight evidence.
+
+## Installed TestFlight check
+
+On macOS 26.6.2 arm64, the TestFlight library installed and opened Diskard 1.0.0 (31). The installed bundle reported org.diskard.Mac and had a Store receipt. Strict verification on the host passed with the TestFlight Beta Distribution signing chain.
+
+| Demo Mode action | Result |
+| --- | --- |
+| Scan Sample Mac | 243 files, including 228 Documents |
+| Search Documents for Field guide | One PDF, 42.5 MB |
+| Select edition 002 in Duplicates, review and cancel | One 300 KB item remained selected |
+| Check the plan and simulate the move | Receipt showed one of one moved to Demo Trash, no real space freed |
+| Rescan and compare again | 242 files, 227 Documents, edition 002 absent and edition 003 still available |
+
+This exercise used fictional data on the installed beta. It did not test real Trash recovery, purchases, offline launch, or the external invitation path.
