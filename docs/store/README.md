@@ -13,3 +13,19 @@ The four 2560 × 1600 screenshots show Overview, History, Documents and Develope
 5. Record evidence per check. Keep external testing, App Review and release separate.
 
 Before submission, verify owner contact details, rights, age rating, privacy answers, availability, free pricing and optional tip products. Confirm the selected build and check support links without authentication.
+
+## Build 31 eligibility evidence
+
+Apple completed [the private upload](https://github.com/connectwithprakash/diskard/actions/runs/53140828033) without processing errors or warnings. The first eligibility check below took place before assigning any internal testers.
+
+| Check | Observed value |
+| --- | --- |
+| App and platform | org.diskard.Mac, MAC_OS |
+| Version and build | 1.0.0 (31) |
+| Processing | VALID, unexpired |
+| Owner-approved declaration, read back from Apple | usesNonExemptEncryption = false |
+| Internal state after declaration | READY_FOR_BETA_TESTING |
+| External state | READY_FOR_BETA_SUBMISSION |
+| Store version | PREPARE_FOR_SUBMISSION, MANUAL |
+
+For each install, record the TestFlight version and build, OS version, CPU, first launch result and whether the run used Demo Mode or disposable files. Keep tester identities, invitation links and redemption codes out of the report. An installation of the Developer ID archive cannot serve as TestFlight evidence.
