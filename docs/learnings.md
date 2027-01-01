@@ -524,3 +524,9 @@ For Diskard 1.0.0 (31), Apple changed the internal beta state from MISSING_EXPOR
 An internal tester assignment returned HTTP 409 from the API but worked through the internal tester picker. The invitation sheet later reported an existing association. Check the TestFlight library before resending. Opening the app entry there allowed installation. Verify the installed bundle version, receipt and signing chain independently of the library display.
 
 For external testing, a saved email row with No Builds Available confirms membership only. Check beta review status and availability before reporting that a tester can install. Keep public links disabled for email-only groups.
+
+## Agent-stack | Production review preflight
+
+A valid TestFlight build and an empty review submission in READY_FOR_REVIEW did not mean Apple had received the app. Adding the version revealed two regional compliance forms through the API's nested associatedErrors. Inspect those errors without logging contact details. Use the App Compliance page to check the exact questions and verify each saved response.
+
+Confirm the app price across both manual and automatic price schedules. Verify availability separately, including preorders. Before submitting, read back the linked build, release type and every review item. After submission check the production version and submission states separately from beta review. Never call a release endpoint during review preparation.
