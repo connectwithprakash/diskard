@@ -43,3 +43,13 @@ On macOS 26.6.2 arm64, the TestFlight library installed and opened Diskard 1.0.0
 | Rescan and compare again | 242 files, 227 Documents, edition 002 absent and edition 003 still available |
 
 This exercise used fictional data on the installed beta. It did not test real Trash recovery, purchases, offline launch, or the external invitation path.
+
+## Follow-up checks on the installed beta
+
+The TestFlight install on macOS 26.6.2 returned “Tips are unavailable in this build” when querying the configured Coffee Tip. App Store Connect reported the consumable waiting for review. The lookup did not reach a sandbox purchase sheet, so purchase and cancellation remain unverified. Retest product availability after approval and verify sandbox context before authorizing a test transaction.
+
+Trash recovery passed on the TestFlight install. After backing up Diskard preferences and clearing the saved scan scope, grant only a generated folder under Downloads. The PDF moved to Trash, was restored with Finder's move command, and reappeared in a two-file rescan. Both original file IDs and SHA-256 hashes matched afterward.
+
+The installed beta cold-launched to its welcome screen with Wi-Fi off and a failed external connection probe. The process remained alive during the disconnect. Wi-Fi was restored, then the original preferences were verified against the backup. This was a cold launch of an installed beta with an existing receipt.
+
+The [Release Please rehearsal](https://github.com/connectwithprakash/diskard/actions/runs/53255662765) passed all five base CI jobs and packaged the three public crates at 1.0.0. Its distribution and crates.io publication jobs were skipped. The matching release proposal a730332 passed the local locked workspace tests and version checks. GitHub reported zero checks attached directly to that generated proposal commit.
