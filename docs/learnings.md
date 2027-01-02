@@ -534,3 +534,9 @@ Confirm the app price across both manual and automatic price schedules. Verify a
 ## Agent-stack | First Store consumable
 
 Check the US price point and localized product separately from the free app price. The review screenshot upload completed before Apple rejected the small Settings capture for size and aspect ratio. Render the actual Settings view on a 2560 × 1600 Mac canvas and check assetDeliveryState after processing. Treat the product version and app version as distinct review items and verify both before submitting.
+
+## Agent-stack | Isolated verification on an existing Mac
+
+Selecting a new folder starts a scan of all saved roots. Verify the isolated scope before granting a fixture. Use a generated subfolder in Downloads to exercise the personal-file rule. The same fixture under Developer was inspection-only. Compare the recovered file and an untouched bystander by file ID and SHA-256.
+
+Quit the app before backing up or replacing its preference domain. An import over a populated domain can keep extra keys. Clear the temporary domain first and verify the restored preferences by comparing the decoded property list. For a disconnected launch, verify the external probe, app process and welcome screen during the same Wi-Fi-off interval. Schedule automatic reconnection before disconnecting the test Mac.
